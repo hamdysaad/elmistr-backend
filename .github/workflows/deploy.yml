@@ -39,7 +39,7 @@ jobs:
     needs: build
     if: github.ref_name == 'dev'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     environment:
       name: dev
       url: ${{ vars.DEPLOY_URL }}
@@ -53,6 +53,8 @@ jobs:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
         run: |
+          # The upload can be very slow over the long distance to the server. BBR copes better with lost packets.
+          sudo modprobe tcp_bbr && sudo sysctl -qw net.ipv4.tcp_congestion_control=bbr || true
           umask 077
           mkdir -p ~/.ssh
           echo "$SSH_KEY" > ~/.ssh/deploy_key
