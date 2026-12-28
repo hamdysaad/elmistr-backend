@@ -1,0 +1,40 @@
+# Dev server
+
+Every push to `dev` in either repository runs the tests and then deploys to one server, where nginx serves
+the dashboard and passes `/api` to the backend. If a new backend release is not healthy within two minutes,
+the previous one is put back.
+
+| What | Where on the server |
+|---|---|
+| Releases (the live one, the previous one and a few older) | `/opt/elmistr/api`, `/opt/elmistr/web` |
+| Settings and passwords | `/etc/elmistr.env` (root only) |
+| Service | `elmistr`, on `127.0.0.1:8081` |
+| nginx sites | `/etc/nginx/sites-available/elmistr-http`, `elmistr-https` |
+| Daily database backups, kept 14 days | `/var/backups/elmistr` (same server, so not safe against losing it) |
+
+## Everyday commands
+
+As the server's admin user:
+
+```bash
+sudo journalctl -u elmistr -n 100              # backend log
+sudoedit /etc/elmistr.env                      # change settings, then:
+sudo systemctl restart elmistr
+sudo -u elmistr-deploy elmistr-release status
+sudo -u elmistr-deploy elmistr-release rollback api   # or: web
+```
+
+A rollback does not undo database migrations.
+
+## New server
+
+1. Install nginx, MySQL 8, certbot and Java 21 or newer. Open ports 80 and 443, and point a host name at it.
+2. Create a key only for GitHub: `ssh-keygen -t ed25519 -f elmistr_ci -N ""`.
+3. Copy this folder to the server and run `sudo ./setup-server.sh <host name> "<contents of elmistr_ci.pub>"`.
+   It accepts the Let's Encrypt terms.
+4. In both repositories create the environment `dev`, limited to the `dev` branch, with the secrets
+   `DEPLOY_HOST`, `DEPLOY_SSH_KEY` and `DEPLOY_HOST_KEY` (`ssh-keyscan -t ed25519 <address>`) and the
+   variable `DEPLOY_URL` (`https://<host name>`).
+
+The GitHub key can only run `elmistr-release`; it cannot open a shell. After changing files in this folder,
+copy them to the server and run `setup-server.sh` again: a push does not update them.

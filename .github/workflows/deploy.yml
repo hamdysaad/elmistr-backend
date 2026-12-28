@@ -1,0 +1,62 @@
+# Tests every push to dev, then deploys it. Server setup: deploy/README.md.
+# The "dev" environment holds DEPLOY_HOST, DEPLOY_SSH_KEY and DEPLOY_HOST_KEY (secrets) and DEPLOY_URL (variable).
+# This repository is public and so are these logs: never print application logs here.
+name: Deploy
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Test and build
+        run: ./mvnw -B -ntp verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar
+          path: target/elmistrBackend-*.jar
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    needs: build
+    if: github.ref_name == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: dev
+      url: ${{ vars.DEPLOY_URL }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: jar
+      - name: Deploy
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/deploy_key
+          echo "$HOST_KEY" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key "elmistr-deploy@$HOST" "deploy api $GITHUB_SHA" < elmistrBackend-*.jar
+      - name: Check the public address
+        run: curl -fsS --retry 3 --max-time 15 "${{ vars.DEPLOY_URL }}/actuator/health"

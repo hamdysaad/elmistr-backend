@@ -1,0 +1,27 @@
+[Unit]
+Description=Elmistr backend
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+User=elmistr
+Group=elmistr
+WorkingDirectory=/opt/elmistr/api
+EnvironmentFile=/etc/elmistr.env
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/elmistr/api/current
+SuccessExitStatus=143
+TimeoutStopSec=30
+Restart=always
+RestartSec=5
+
+# The server is shared, so this app cannot take the memory or CPU another one needs.
+MemoryMax=1500M
+CPUWeight=50
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

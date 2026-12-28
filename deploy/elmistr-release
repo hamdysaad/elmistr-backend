@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Installed on the server as /usr/local/bin/elmistr-release. The only command the GitHub deploy key can run.
+#   deploy api <name> < app.jar       deploy web <name> < files.tar.gz
+#   rollback api|web                  status
+# An api release that does not become healthy is replaced by the previous one.
+set -euo pipefail
+KEEP=5
+HEALTH=http://127.0.0.1:8081/actuator/health
+
+if [ "${1:-}" = --ssh ]; then
+  read -ra args <<< "${SSH_ORIGINAL_COMMAND:-status}"
+  set -- "${args[@]}"
+fi
+command="${1:-status}" app="${2:-}" name="${3:-}"
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+live() { basename "$(readlink "/opt/elmistr/$1/current" 2>/dev/null)" 2>/dev/null || true; }
+point_to() { ln -sfn "releases/$1" current.new && mv -Tf current.new current; }
+
+healthy() {
+  for i in $(seq 1 40); do
+    if curl -fs --max-time 5 -o /dev/null "$HEALTH"; then echo "healthy after about $((i * 3))s"; return 0; fi
+    sleep 3
+  done
+  return 1
+}
+
+activate() {
+  point_to "$1" || return 1
+  if [ "$app" = api ]; then sudo /usr/bin/systemctl restart elmistr; sleep 3; healthy; fi
+}
+
+if [ "$command" = status ]; then
+  echo "api: $(live api) ($(systemctl is-active elmistr || true), health $(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$HEALTH" || true))"
+  echo "web: $(live web)"
+  exit 0
+fi
+
+case "$app" in api|web) ;; *) die "choose api or web" ;; esac
+cd "/opt/elmistr/$app"
+exec 9> .lock
+flock -w 300 9 || die "another deploy is running"
+previous="$(live "$app")"
+
+case "$command" in
+  deploy)
+    [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || die "invalid release name"
+    [ "$app" = api ] && name="$name.jar"
+    [ "$name" != "$previous" ] || { echo "$name is already live"; exit 0; }
+    # Received under a temporary name, so a broken upload never becomes a release.
+    part="releases/.part"
+    rm -rf "$part"
+    if [ "$app" = api ]; then
+      cat > "$part"
+      python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).getinfo("META-INF/MANIFEST.MF")' "$part" 2>/dev/null || die "not a jar file"
+    else
+      mkdir "$part"
+      tar -xzf - -C "$part" --no-same-owner
+      grep -q '<app-root' "$part/index.html" || die "not the dashboard"
+    fi
+    chmod -R a+rX "$part"
+    rm -rf "releases/$name"
+    mv "$part" "releases/$name"
+    touch "releases/$name"
+    if ! activate "$name"; then
+      if [ -n "$previous" ]; then point_to "$previous"; sudo /usr/bin/systemctl restart elmistr; fi
+      die "$name did not become healthy. Back to: ${previous:-nothing}. See: sudo journalctl -u elmistr"
+    fi
+    # Keeps the newest releases, and always the live and previous ones.
+    ls -1t releases | { grep -vxF -e "$name" -e "${previous:-$name}" || true; } | tail -n +$((KEEP - 1)) \
+      | while read -r old; do rm -rf "releases/${old:?}"; done
+    echo "live: $name"
+    ;;
+  rollback)
+    target="$(ls -1t releases | { grep -vxF -e "$previous" || true; } | head -n 1)"
+    [ -n "$target" ] || die "there is no other release"
+    activate "$target" || die "$target is not healthy"
+    echo "live: $target (was $previous)"
+    ;;
+  *) die "unknown command" ;;
+esac

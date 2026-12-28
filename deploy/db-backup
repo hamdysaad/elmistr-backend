@@ -1,0 +1,11 @@
+#!/bin/bash
+# Installed as /etc/cron.daily/elmistr-db-backup. Keeps 14 days, on this server only.
+set -euo pipefail
+umask 077
+dir=/var/backups/elmistr
+tmp=$(mktemp "$dir/.dump.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+mysqldump --single-transaction --quick --routines --triggers --default-character-set=utf8mb4 elmistr_db | gzip -9 > "$tmp"
+gzip -t "$tmp"
+mv -f "$tmp" "$dir/elmistr_db-$(date +%F).sql.gz"
+find "$dir" -name 'elmistr_db-*.sql.gz' -mtime +13 -delete
