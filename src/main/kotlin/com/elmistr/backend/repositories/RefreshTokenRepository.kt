@@ -1,0 +1,20 @@
+package com.elmistr.backend.repositories
+
+import com.elmistr.backend.entities.RefreshToken
+import java.time.Instant
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+
+interface RefreshTokenRepository : JpaRepository<RefreshToken, Long> {
+	fun findByTokenHash(tokenHash: String): RefreshToken?
+
+	/** Returns 1 for the one caller that revokes the token, 0 if it was already revoked. */
+	@Modifying
+	@Query("update RefreshToken t set t.revokedAt = :now where t.id = :id and t.revokedAt is null")
+	fun revoke(id: Long, now: Instant): Int
+
+	@Modifying
+	@Query("update RefreshToken t set t.revokedAt = :now where t.userId = :userId and t.revokedAt is null")
+	fun revokeAll(userId: Long, now: Instant): Int
+}

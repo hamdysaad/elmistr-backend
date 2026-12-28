@@ -1,0 +1,56 @@
+package com.elmistr.backend.exceptions
+
+/**
+ * Stable codes for clients to switch on. The text for each is under `error.<CODE>` in
+ * messages.properties (English) and messages_ar.properties (Arabic); a test checks none is missing.
+ */
+enum class ErrorCode {
+	// Any request
+	VALIDATION_FAILED,
+	MALFORMED_REQUEST,
+	INVALID_PARAMETER,
+	INVALID_PAGE,
+	NOT_FOUND,
+	METHOD_NOT_ALLOWED,
+	NOT_ACCEPTABLE,
+	UNSUPPORTED_MEDIA_TYPE,
+	CONFLICT,
+	REQUEST_FAILED,
+	INTERNAL_ERROR,
+
+	// Signing in
+	AUTHENTICATION_REQUIRED,
+	INVALID_ACCESS_TOKEN,
+	INVALID_REFRESH_TOKEN,
+	ACCESS_DENIED,
+	BAD_CREDENTIALS,
+	WRONG_PASSWORD,
+	ACCOUNT_PENDING,
+	ACCOUNT_SUSPENDED,
+
+	// Accounts
+	USER_NOT_FOUND,
+	IDENTIFIER_REQUIRED,
+	INVALID_PHONE,
+	NAME_REQUIRED,
+	EMAIL_IN_USE,
+	PHONE_IN_USE,
+
+	// Roles
+	ROLE_NOT_FOUND,
+	ROLE_REQUIRED,
+	ROLE_NOT_ALLOWED,
+	SUPER_ADMIN_ONLY,
+	SUPER_ADMIN_FIXED,
+	CANNOT_CHANGE_SELF,
+
+	// Social login
+	PROVIDER_NOT_CONFIGURED,
+	PROVIDER_UNAVAILABLE,
+	PROVIDER_ALREADY_LINKED,
+	INVALID_SOCIAL_TOKEN,
+	SOCIAL_ACCOUNT_IN_USE,
+	LINK_REQUIRED;
+
+	val messageKey get() = "error.$name"
+}
