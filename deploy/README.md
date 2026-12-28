@@ -1,5 +1,15 @@
 # Dev server
 
+| | Dev server | Local |
+|---|---|---|
+| Dashboard | <https://elmistr.158.101.238.166.sslip.io> | <http://localhost:4200> |
+| API | <https://elmistr.158.101.238.166.sslip.io/api> | <http://localhost:8080/api> |
+| Swagger | <https://elmistr.158.101.238.166.sslip.io/swagger-ui.html> | <http://localhost:8080/swagger-ui.html> |
+| OpenAPI file (for Postman) | <https://elmistr.158.101.238.166.sslip.io/v3/api-docs> | <http://localhost:8080/v3/api-docs> |
+| Health check | <https://elmistr.158.101.238.166.sslip.io/actuator/health> | <http://localhost:8080/actuator/health> |
+
+`/api` is the base address for the endpoints listed in Swagger; it has no page of its own.
+
 Every push to `dev` in either repository runs the tests and then deploys to one server, where nginx serves
 the dashboard and passes `/api` to the backend. If a new backend release is not healthy within two minutes,
 the previous one is put back.
