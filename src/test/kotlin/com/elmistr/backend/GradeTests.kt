@@ -48,7 +48,8 @@ class GradeTests {
 		}
 
 		assertEquals("PRIMARY_3", options(admin).first()["code"].asString())
-		api.call("PATCH", path, mapOf("nameEn" to "Third", "sortOrder" to 500), admin).expect(200)
+		// Higher than any grade other tests leave behind.
+		api.call("PATCH", path, mapOf("nameEn" to "Third", "sortOrder" to 5000), admin).expect(200)
 		val changed = api.call("GET", path, token = admin).expect(200).body!!
 		assertEquals(listOf("PRIMARY_3", "Third", "٣ ابتدائي"), listOf("code", "nameEn", "nameAr").map { changed[it].asString() })
 		assertEquals("Third", options(admin).last()["name"].asString())
