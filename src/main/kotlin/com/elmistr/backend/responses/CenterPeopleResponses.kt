@@ -17,6 +17,8 @@ data class CenterStudentResponse(
 	val relation: Relation?,
 	/** Only those who also teach at this center. */
 	val teachers: List<TeacherOption>,
+	/** False for someone who only comes for a group that meets at the center. */
+	val ownStudent: Boolean,
 )
 
 /** A teacher as their center sees them, so without contact details, documents or what they charge elsewhere. */

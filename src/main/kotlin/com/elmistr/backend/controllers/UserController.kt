@@ -44,6 +44,7 @@ import com.elmistr.backend.responses.MembershipsResponse
 import com.elmistr.backend.responses.SessionDetailsResponse
 import com.elmistr.backend.responses.SessionResponse
 import com.elmistr.backend.responses.StudentResponse
+import com.elmistr.backend.responses.StudyGroupResponse
 import com.elmistr.backend.services.MembershipService
 import com.elmistr.backend.services.TeachingGroupService
 import com.elmistr.backend.services.TeachingSessionService
@@ -124,6 +125,11 @@ class UserController(
 	@GetMapping("/{id}/groups/{groupId}")
 	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
 	fun group(@PathVariable id: Long, @PathVariable groupId: Long): GroupDetailsResponse = groups.get(id, groupId)
+
+	@Operation(summary = "List the groups a user is in", description = "With the teacher and session of each. The latest first, also in sessions that have ended.")
+	@GetMapping("/{id}/study-groups")
+	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
+	fun studyGroups(@PathVariable id: Long): List<StudyGroupResponse> = groups.ofStudent(StudentKind.USER, id)
 
 	@Operation(summary = "List a teacher's photo, ID and certificates")
 	@GetMapping("/{id}/files")

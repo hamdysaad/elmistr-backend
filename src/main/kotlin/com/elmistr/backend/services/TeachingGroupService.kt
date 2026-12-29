@@ -2,22 +2,32 @@ package com.elmistr.backend.services
 
 import com.elmistr.backend.entities.Center
 import com.elmistr.backend.entities.GroupSlot
+import com.elmistr.backend.entities.GroupStudent
 import com.elmistr.backend.entities.TeacherPrice
 import com.elmistr.backend.entities.TeachingGroup
 import com.elmistr.backend.entities.TeachingSession
 import com.elmistr.backend.entities.User
+import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeachingPlace
 import com.elmistr.backend.exceptions.BadRequestException
 import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.exceptions.ErrorCode
+import com.elmistr.backend.exceptions.NotFoundException
+import com.elmistr.backend.repositories.ChildRepository
+import com.elmistr.backend.repositories.GroupStudentRepository
 import com.elmistr.backend.repositories.TeacherPriceRepository
 import com.elmistr.backend.repositories.TeachingGroupRepository
+import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.CreateGroupRequest
 import com.elmistr.backend.requests.SlotRequest
 import com.elmistr.backend.requests.UpdateGroupRequest
 import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.GroupResponse
+import com.elmistr.backend.responses.SessionOption
+import com.elmistr.backend.responses.StudyGroupResponse
 import com.elmistr.backend.responses.toResponse
+import com.elmistr.backend.responses.toTeacherOption
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -28,10 +38,34 @@ class TeachingGroupService(
 	private val groups: TeachingGroupRepository,
 	private val prices: TeacherPriceRepository,
 	private val sessions: TeachingSessionService,
+	private val seats: GroupStudentRepository,
+	private val users: UserRepository,
+	private val children: ChildRepository,
 ) : BaseService() {
 
 	@Transactional(readOnly = true)
 	fun get(teacherId: Long, id: Long): GroupDetailsResponse = details(find(teacherId, id))
+
+	/** The groups a student is in, also in sessions that have ended. The latest first. */
+	@Transactional(readOnly = true)
+	fun ofStudent(kind: StudentKind, id: Long): List<StudyGroupResponse> {
+		if (kind == StudentKind.USER && !users.existsById(id)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
+		if (kind == StudentKind.CHILD && !children.existsById(id)) throw NotFoundException(ErrorCode.CHILD_NOT_FOUND)
+		return seatsOf(kind, id).map(::toStudyGroup)
+	}
+
+	fun seatsOf(kind: StudentKind, id: Long): List<GroupStudent> = if (kind == StudentKind.USER) seats.findOfUser(id) else seats.findOfChild(id)
+
+	fun toStudyGroup(seat: GroupStudent): StudyGroupResponse {
+		val group = seat.teachingGroup
+		val session = group.session
+		val price = priceOf(group)
+		return StudyGroupResponse(
+			users.findByIdOrNull(session.teacherId).orNotFound(ErrorCode.USER_NOT_FOUND).toTeacherOption(),
+			SessionOption(session.requireId(), session.startDate, session.endDate, session.status()),
+			group.toResponse(price), seat.paysFor, seat.paidInCash, seat.toResponse(price).pricePerSession,
+		)
+	}
 
 	fun create(teacherId: Long, sessionId: Long, request: CreateGroupRequest): GroupResponse {
 		val teacher = sessions.lock(teacherId)

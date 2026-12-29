@@ -17,6 +17,7 @@ import com.elmistr.backend.requests.AddOwnStudentRequest
 import org.springframework.web.bind.annotation.PathVariable
 import com.elmistr.backend.services.CenterPeopleService
 import com.elmistr.backend.responses.StudentResponse
+import com.elmistr.backend.responses.StudyGroupResponse
 import com.elmistr.backend.responses.CenterTeacherResponse
 import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.CenterStudentResponse
@@ -86,18 +87,24 @@ class MyCenterController(private val centers: CenterService, private val people:
 
 	@Operation(
 		summary = "Get a teacher's group at my center with its students",
-		description = "Everyone in the group, also those who are not students of my center. Only the center's own have details at `/students/{kind}/{id}`.",
+		description = "Everyone in the group, also those who are not students of my center. Their details are at `/students/{kind}/{id}`.",
 	)
 	@GetMapping("/teachers/{id}/groups/{groupId}")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
 	fun teacherGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable groupId: Long): GroupDetailsResponse =
 		people.groupOfTeacher(jwt.userId, id, groupId)
 
-	@Operation(summary = "Get a student of my center", description = "`kind` and `id` are those in the list of students. Without contact details.")
+	@Operation(summary = "Get a student of my center", description = "Also someone who only comes for a group that meets here, with `ownStudent` false. Without contact details.")
 	@GetMapping("/students/{kind}/{id}")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
 	fun student(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long): CenterStudentResponse =
 		people.student(jwt.userId, kind, id)
+
+	@Operation(summary = "List the groups a student is in at my center", description = "With the teacher and session of each. The latest first, also in sessions that have ended.")
+	@GetMapping("/students/{kind}/{id}/study-groups")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
+	fun studentGroups(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long): List<StudyGroupResponse> =
+		people.groupsOfStudent(jwt.userId, kind, id)
 
 	@Operation(summary = "Update my center", description = "Fields left out are not changed. Only admins activate, deactivate or delete a center, or change its teachers.")
 	@PatchMapping

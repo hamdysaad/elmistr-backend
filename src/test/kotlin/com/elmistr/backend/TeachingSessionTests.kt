@@ -419,13 +419,34 @@ class TeachingSessionTests {
 		val group = see("groups/$here").expect(200).body!!
 		assertEquals(listOf(ours, other), group["students"].values().map { it["id"].asLong() })
 		assertEquals(2, group["group"]["studentCount"].asInt())
-		// Seeing someone in a group does not open the rest of their details.
-		api.call("GET", "/api/me/center/students/CHILD/$other", token = desk.token).expect(404, "CHILD_NOT_FOUND")
+		// It can open everyone who comes there, but not those who only learn elsewhere.
+		fun student(id: Long, path: String = "", by: Person = desk) = api.call("GET", "/api/me/center/students/CHILD/$id$path", token = by.token)
+		assertEquals(listOf(true, false), listOf(ours, other).map { student(it).expect(200).body!!["ownStudent"].asBoolean() })
+		student(atHome).expect(404, "CHILD_NOT_FOUND")
+		student(atHome, "/study-groups").expect(404, "CHILD_NOT_FOUND")
+		api.call("DELETE", "/api/me/center/students/CHILD/$other", token = desk.token).expect(404, "STUDENT_NOT_FOUND")
+		// A group of the same child elsewhere stays hidden from the center.
+		val second = teacher.newSession(end.plusDays(100), end.plusDays(200)).expect(201).body!!["id"].asLong()
+		val away = teacher.newGroup(second, "Away", weekly("SUNDAY"), extra = mapOf("place" to "STUDENT_HOME")).expect(201).body!!["id"].asLong()
+		teacher.assign(away, ours).expect(200)
+		val joined = student(ours, "/study-groups").expect(200).body!!.values().single()
+		assertEquals(listOf(teacher.id, session, here), listOf("teacher", "session", "group").map { joined[it]["id"].asLong() })
+		assertEquals(1, joined["group"]["slots"].size())
+		assertEquals(listOf("ONE_SESSION", "180"), listOf("paysFor", "pricePerSession").map { joined[it].asString() })
+		for (path in listOf("children/$ours", "users/${teacher.id}")) {
+			api.call("GET", "/api/$path/study-groups", token = desk.token).expect(403)
+			api.call("GET", "/api/$path/study-groups", token = teacher.token).expect(403)
+		}
+		val all = api.call("GET", "/api/children/$ours/study-groups", token = signIn("ADMIN").token).expect(200).body!!.values()
+		assertEquals(listOf(away, here), all.map { it["group"]["id"].asLong() })
+		assertEquals(0, api.call("GET", "/api/users/${teacher.id}/study-groups", token = root).expect(200).body!!.size())
+		api.call("GET", "/api/children/999999/study-groups", token = root).expect(404, "CHILD_NOT_FOUND")
 		see("groups/$home").expect(404, "GROUP_NOT_FOUND")
 		see("sessions/$next").expect(404, "SESSION_NOT_FOUND")
 
 		val elsewhere = desk(api.createCenter("Elsewhere", root))
 		for (path in listOf("sessions", "sessions/$session", "groups/$here")) {
+			student(ours, by = elsewhere).expect(404, "CHILD_NOT_FOUND")
 			see(path, by = elsewhere).expect(404, "USER_NOT_FOUND")
 			see(path, by = teacher).expect(403)
 			see(path, by = signIn("USER")).expect(403)

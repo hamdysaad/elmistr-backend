@@ -18,6 +18,12 @@ interface TeachingGroupRepository : JpaRepository<TeachingGroup, Long> {
 }
 
 interface GroupStudentRepository : JpaRepository<GroupStudent, Long> {
+	@Query("select s from GroupStudent s where s.user.id = :userId order by s.teachingGroup.session.startDate desc, s.id")
+	fun findOfUser(userId: Long): List<GroupStudent>
+
+	@Query("select s from GroupStudent s where s.child.id = :childId order by s.teachingGroup.session.startDate desc, s.id")
+	fun findOfChild(childId: Long): List<GroupStudent>
+
 	@Query("select s from GroupStudent s where s.user.id = :userId and s.teachingGroup.session.teacherId = :teacherId and s.teachingGroup.session.endDate >= :today")
 	fun findOpenOfUser(userId: Long, teacherId: Long, today: LocalDate): List<GroupStudent>
 

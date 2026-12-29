@@ -12,6 +12,7 @@ import com.elmistr.backend.entities.User
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeachingPlace
 import com.elmistr.backend.exceptions.ErrorCode
+import com.elmistr.backend.exceptions.NotFoundException
 import com.elmistr.backend.repositories.ChildRepository
 import com.elmistr.backend.repositories.TeacherPriceRepository
 import com.elmistr.backend.repositories.TeachingGroupRepository
@@ -24,6 +25,7 @@ import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.responses.SessionDetailsResponse
 import com.elmistr.backend.responses.SessionResponse
 import com.elmistr.backend.responses.StudentResponse
+import com.elmistr.backend.responses.StudyGroupResponse
 import com.elmistr.backend.responses.toResponse
 import com.elmistr.backend.responses.toTeacherOption
 import com.elmistr.backend.responses.toTeacherProfile
@@ -45,17 +47,18 @@ class CenterPeopleService(
 	private val groupService: TeachingGroupService,
 ) : BaseService() {
 
+	/** One of its own, or someone in a group that meets there. */
 	fun student(userId: Long, kind: StudentKind, id: Long): CenterStudentResponse {
 		val centerId = centerOf(userId)
 		if (kind == StudentKind.USER) {
-			val user = users.findByIdOrNull(id)?.takeIf { it.learnsAt(centerId) }.orNotFound(ErrorCode.USER_NOT_FOUND)
-			return CenterStudentResponse(kind, id, user.fullName, user.grade, null, null, null, null, user.teachersAt(centerId))
+			val user = users.findByIdOrNull(id)?.takeIf { it.learnsAt(centerId) || comesTo(centerId, kind, id) }.orNotFound(ErrorCode.USER_NOT_FOUND)
+			return CenterStudentResponse(kind, id, user.fullName, user.grade, null, null, null, null, user.teachersAt(centerId), user.learnsAt(centerId))
 		}
-		val child = children.findByIdOrNull(id)?.takeIf { it.learnsAt(centerId) }.orNotFound(ErrorCode.CHILD_NOT_FOUND)
+		val child = children.findByIdOrNull(id)?.takeIf { it.learnsAt(centerId) || comesTo(centerId, kind, id) }.orNotFound(ErrorCode.CHILD_NOT_FOUND)
 		val manager = users.findByIdOrNull(child.userId).orNotFound(ErrorCode.USER_NOT_FOUND)
 		return CenterStudentResponse(
 			kind, id, "${child.firstName} ${child.lastName}".trim(), child.grade, child.schoolType, child.school,
-			manager.fullName, manager.relation, child.teachersAt(centerId),
+			manager.fullName, manager.relation, child.teachersAt(centerId), child.learnsAt(centerId),
 		)
 	}
 
@@ -82,7 +85,7 @@ class CenterPeopleService(
 	/** They only leave this center: their account and teachers stay. */
 	@Transactional
 	fun removeStudent(userId: Long, kind: StudentKind, id: Long) {
-		student(userId, kind, id)
+		if (!student(userId, kind, id).ownStudent) throw NotFoundException(ErrorCode.STUDENT_NOT_FOUND)
 		memberships.removeCenter(userId, kind, id, centerOf(userId))
 	}
 
@@ -133,6 +136,14 @@ class CenterPeopleService(
 		return groupService.details(group)
 	}
 
+	/** Only the groups that meet at the center. */
+	fun groupsOfStudent(userId: Long, kind: StudentKind, id: Long): List<StudyGroupResponse> {
+		val centerId = centerOf(userId)
+		student(userId, kind, id)
+		return groupService.seatsOf(kind, id).filter { it.teachingGroup.meetsAt(centerId) }.map(groupService::toStudyGroup)
+	}
+
+	private fun comesTo(centerId: Long, kind: StudentKind, id: Long) = groupService.seatsOf(kind, id).any { it.teachingGroup.meetsAt(centerId) }
 	private fun TeachingSession.groupsAt(centerId: Long) = groups.filter { it.meetsAt(centerId) }
 	private fun TeachingGroup.meetsAt(centerId: Long) = center?.id == centerId
 

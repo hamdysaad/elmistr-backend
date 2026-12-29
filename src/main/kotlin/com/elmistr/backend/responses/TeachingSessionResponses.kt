@@ -88,6 +88,19 @@ data class SessionStudentResponse(
 	val group: GroupOption?,
 )
 
+/** A group that a student is in, with its teacher and session. */
+data class StudyGroupResponse(
+	val teacher: TeacherOption,
+	val session: SessionOption,
+	val group: GroupResponse,
+	val paysFor: BookingLength,
+	val paidInCash: Boolean,
+	/** EGP for one session. Null until the teacher sets prices for this grade and place. */
+	val pricePerSession: Int?,
+)
+
+data class SessionOption(val id: Long, val startDate: LocalDate, val endDate: LocalDate, val status: SessionStatus)
+
 data class GroupOption(val id: Long, val name: String)
 
 /** Counts only these [groups]. */
