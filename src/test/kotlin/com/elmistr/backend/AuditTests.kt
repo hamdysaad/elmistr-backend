@@ -109,6 +109,110 @@ class AuditTests {
 		assertEquals(null, people("USER", id, root).second)
 	}
 
+	private fun log(kind: String, id: Long, token: String = api.root()) =
+		api.call("GET", "/api/audit/$kind/$id/log", token = token).expect(200).body!!["items"].values().toList()
+
+	/** Such as "status: ACTIVE > SUSPENDED" and "teachers: +Test User". */
+	private fun tools.jackson.databind.JsonNode.texts(): List<String> = this["changes"].values().map { change ->
+		val field = change["field"].asString()
+		val lists = change["added"].values().map { "+${it.asString()}" } + change["removed"].values().map { "-${it.asString()}" }
+		if (lists.isNotEmpty()) "$field: ${lists.joinToString()}"
+		else "$field: ${listOf("from", "to").joinToString(" > ") { if (change[it].isNull) "" else change[it].asString() }}"
+	}
+
+	@Test
+	fun `the log of a user has every change with its values, but never a password`() {
+		val root = api.root()
+		val (adminId, admin) = signIn("ADMIN")
+		val (userId, user) = signIn("USER")
+		assertEquals(listOf("CREATED"), log("USER", userId).map { it["action"].asString() })
+		api.call("PATCH", "/api/users/$userId", mapOf("firstName" to "Nadia"), admin).expect(200)
+		// Saving the same again changes nothing.
+		api.call("PATCH", "/api/users/$userId", mapOf("firstName" to "Nadia"), admin).expect(200)
+		api.call("PUT", "/api/me/password", mapOf("currentPassword" to ApiClient.PASSWORD, "newPassword" to "other-password-2"), user).expect(204)
+		api.call("PUT", "/api/users/$userId/roles", mapOf("roles" to listOf("USER", "TEACHER")), root).expect(200)
+		api.call("PUT", "/api/users/$userId/status", mapOf("status" to "SUSPENDED"), admin).expect(200)
+		// A change that is refused is not in the log.
+		api.call("PATCH", "/api/users/$userId", mapOf("firstName" to "Mona", "email" to "root@test.local"), admin).expect(409)
+
+		val entries = log("USER", userId)
+		assertEquals(
+			listOf(listOf("status: ACTIVE > SUSPENDED"), listOf("roles: +TEACHER"), listOf("password:  > "), listOf("firstName: Test > Nadia"), emptyList()),
+			entries.map { it.texts() },
+		)
+		assertEquals(adminId, entries[0]["by"]["id"].asLong())
+		assertEquals(userId, entries[2]["by"]["id"].asLong())
+		val stored = db.queryForList("select changes from audit_log where kind = 'USER' and record_id = ?", String::class.java, userId).joinToString()
+		assertTrue("$2" !in stored && "bcrypt" !in stored, stored)
+
+		assertEquals(2, api.call("GET", "/api/audit/USER/$userId/log?page=1&size=3", token = admin).expect(200).body!!["items"].size())
+		api.call("GET", "/api/audit/USER/$userId/log", token = signIn("USER").second).expect(403)
+		api.call("GET", "/api/audit/USER/999999/log", token = admin).expect(404, "USER_NOT_FOUND")
+	}
+
+	@Test
+	fun `the log of a child and a center shows who joined and left, also after they are deleted`() {
+		val root = api.root()
+		val (teacherId) = signIn("TEACHER")
+		val (userId, user) = signIn("USER")
+		val centerId = api.createCenter("Logged", root)
+		val child = mapOf("firstName" to "Omar", "lastName" to "Hassan", "grade" to "PREP_3", "schoolType" to "LANGUAGES")
+		val childId = api.call("POST", "/api/me/children", child, user).expect(201).body!!["id"].asLong()
+		api.call("PATCH", "/api/me/children/$childId", mapOf("grade" to "SEC_1", "school" to "Nile"), user).expect(200)
+		api.call("PUT", "/api/children/$childId/centers/$centerId", token = root).expect(204)
+		api.call("PUT", "/api/children/$childId/teachers/$teacherId", token = root).expect(204)
+		assertEquals(
+			listOf(listOf("teachers: +Test User"), listOf("studyCenters: +Logged"), listOf("grade: PREP_3 > SEC_1", "school:  > Nile"), emptyList()),
+			log("CHILD", childId).map { it.texts() },
+		)
+		api.call("DELETE", "/api/me/children/$childId", token = user).expect(204)
+		assertEquals("DELETED", log("CHILD", childId).first()["action"].asString())
+		assertEquals(listOf("children: -Omar Hassan"), log("USER", userId).first().texts())
+		assertEquals(listOf("students: -Omar Hassan"), log("USER", teacherId).first().texts())
+
+		api.call("PUT", "/api/centers/$centerId/teachers/$teacherId", token = root).expect(204)
+		assertEquals(listOf("teachingPlaces: +CENTER", "centers: +Logged").sorted(), log("USER", teacherId).first().texts().sorted())
+		api.call("DELETE", "/api/centers/$centerId/teachers/$teacherId", token = root).expect(204)
+		api.createCenterAccount(centerId, Unique.email(), root).expect(201)
+		api.call("PUT", "/api/centers/$centerId/status", mapOf("active" to false), root).expect(200)
+		assertEquals(
+			listOf("active: true > false", "logins: +Center Desk", "teachers: -Test User", "teachers: +Test User", "students: -Omar Hassan", "students: +Omar Hassan"),
+			log("CENTER", centerId).flatMap { it.texts() },
+		)
+		api.call("DELETE", "/api/centers/$centerId", token = root).expect(204)
+		assertEquals("DELETED", log("CENTER", centerId).first()["action"].asString())
+	}
+
+	@Test
+	fun `the log shows what changed in the places and prices of a teacher`() {
+		val (id, teacher) = signIn("TEACHER")
+		api.call("PATCH", "/api/me/teacher/profile", mapOf("grades" to listOf("PREP_1")), teacher).expect(200)
+		fun save(address: String, price: Int) {
+			val body = mapOf(
+				"places" to listOf(mapOf("place" to "TEACHER_HOME", "address" to address)),
+				"prices" to listOf(mapOf("grade" to "PREP_1", "place" to "TEACHER_HOME", "oneSession" to price, "severalSessions" to 90, "term" to 80, "fullYear" to 70)),
+			)
+			placesAndPrices.replace(id, json.readValue(json.writeValueAsString(body), com.elmistr.backend.requests.PlacesAndPricesRequest::class.java))
+		}
+		save("1 Nile Street", 100)
+		assertEquals(
+			listOf("placeDetails: +TEACHER_HOME 1 Nile Street", "prices: +PREP_1 TEACHER_HOME 100 90 80 70", "teachingPlaces: +TEACHER_HOME"),
+			log("USER", id).first().texts().sorted(),
+		)
+		save("2 Nile Street", 120)
+		assertEquals(
+			listOf(
+				"placeDetails: +TEACHER_HOME 2 Nile Street, -TEACHER_HOME 1 Nile Street",
+				"prices: +PREP_1 TEACHER_HOME 120 90 80 70, -PREP_1 TEACHER_HOME 100 90 80 70",
+			),
+			log("USER", id).first().texts().sorted(),
+		)
+		val entries = log("USER", id).size
+		save("2 Nile Street", 120)
+		assertEquals(entries, log("USER", id).size)
+	}
+
+	@Autowired lateinit var placesAndPrices: com.elmistr.backend.services.PlacesAndPricesService
 	@Autowired lateinit var transactions: org.springframework.transaction.PlatformTransactionManager
 	@Autowired lateinit var users: com.elmistr.backend.repositories.UserRepository
 }

@@ -58,7 +58,13 @@ class ChildService(
 		request.school?.let { entity.school = it.trim().ifEmpty { null } }
 	}
 
-	fun remove(userId: Long, id: Long) = children.delete(find(userId, id))
+	fun remove(userId: Long, id: Long) {
+		val child = find(userId, id)
+		// Loaded first, so the logs of these teachers and centers show that the child has left.
+		child.teachers.size
+		child.studyCenters.size
+		children.delete(child)
+	}
 
 	@Transactional(readOnly = true)
 	fun listForAdmin(userId: Long): List<ChildResponse> {
