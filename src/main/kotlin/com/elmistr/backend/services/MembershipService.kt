@@ -1,6 +1,7 @@
 package com.elmistr.backend.services
 
 import com.elmistr.backend.entities.Student
+import com.elmistr.backend.entities.TeachingSession
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.UserStatus
@@ -10,6 +11,7 @@ import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.exceptions.NotFoundException
 import com.elmistr.backend.repositories.CenterRepository
 import com.elmistr.backend.repositories.ChildRepository
+import com.elmistr.backend.repositories.GroupStudentRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.responses.MembershipsResponse
 import com.elmistr.backend.responses.PageResponse
@@ -26,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional
 /**
  * Which teachers and centers users and their children learn with. Each can have many.
  *
- * Only admins change these for now: joining from the apps, and approving it, is not built yet.
+ * Admins change these, and teachers add the new students of their groups. Joining from the apps is not built yet.
  */
 @Service
 @Transactional
@@ -34,6 +36,7 @@ class MembershipService(
 	private val users: UserRepository,
 	private val children: ChildRepository,
 	private val centers: CenterRepository,
+	private val groupStudents: GroupStudentRepository,
 	private val userService: UserService,
 	private val jdbc: JdbcClient,
 ) : BaseService() {
@@ -60,9 +63,15 @@ class MembershipService(
 		student.touch()
 	}
 
+	/** Also takes them out of the groups of that teacher, except in sessions that have ended. */
 	fun removeTeacher(actorId: Long, kind: StudentKind, studentId: Long, teacherId: Long) {
 		val student = lock(actorId, kind, studentId)
-		if (student.teachers.removeIf { it.id == teacherId }) student.touch()
+		if (!student.teachers.removeIf { it.id == teacherId }) return
+		student.touch()
+		val today = TeachingSession.today()
+		groupStudents.deleteAll(
+			if (kind == StudentKind.USER) groupStudents.findOpenOfUser(studentId, teacherId, today) else groupStudents.findOpenOfChild(studentId, teacherId, today),
+		)
 	}
 
 	fun addCenter(actorId: Long, kind: StudentKind, studentId: Long, centerId: Long) {

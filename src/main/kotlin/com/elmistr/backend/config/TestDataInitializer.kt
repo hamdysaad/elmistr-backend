@@ -1,7 +1,13 @@
 package com.elmistr.backend.config
 
 import com.elmistr.backend.entities.Center
+import com.elmistr.backend.entities.GroupSlot
+import com.elmistr.backend.entities.GroupStudent
+import com.elmistr.backend.entities.Student
+import com.elmistr.backend.entities.TeachingGroup
+import com.elmistr.backend.entities.TeachingSession
 import com.elmistr.backend.entities.User
+import com.elmistr.backend.enums.BookingLength
 import com.elmistr.backend.enums.Relation
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.SchoolType
@@ -9,17 +15,29 @@ import com.elmistr.backend.enums.TeacherFileKind
 import com.elmistr.backend.enums.TeachingPlace
 import com.elmistr.backend.enums.UserStatus
 import com.elmistr.backend.repositories.CenterRepository
+import com.elmistr.backend.repositories.TeachingGroupRepository
+import com.elmistr.backend.repositories.TeachingSessionRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.CreateChildRequest
+import com.elmistr.backend.requests.CreateGroupRequest
+import com.elmistr.backend.requests.CreateSessionRequest
+import com.elmistr.backend.requests.GroupStudentsRequest
+import com.elmistr.backend.requests.NewStudentRequest
 import com.elmistr.backend.requests.PlaceRequest
 import com.elmistr.backend.requests.PlacesAndPricesRequest
 import com.elmistr.backend.requests.PriceRequest
+import com.elmistr.backend.requests.SlotRequest
+import com.elmistr.backend.requests.StudentReference
 import com.elmistr.backend.requests.TeacherReviewRequest
+import com.elmistr.backend.requests.UpdateGroupStudentRequest
 import com.elmistr.backend.requests.UpdateTeacherProfileRequest
 import com.elmistr.backend.services.ChildService
+import com.elmistr.backend.services.GroupStudentService
 import com.elmistr.backend.services.PlacesAndPricesService
 import com.elmistr.backend.services.TeacherProfileService
 import com.elmistr.backend.services.TeacherReviewService
+import com.elmistr.backend.services.TeachingGroupService
+import com.elmistr.backend.services.TeachingSessionService
 import com.elmistr.backend.services.UserService
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
@@ -33,7 +51,11 @@ import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
 import javax.imageio.ImageIO
 import com.elmistr.backend.enums.CenterMediaKind
 import com.elmistr.backend.enums.StudentKind
@@ -69,17 +91,32 @@ class TestDataInitializer(
 	private val centerService: CenterService,
 	private val childRepository: ChildRepository,
 	private val memberships: MembershipService,
+	private val sessionRepository: TeachingSessionRepository,
+	private val groupRepository: TeachingGroupRepository,
+	private val sessions: TeachingSessionService,
+	private val groups: TeachingGroupService,
+	private val groupStudents: GroupStudentService,
 	private val transaction: TransactionTemplate,
 ) : ApplicationRunner {
 	private val log = LoggerFactory.getLogger(javaClass)
 	private var lastPhone = 100
 
 	override fun run(args: ApplicationArguments) {
+		people()
+		// Separate, so it sees every group that is already there.
+		if (users.findByPhone(BUSY_PHONE) == null) {
+			transaction.executeWithoutResult { manySlots() }
+			log.info("Created the test groups with many slots")
+		}
+	}
+
+	private fun people() {
 		val first = users.findByEmail(FIRST_EMAIL) == null
 		val learning = users.findByEmail(LEARNING_EMAIL) == null
 		val desk = users.findByEmail("center1@example.com") == null
 		val secondDesk = users.findByEmail("center2@example.com") == null
-		if (!first && !learning && !desk && !secondDesk) return
+		val teaching = users.findByPhone(INVITED_PHONE) == null
+		if (!first && !learning && !desk && !secondDesk && !teaching) return
 		// All or nothing, so a failure can simply be tried again.
 		transaction.executeWithoutResult {
 			if (first) {
@@ -89,6 +126,7 @@ class TestDataInitializer(
 			if (learning) learning()
 			if (desk) centerAccount("Salma", "Fouad", "center1", "Nile Learning Center", phone = 130)
 			if (secondDesk) centerAccount("Karim", "Nabil", "center2", "سنتر النور", phone = 131)
+			if (teaching) teaching()
 		}
 		log.info("Created the test data")
 	}
@@ -165,6 +203,162 @@ class TestDataInitializer(
 		childJoins("parent3", "Adam", listOf(1, 3), listOf(nile))
 	}
 
+	/**
+	 * Sessions with groups: one that has ended, those going on now, and one that is still empty. Some students were added by
+	 * their teacher, so their parents are invited but have not signed up. Dates are around the day this runs.
+	 */
+	private fun teaching() {
+		val today = TeachingSession.today()
+		val nile = centers.findAll().find { it.name == "Nile Learning Center" }
+		val nour = centers.findAll().find { it.name == "سنتر النور" }
+		val nextMonday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+
+		session(1, today.minusMonths(3), today.plusMonths(5)) {
+			group("Prep 3 A", "PREP_3", TeachingPlace.CENTER, nile, 12, weekly(DayOfWeek.SATURDAY, 17), weekly(DayOfWeek.TUESDAY, 17)) {
+				assign("parent1", "Ziad", BookingLength.TERM, paid = true)
+				invite("Omar", "Sayed", INVITED_PHONE, BookingLength.ONE_SESSION, paid = false)
+				invite("Habiba", "Nasser", "+447700900141", BookingLength.FULL_YEAR, paid = true)
+			}
+			group("Prep 2 B", "PREP_2", TeachingPlace.CENTER, nour, 10, weekly(DayOfWeek.SUNDAY, 16), once(nextMonday, 16)) {
+				invite("Kenzy", "Tamer", "+447700900142", BookingLength.SEVERAL_SESSIONS, paid = false)
+			}
+			group("Private", "PREP_1", TeachingPlace.STUDENT_HOME, null, 1, weekly(DayOfWeek.WEDNESDAY, 19, 60)) {}
+		}
+		ended(1, today.minusMonths(15), today.minusMonths(6), "Prep 2 A", "PREP_2", nile, "parent1", "Ziad")
+
+		session(2, today.minusMonths(2), today.plusMonths(6)) {
+			group("خامسة ابتدائي", "PRIMARY_5", TeachingPlace.TEACHER_HOME, null, 6, weekly(DayOfWeek.SUNDAY, 15)) {
+				assign("parent1", "Malak", BookingLength.ONE_SESSION, paid = false)
+			}
+			group("سادسة ابتدائي", "PRIMARY_6", TeachingPlace.TEACHER_HOME, null, 6, weekly(DayOfWeek.MONDAY, 15), weekly(DayOfWeek.THURSDAY, 15)) {
+				assign("parent2", "يوسف", BookingLength.TERM, paid = true)
+			}
+		}
+
+		session(3, today.minusMonths(1), today.plusMonths(7)) {
+			group("Secondary 3 English", "SEC_3", TeachingPlace.CENTER, nile, 20, weekly(DayOfWeek.FRIDAY, 18, 120)) {
+				assign("parent3", "Adam", BookingLength.FULL_YEAR, paid = true)
+				assign("student1", null, BookingLength.ONE_SESSION, paid = false)
+			}
+		}
+
+		// Ziad is also in a group of teacher 1: a student can be in one of each teacher.
+		session(9, today.minusMonths(3), today.plusMonths(5)) {
+			group("Prep 3 Maths", "PREP_3", TeachingPlace.CENTER, nour, 15, weekly(DayOfWeek.MONDAY, 18)) {
+				assign("parent1", "Ziad", BookingLength.SEVERAL_SESSIONS, paid = false)
+			}
+			group("Online Secondary 1", "SEC_1", TeachingPlace.OTHER, null, 8, weekly(DayOfWeek.THURSDAY, 20, 60)) {
+				invite("Mariam", "Ashraf", "+447700900143", BookingLength.ONE_SESSION, paid = false)
+			}
+		}
+		if (hasSession(9)) sessions.create(checkNotNull(activeTeacher(9)), CreateSessionRequest(today.plusMonths(6), today.plusMonths(14)))
+	}
+
+	/** Groups with many slots, added to the sessions going on now. What is already there stays as it is. */
+	private fun manySlots() {
+		val nile = centers.findAll().find { it.name == "Nile Learning Center" }
+		val nour = centers.findAll().find { it.name == "سنتر النور" }
+		val nextFriday = TeachingSession.today().with(TemporalAdjusters.next(DayOfWeek.FRIDAY))
+
+		addTo(1) {
+			val twiceADay = DayOfWeek.entries.flatMap { listOf(weekly(it, 10), weekly(it, 13)) }
+			group("Prep 3 Intensive", "PREP_3", TeachingPlace.CENTER, nile, 25, *twiceADay.toTypedArray()) {
+				invite("Laila", "Hazem", BUSY_PHONE, BookingLength.TERM, paid = true)
+			}
+			group("Prep 1 A", "PREP_1", TeachingPlace.CENTER, nour, 15,
+				weekly(DayOfWeek.SATURDAY, 20, 60), weekly(DayOfWeek.MONDAY, 20, 60), weekly(DayOfWeek.WEDNESDAY, 20, 60), weekly(DayOfWeek.THURSDAY, 18, 120)) {}
+			group("Prep 2 Exam revision", "PREP_2", TeachingPlace.CENTER, nile, 30, *Array(8) { once(nextFriday.plusWeeks(it.toLong()), 18) }) {
+				invite("Seif", "Magdy", "+447700900145", BookingLength.SEVERAL_SESSIONS, paid = false)
+			}
+		}
+		addTo(2) {
+			group("رابعة ابتدائي", "PRIMARY_4", TeachingPlace.TEACHER_HOME, null, 6,
+				weekly(DayOfWeek.SATURDAY, 10, 60), weekly(DayOfWeek.SUNDAY, 17), weekly(DayOfWeek.TUESDAY, 15), weekly(DayOfWeek.WEDNESDAY, 15), weekly(DayOfWeek.THURSDAY, 17, 120)) {}
+		}
+		addTo(3) {
+			group("Secondary 1 English", "SEC_1", TeachingPlace.CENTER, nile, 18,
+				weekly(DayOfWeek.SATURDAY, 16), weekly(DayOfWeek.MONDAY, 16), weekly(DayOfWeek.WEDNESDAY, 16), weekly(DayOfWeek.THURSDAY, 16)) {}
+			group("Secondary 2 French", "SEC_2", TeachingPlace.TEACHER_HOME, null, 5, weekly(DayOfWeek.SUNDAY, 19, 60), weekly(DayOfWeek.TUESDAY, 19, 60)) {}
+		}
+		addTo(9) {
+			group("Secondary 1 Maths", "SEC_1", TeachingPlace.CENTER, nour, 20,
+				weekly(DayOfWeek.SATURDAY, 9), weekly(DayOfWeek.SATURDAY, 11), weekly(DayOfWeek.SUNDAY, 18), weekly(DayOfWeek.TUESDAY, 18),
+				weekly(DayOfWeek.WEDNESDAY, 18), weekly(DayOfWeek.FRIDAY, 14, 120)) {}
+		}
+	}
+
+	private fun addTo(teacher: Int, groups: SessionPlan.() -> Unit) {
+		val id = activeTeacher(teacher) ?: return
+		val today = TeachingSession.today()
+		val now = sessionRepository.findByTeacherIdOrderByStartDateDesc(id).find { today in it.startDate..it.endDate } ?: return
+		SessionPlan(id, now.requireId()).groups()
+	}
+
+	private fun hasSession(number: Int) = activeTeacher(number)?.let { sessionRepository.findByTeacherIdOrderByStartDateDesc(it).size == 1 } == true
+
+	/** Skipped for a teacher who already has sessions, so nothing that someone made is touched. */
+	private fun session(teacher: Int, start: LocalDate, end: LocalDate, groups: SessionPlan.() -> Unit) {
+		val id = activeTeacher(teacher) ?: return
+		if (sessionRepository.findByTeacherIdOrderByStartDateDesc(id).isNotEmpty()) return
+		SessionPlan(id, sessions.create(id, CreateSessionRequest(start, end)).id).groups()
+	}
+
+	private inner class SessionPlan(val teacherId: Long, val sessionId: Long) {
+		/** Skipped when it is already there, or the teacher no longer teaches this grade or at this place. Slots that no longer fit are left out. */
+		fun group(name: String, grade: String, place: TeachingPlace, center: Center?, seats: Int, vararg slots: SlotRequest, students: GroupPlan.() -> Unit) {
+			val teacher = users.findById(teacherId).orElseThrow()
+			val centerFits = place != TeachingPlace.CENTER || (center != null && teacher.centers.any { it.id == center.id })
+			if (grade !in teacher.grades || teacher.teachingPlaces.none { it.place == place } || !centerFits) return
+			val session = sessionRepository.findById(sessionId).orElseThrow()
+			val taken = session.groups.flatMap { it.slots }
+			val free = slots.filter { slot ->
+				val wanted = GroupSlot(slot.day ?: checkNotNull(slot.date).dayOfWeek, slot.date, slot.startTime.hour * 60, slot.minutes)
+				taken.none(wanted::overlaps) && (slot.date == null || slot.date in session.startDate..session.endDate)
+			}
+			if (free.isEmpty() || session.groups.any { it.name == name }) return
+			val request = CreateGroupRequest(name, grade, place, center?.id, seats, free)
+			GroupPlan(teacherId, groups.create(teacherId, sessionId, request).id, grade).students()
+		}
+	}
+
+	private inner class GroupPlan(val teacherId: Long, val groupId: Long, val grade: String) {
+		private val chosen = mutableListOf<StudentReference>()
+
+		/** The child with this name, or the user when it is null. Skipped unless they learn with the teacher in this grade. */
+		fun assign(mailbox: String, childName: String?, paysFor: BookingLength, paid: Boolean) {
+			val user = users.findByEmail("$mailbox@example.com") ?: return
+			val child = if (childName == null) null else findChild(user, childName) ?: return
+			val student: Student = child ?: user
+			if (student.teachers.none { it.id == teacherId } || (if (child == null) user.grade else child.grade) != grade) return
+			val reference = StudentReference(if (child == null) StudentKind.USER else StudentKind.CHILD, child?.requireId() ?: user.requireId())
+			chosen += reference
+			groupStudents.replace(teacherId, groupId, GroupStudentsRequest(chosen.toList()))
+			groupStudents.update(teacherId, groupId, reference.kind, reference.id, UpdateGroupStudentRequest(paysFor, paid))
+		}
+
+		/** Call after [assign], which leaves only those it added. */
+		fun invite(firstName: String, lastName: String, phone: String, paysFor: BookingLength, paid: Boolean) {
+			if (users.findByPhone(phone) == null) groupStudents.add(teacherId, groupId, NewStudentRequest(firstName, lastName, phone, paysFor, paid), "en")
+		}
+	}
+
+	/** Saved directly, because a teacher cannot create a session in the past. */
+	private fun ended(teacher: Int, start: LocalDate, end: LocalDate, name: String, grade: String, center: Center?, mailbox: String, childName: String) {
+		val teacherId = activeTeacher(teacher) ?: return
+		val child = users.findByEmail("$mailbox@example.com")?.let { findChild(it, childName) }
+		if (center == null || child == null || sessionRepository.findByTeacherIdOrderByStartDateDesc(teacherId).any { it.startDate <= end }) return
+		val session = sessionRepository.saveAndFlush(TeachingSession(teacherId, start, end))
+		val group = TeachingGroup(session, name, grade, TeachingPlace.CENTER, center, seats = 12)
+		group.slots += GroupSlot(DayOfWeek.SATURDAY, null, 17 * 60, 90)
+		group.students += GroupStudent(group, null, child, BookingLength.FULL_YEAR, paidInCash = true)
+		groupRepository.saveAndFlush(group)
+	}
+
+	private fun findChild(user: User, firstName: String) = childRepository.findByUserIdOrderById(user.requireId()).find { it.firstName == firstName }
+
+	private fun weekly(day: DayOfWeek, hour: Int, minutes: Int = 90) = SlotRequest(day, null, LocalTime.of(hour, 0), minutes)
+	private fun once(date: LocalDate, hour: Int) = SlotRequest(null, date, LocalTime.of(hour, 0), 90)
+
 	/** Someone who signs in for a center. */
 	private fun centerAccount(firstName: String, lastName: String, mailbox: String, centerName: String, phone: Int) {
 		val center = centers.findAll().find { it.name == centerName } ?: return
@@ -178,7 +372,7 @@ class TestDataInitializer(
 
 	private fun childJoins(mailbox: String, firstName: String, teachers: List<Int>, centers: List<Long>) {
 		val user = users.findByEmail("$mailbox@example.com") ?: return
-		val child = childRepository.findByUserIdOrderById(user.requireId()).find { it.firstName == firstName } ?: return
+		val child = findChild(user, firstName) ?: return
 		user.join(StudentKind.CHILD, child.requireId(), teachers, centers)
 	}
 
@@ -328,5 +522,7 @@ class TestDataInitializer(
 	private companion object {
 		const val FIRST_EMAIL = "teacher1@example.com"
 		const val LEARNING_EMAIL = "teacher9@example.com"
+		const val INVITED_PHONE = "+447700900140"
+		const val BUSY_PHONE = "+447700900144"
 	}
 }

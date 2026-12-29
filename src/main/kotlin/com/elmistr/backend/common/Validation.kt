@@ -34,6 +34,9 @@ object Identifiers {
 
 	fun email(raw: String): String = raw.trim().lowercase()
 
+	/** Only for comparing names. */
+	fun name(raw: String): String = raw.trim().replace(Regex("\\s+"), " ").lowercase()
+
 	/** Returns E.164. Egyptian mobiles may be given locally (010...); other numbers need a country code. */
 	fun phone(raw: String): String = phoneOrNull(raw)
 		?: throw BadRequestException(ErrorCode.INVALID_PHONE)

@@ -45,7 +45,7 @@ enum class Permission {
 	/** Seeing who added and last changed something. */
 	AUDIT_READ,
 
-	// For a person's own data. Each also needs the role it is about.
+	// For a person's own data. Teachers and centers share MY_STUDENTS_READ.
 	MY_CHILDREN_READ,
 	MY_CHILDREN_CREATE,
 	MY_CHILDREN_UPDATE,
@@ -56,6 +56,9 @@ enum class Permission {
 	MY_TEACHING_UPDATE,
 	MY_DOCUMENTS_READ,
 	MY_DOCUMENTS_UPDATE,
+	/** Only for teachers: their sessions with the groups, slots and students in them. */
+	MY_SESSIONS_READ,
+	MY_SESSIONS_UPDATE,
 	MY_STUDENTS_READ,
 	/** Only for centers: adding and removing their students. */
 	MY_STUDENTS_UPDATE,

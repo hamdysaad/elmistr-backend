@@ -57,6 +57,22 @@ class UserService(
 		return users.saveAndFlush(user)
 	}
 
+	/** An account for a parent whose number a teacher gave. It has no name, because the teacher only knows the student's. */
+	fun invite(phone: String): User =
+		createAccount("", "", null, phone, null, setOf(RoleName.USER), UserStatus.ACTIVE).also { it.invitedAt = Instant.now() }
+
+	/** For the owner of the number, who has just confirmed it with a code. What teachers added to the account stays. */
+	fun takeOverInvited(user: User, firstName: String, lastName: String, password: String, role: RoleName, status: UserStatus): User {
+		user.firstName = firstName.trim()
+		user.lastName = lastName.trim()
+		user.status = status
+		user.invitedAt = null
+		setPassword(user, password)
+		user.roles += loadRoles(setOf(role))
+		user.touch()
+		return users.saveAndFlush(user)
+	}
+
 	@Transactional(readOnly = true)
 	fun get(id: Long): UserResponse = find(id).toResponse()
 

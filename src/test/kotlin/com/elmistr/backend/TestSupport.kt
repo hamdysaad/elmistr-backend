@@ -1,6 +1,7 @@
 package com.elmistr.backend
 
 import com.elmistr.backend.services.whatsapp.CodeSender
+import com.elmistr.backend.services.whatsapp.InvitationSender
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
@@ -16,8 +17,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/** Receives the WhatsApp codes in tests. */
-class FakeSender : CodeSender {
+/** Receives the WhatsApp codes and invitations in tests. */
+class FakeSender : CodeSender, InvitationSender {
 	data class Sent(val phone: String, val code: String, val language: String)
 
 	private val sent = LinkedBlockingQueue<Sent>()
@@ -26,7 +27,14 @@ class FakeSender : CodeSender {
 	override fun send(phone: String, code: String, language: String) { sent.add(Sent(phone, code, language)) }
 	fun next(): Sent = assertNotNull(sent.poll(3, TimeUnit.SECONDS), "no code was sent")
 	fun nextOrNull(): Sent? = sent.poll(300, TimeUnit.MILLISECONDS)
-	fun clear() = sent.clear()
+	fun clear() { sent.clear(); invited.clear() }
+
+	private val invited = LinkedBlockingQueue<List<String>>()
+	override var canInvite = true
+	override fun invite(phone: String, teacher: String, student: String, language: String) { invited.add(listOf(phone, teacher, student, language)) }
+	/** The phone, the teacher, the student and the language. */
+	fun nextInvitation(): List<String> = assertNotNull(invited.poll(3, TimeUnit.SECONDS), "nobody was invited")
+	fun nextInvitationOrNull(): List<String>? = invited.poll(300, TimeUnit.MILLISECONDS)
 }
 
 @TestConfiguration

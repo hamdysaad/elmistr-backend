@@ -23,7 +23,7 @@ class PlacesAndPricesController(private val service: PlacesAndPricesService) : B
 
 	@Operation(summary = "Get where I teach and my prices")
 	@GetMapping
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_TEACHING_READ')")
+	@PreAuthorize("hasAuthority('MY_TEACHING_READ')")
 	fun get(@AuthenticationPrincipal jwt: Jwt): PlacesAndPricesResponse = service.get(jwt.userId)
 
 	@Operation(
@@ -32,7 +32,7 @@ class PlacesAndPricesController(private val service: PlacesAndPricesService) : B
 			"Prices are whole EGP for one session, one row for each grade and place, only for grades in the teacher profile. Works while the account is under review.",
 	)
 	@PutMapping
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_TEACHING_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_TEACHING_UPDATE')")
 	fun replace(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: PlacesAndPricesRequest): PlacesAndPricesResponse =
 		service.replace(jwt.userId, request)
 }

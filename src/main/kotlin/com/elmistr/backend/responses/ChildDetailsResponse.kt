@@ -13,7 +13,7 @@ data class ChildDetailsResponse(
 	val firstName: String,
 	val lastName: String,
 	val grade: String,
-	val schoolType: SchoolType,
+	val schoolType: SchoolType?,
 	val school: String?,
 	val createdAt: Instant?,
 	val updatedAt: Instant?,

@@ -8,7 +8,8 @@ data class ChildResponse(
 	val firstName: String,
 	val lastName: String,
 	val grade: String,
-	val schoolType: SchoolType,
+	/** Null until the user fills it in, when a teacher added the child. */
+	val schoolType: SchoolType?,
 	val school: String?,
 )
 

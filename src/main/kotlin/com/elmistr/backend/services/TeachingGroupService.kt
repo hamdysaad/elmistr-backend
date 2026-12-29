@@ -1,0 +1,132 @@
+package com.elmistr.backend.services
+
+import com.elmistr.backend.entities.Center
+import com.elmistr.backend.entities.GroupSlot
+import com.elmistr.backend.entities.TeacherPrice
+import com.elmistr.backend.entities.TeachingGroup
+import com.elmistr.backend.entities.TeachingSession
+import com.elmistr.backend.entities.User
+import com.elmistr.backend.enums.TeachingPlace
+import com.elmistr.backend.exceptions.BadRequestException
+import com.elmistr.backend.exceptions.ConflictException
+import com.elmistr.backend.exceptions.ErrorCode
+import com.elmistr.backend.repositories.TeacherPriceRepository
+import com.elmistr.backend.repositories.TeachingGroupRepository
+import com.elmistr.backend.requests.CreateGroupRequest
+import com.elmistr.backend.requests.SlotRequest
+import com.elmistr.backend.requests.UpdateGroupRequest
+import com.elmistr.backend.responses.GroupDetailsResponse
+import com.elmistr.backend.responses.GroupResponse
+import com.elmistr.backend.responses.toResponse
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+/** The groups in a teacher's own sessions, and when they meet. */
+@Service
+@Transactional
+class TeachingGroupService(
+	private val groups: TeachingGroupRepository,
+	private val prices: TeacherPriceRepository,
+	private val sessions: TeachingSessionService,
+) : BaseService() {
+
+	@Transactional(readOnly = true)
+	fun get(teacherId: Long, id: Long): GroupDetailsResponse = details(find(teacherId, id))
+
+	fun create(teacherId: Long, sessionId: Long, request: CreateGroupRequest): GroupResponse {
+		val teacher = sessions.lock(teacherId)
+		val session = sessions.findOpen(teacherId, sessionId)
+		requireTeaches(teacher, request.grade)
+		val center = centerFor(teacher, request.place, request.centerId)
+		val group = TeachingGroup(session, request.name.trim(), request.grade, request.place, center, request.seats)
+		setSlots(group, request.slots)
+		groups.saveAndFlush(group)
+		return group.toResponse(priceOf(group))
+	}
+
+	/** Checks only what changes, so a group keeps working after its teacher stops offering its grade or place. */
+	fun update(teacherId: Long, id: Long, request: UpdateGroupRequest): GroupResponse {
+		val teacher = sessions.lock(teacherId)
+		val group = findOpen(teacherId, id)
+		request.name?.let { group.name = it.trim() }
+		request.grade?.takeIf { it != group.grade }?.let { grade ->
+			requireTeaches(teacher, grade)
+			if (group.students.any { !fits(it.studentGrade, grade) }) throw ConflictException(ErrorCode.STUDENT_OTHER_GRADE)
+			group.grade = grade
+		}
+		val place = request.place ?: group.place
+		if (place != group.place || (request.centerId != null && request.centerId != group.center?.id)) {
+			group.center = centerFor(teacher, place, request.centerId)
+			group.place = place
+		}
+		request.seats?.let {
+			if (it < group.students.size) throw ConflictException(ErrorCode.GROUP_FULL)
+			group.seats = it
+		}
+		request.slots?.let { setSlots(group, it) }
+		groups.flush()
+		return group.toResponse(priceOf(group))
+	}
+
+	fun delete(teacherId: Long, id: Long) {
+		val group = findOpen(teacherId, id)
+		if (group.students.isNotEmpty()) throw ConflictException(ErrorCode.GROUP_HAS_STUDENTS)
+		groups.delete(group)
+	}
+
+	/** For changing it. See [TeachingSessionService.findOpen]. */
+	fun findOpen(teacherId: Long, id: Long): TeachingGroup {
+		sessions.lock(teacherId)
+		return find(teacherId, id).also { sessions.requireOpen(it.session) }
+	}
+
+	fun details(group: TeachingGroup): GroupDetailsResponse {
+		val price = priceOf(group)
+		return GroupDetailsResponse(group.toResponse(price), group.students.sortedBy { it.fullName }.map { it.toResponse(price) })
+	}
+
+	fun priceOf(group: TeachingGroup): TeacherPrice? =
+		prices.findByUserId(group.session.teacherId).find { it.grade == group.grade && it.place == group.place }
+
+	/** A student who has not said what they study may join any group. */
+	fun fits(studentGrade: String?, groupGrade: String) = studentGrade == null || studentGrade == groupGrade
+
+	private fun find(teacherId: Long, id: Long): TeachingGroup = groups.findOwn(id, teacherId).orNotFound(ErrorCode.GROUP_NOT_FOUND)
+
+	private fun requireTeaches(teacher: User, grade: String) {
+		if (grade !in teacher.grades) throw BadRequestException(ErrorCode.GRADE_NOT_TAUGHT)
+	}
+
+	/** Null for a place that is not a center. */
+	private fun centerFor(teacher: User, place: TeachingPlace, centerId: Long?): Center? {
+		if (teacher.teachingPlaces.none { it.place == place }) throw BadRequestException(ErrorCode.PLACE_NOT_TAUGHT)
+		if (place != TeachingPlace.CENTER) return null
+		return (if (centerId == null) teacher.centers.singleOrNull() else teacher.centers.find { it.id == centerId })
+			?: throw BadRequestException(ErrorCode.INVALID_CENTER)
+	}
+
+	private fun setSlots(group: TeachingGroup, requests: List<SlotRequest>) {
+		val wanted = requests.map { slot(it, group.session) }
+		for ((index, slot) in wanted.withIndex()) {
+			if (wanted.drop(index + 1).any(slot::overlaps)) throw slotTaken(group)
+			group.session.groups.find { other -> other !== group && other.slots.any(slot::overlaps) }?.let { throw slotTaken(it) }
+		}
+		group.slots.removeIf { saved -> wanted.none(saved::sameTimeAs) }
+		group.slots += wanted.filter { new -> group.slots.none(new::sameTimeAs) }
+	}
+
+	private fun slot(request: SlotRequest, session: TeachingSession): GroupSlot {
+		val start = request.startTime.hour * 60 + request.startTime.minute
+		val inSession = request.date == null || request.date in session.startDate..session.endDate
+		if ((request.day == null) == (request.date == null) || !inSession || start + request.minutes > MINUTES_IN_DAY) {
+			throw BadRequestException(ErrorCode.INVALID_SLOT)
+		}
+		return GroupSlot(request.day ?: checkNotNull(request.date).dayOfWeek, request.date, start, request.minutes)
+	}
+
+	private fun slotTaken(group: TeachingGroup) = ConflictException(ErrorCode.SLOT_TAKEN, group.name)
+
+	private companion object {
+		const val MINUTES_IN_DAY = 24 * 60
+	}
+}

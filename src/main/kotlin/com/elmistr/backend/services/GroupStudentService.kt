@@ -1,0 +1,138 @@
+package com.elmistr.backend.services
+
+import com.elmistr.backend.common.Identifiers
+import com.elmistr.backend.entities.Child
+import com.elmistr.backend.entities.GroupStudent
+import com.elmistr.backend.entities.Student
+import com.elmistr.backend.entities.TeachingGroup
+import com.elmistr.backend.entities.User
+import com.elmistr.backend.enums.RoleName
+import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.enums.UserStatus
+import com.elmistr.backend.exceptions.ConflictException
+import com.elmistr.backend.exceptions.ErrorCode
+import com.elmistr.backend.exceptions.NotFoundException
+import com.elmistr.backend.repositories.ChildRepository
+import com.elmistr.backend.repositories.TeachingGroupRepository
+import com.elmistr.backend.repositories.UserRepository
+import com.elmistr.backend.requests.GroupStudentsRequest
+import com.elmistr.backend.requests.NewStudentRequest
+import com.elmistr.backend.requests.UpdateGroupStudentRequest
+import com.elmistr.backend.responses.GroupDetailsResponse
+import com.elmistr.backend.responses.GroupStudentResponse
+import com.elmistr.backend.responses.NewStudentResponse
+import com.elmistr.backend.responses.toResponse
+import com.elmistr.backend.services.whatsapp.InvitationSender
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.core.task.TaskExecutor
+import org.springframework.data.repository.findByIdOrNull
+import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionTemplate
+
+/** Who is in a teacher's groups. A student is in at most one group of a session. */
+@Service
+class GroupStudentService(
+	private val groups: TeachingGroupRepository,
+	private val users: UserRepository,
+	private val children: ChildRepository,
+	private val groupService: TeachingGroupService,
+	private val memberships: MembershipService,
+	private val userService: UserService,
+	private val invitations: InvitationSender,
+	transaction: TransactionTemplate,
+	@param:Qualifier("applicationTaskExecutor") private val executor: TaskExecutor,
+) : TransactionalService(transaction) {
+
+	/** Someone who is in another group of the session moves here, and keeps how they pay. */
+	fun replace(teacherId: Long, groupId: Long, request: GroupStudentsRequest): GroupDetailsResponse = inTransaction {
+		val group = groupService.findOpen(teacherId, groupId)
+		val wanted = request.students.toSet()
+		group.students.removeIf { seat -> wanted.none { seat.isFor(it.kind, it.id) } }
+		for (student in wanted) if (group.students.none { it.isFor(student.kind, student.id) }) {
+			take(group, findOwn(teacherId, student.kind, student.id))
+		}
+		requireSeats(group)
+		groups.flush()
+		groupService.details(group)
+	}
+
+	/**
+	 * Adds a student the teacher knows from outside the app. If the number has no account, one is made that its owner
+	 * takes over by signing up. If that account already has a student with this name, it is them.
+	 *
+	 * The answer is the same whether or not the number had an account, because a teacher must not find out who uses the app.
+	 */
+	fun add(teacherId: Long, groupId: Long, request: NewStudentRequest, language: String): NewStudentResponse {
+		val phone = Identifiers.phone(request.parentPhone)
+		var teacherName = ""
+		val response = inTransaction {
+			val group = groupService.findOpen(teacherId, groupId)
+			val teacher = users.findByIdOrNull(teacherId).orNotFound(ErrorCode.USER_NOT_FOUND)
+			// Before anyone is invited: a teacher under review may only prepare their groups.
+			if (teacher.status != UserStatus.ACTIVE) throw ConflictException(ErrorCode.TEACHER_NOT_ACTIVE)
+			teacherName = teacher.fullName
+			val parent = users.findByPhone(phone) ?: userService.invite(phone)
+			if (parent.status != UserStatus.ACTIVE || RoleName.USER !in parent.roleNames() || parent.isPrivileged()) {
+				throw ConflictException(ErrorCode.PARENT_NOT_ALLOWED)
+			}
+			val student = findOrCreate(parent, group, request)
+			val (kind, id) = if (student is Child) StudentKind.CHILD to student.requireId() else StudentKind.USER to parent.requireId()
+			memberships.addTeacher(teacherId, kind, id, teacherId)
+			val seat = group.students.find { it.isFor(kind, id) } ?: take(group, student)
+			requireSeats(group)
+			seat.paysFor = request.paysFor
+			seat.paidInCash = request.paidInCash ?: false
+			groups.flush()
+			val price = groupService.priceOf(group)
+			NewStudentResponse(seat.toResponse(price), invitations.canInvite, group.toResponse(price))
+		}
+		// After the change is saved, so nobody is invited to something that failed.
+		if (invitations.canInvite) executor.execute { invitations.invite(phone, teacherName, response.student.fullName, language) }
+		return response
+	}
+
+	fun update(teacherId: Long, groupId: Long, kind: StudentKind, id: Long, request: UpdateGroupStudentRequest): GroupStudentResponse = inTransaction {
+		val group = groupService.findOpen(teacherId, groupId)
+		val seat = group.students.find { it.isFor(kind, id) }.orNotFound(ErrorCode.NOT_YOUR_STUDENT)
+		request.paysFor?.let { seat.paysFor = it }
+		request.paidInCash?.let { seat.paidInCash = it }
+		seat.toResponse(groupService.priceOf(group))
+	}
+
+	/** They only leave the group, and stay a student of the teacher. */
+	fun remove(teacherId: Long, groupId: Long, kind: StudentKind, id: Long) {
+		inTransaction {
+			val group = groupService.findOpen(teacherId, groupId)
+			if (!group.students.removeIf { it.isFor(kind, id) }) throw NotFoundException(ErrorCode.NOT_YOUR_STUDENT)
+		}
+	}
+
+	private fun findOwn(teacherId: Long, kind: StudentKind, id: Long): Student {
+		val student: Student? = if (kind == StudentKind.CHILD) children.findByIdOrNull(id) else users.findByIdOrNull(id)
+		return student?.takeIf { found -> found.teachers.any { it.id == teacherId } }.orNotFound(ErrorCode.NOT_YOUR_STUDENT)
+	}
+
+	private fun findOrCreate(parent: User, group: TeachingGroup, request: NewStudentRequest): Student {
+		val name = Identifiers.name("${request.firstName} ${request.lastName}")
+		return children.findByUserIdOrderById(parent.requireId()).find { Identifiers.name(it.fullName) == name }
+			?: parent.takeIf { Identifiers.name(it.fullName) == name }
+			?: children.saveAndFlush(Child(parent.requireId(), request.firstName.trim(), request.lastName.trim(), group.grade, schoolType = null))
+	}
+
+	private fun take(group: TeachingGroup, student: Student): GroupStudent {
+		val seat = GroupStudent(group, student as? User, student as? Child)
+		if (!groupService.fits(seat.studentGrade, group.grade)) throw ConflictException(ErrorCode.STUDENT_OTHER_GRADE)
+		for (other in group.session.groups) if (other !== group) {
+			val left = other.students.find { it.isFor(seat.kind, seat.studentId) } ?: continue
+			seat.paysFor = left.paysFor
+			seat.paidInCash = left.paidInCash
+			other.students.remove(left)
+		}
+		group.students += seat
+		return seat
+	}
+
+	private fun requireSeats(group: TeachingGroup) {
+		if (group.students.size > group.seats) throw ConflictException(ErrorCode.GROUP_FULL)
+	}
+}

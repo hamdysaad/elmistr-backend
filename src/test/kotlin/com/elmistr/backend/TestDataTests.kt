@@ -29,9 +29,9 @@ class TestDataTests {
 		fun total(path: String) = get(path).expect(200).body!!["totalItems"].asInt()
 		assertEquals(9, total("/api/users?role=TEACHER"))
 		assertEquals(2, total("/api/users?awaitingReview=true"))
-		assertEquals(6, total("/api/users?role=USER"))
+		assertEquals(12, total("/api/users?role=USER"))
 
-		assertEquals(8, total("/api/children"))
+		assertEquals(14, total("/api/children"))
 		assertEquals(2, total("/api/children?search=hassan"))
 		val found = get("/api/children?grade=SEC_3&sort=name").expect(200).body!!["items"]
 		assertEquals(listOf("Adam"), found.values().map { it["firstName"].asString() })
@@ -42,6 +42,18 @@ class TestDataTests {
 		assertEquals(2 to 1, get("/api/children/${child["id"].asLong()}/memberships").expect(200).body!!.let { it["teachers"].size() to it["centers"].size() })
 		val nile = get("/api/centers?search=nile").expect(200).body!!["items"][0]
 		assertEquals(listOf(2, 3), listOf(nile["media"].size(), nile["studentCount"].asInt()))
+		fun teacher(number: Int) = get("/api/users?search=teacher$number@example.com").expect(200).body!!["items"][0]["id"].asLong()
+		fun sessions(number: Int) = get("/api/users/${teacher(number)}/sessions").expect(200).body!!.values()
+			.map { listOf(it["status"].asString(), it["groupCount"].asInt(), it["studentCount"].asInt()) }
+		assertEquals(listOf(listOf("OPEN", 6, 6), listOf("SAVED", 1, 1)), sessions(1))
+		assertEquals(listOf(listOf("OPEN", 3, 2)), sessions(2))
+		assertEquals(listOf(listOf("OPEN", 3, 2)), sessions(3))
+		assertEquals(listOf(listOf("OPEN", 0, 0), listOf("OPEN", 3, 2)), sessions(9))
+		val hala = teacher(1)
+		val current = get("/api/users/$hala/sessions").body!![0]["id"].asLong()
+		val slots = get("/api/users/$hala/sessions/$current").expect(200).body!!["groups"].values().associate { it["name"].asString() to it["slots"].size() }
+		assertEquals(listOf(14, 4, 8), listOf("Prep 3 Intensive", "Prep 1 A", "Prep 2 Exam revision").map { slots[it] })
+
 		val desk = api.call("POST", "/api/auth/login", mapOf("identifier" to "center1@example.com", "password" to "test-data-pass-1")).expect(200).access
 		assertEquals(3, get("/api/me/students", desk).expect(200).body!!["totalItems"].asInt())
 		assertEquals("Nile Learning Center", get("/api/me/center", desk).expect(200).body!!["name"].asString())

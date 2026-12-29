@@ -86,7 +86,7 @@ class PasswordResetService(
 		// Locked, so requests at the same moment cannot get around the limits.
 		val user = users.findLockedById(userId) ?: return null
 		val phone = user.phone ?: return null
-		if (user.status == UserStatus.SUSPENDED) return null
+		if (user.status == UserStatus.SUSPENDED || user.invitedAt != null) return null
 		val now = Instant.now()
 		if (resets.countByUserIdAndCreatedAtAfter(userId, now - RESEND_DELAY) > 0) return null
 		if (resets.countByUserIdAndCreatedAtAfter(userId, now - Duration.ofHours(1)) >= MAX_PER_HOUR) return null

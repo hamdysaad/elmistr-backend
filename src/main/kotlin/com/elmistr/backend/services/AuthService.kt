@@ -72,7 +72,7 @@ class AuthService(
 			SendCodeRequest.Purpose.SIGN_UP -> phoneCodes.send(phone, CodePurpose.SIGN_UP, language)
 			SendCodeRequest.Purpose.LOGIN -> {
 				val user = users.findByPhone(phone)
-				phoneCodes.send(phone, CodePurpose.LOGIN, language, deliver = user != null && user.status != UserStatus.SUSPENDED)
+				phoneCodes.send(phone, CodePurpose.LOGIN, language, deliver = user != null && user.invitedAt == null && user.status != UserStatus.SUSPENDED)
 			}
 		}
 	}
@@ -82,7 +82,7 @@ class AuthService(
 		val codeId = phoneCodes.check(phone, CodePurpose.LOGIN, request.code)
 		return inTransaction {
 			phoneCodes.use(codeId)
-			val user = users.findByPhone(phone) ?: throw BadRequestException(ErrorCode.INVALID_CODE)
+			val user = users.findByPhone(phone)?.takeIf { it.invitedAt == null } ?: throw BadRequestException(ErrorCode.INVALID_CODE)
 			requireMaySignIn(user)
 			user.phoneVerified = true
 			respond(user, request.deviceName)
@@ -109,7 +109,9 @@ class AuthService(
 		val codeId = phoneCodes.check(phone, CodePurpose.SIGN_UP, code)
 		return inTransaction {
 			phoneCodes.use(codeId)
-			val user = signUp(firstName, lastName, null, phone, password, role, emailVerified = false)
+			val invited = users.findByPhone(phone)?.takeIf { it.invitedAt != null && it.status == UserStatus.ACTIVE }
+			val user = if (invited != null) userService.takeOverInvited(invited, firstName, lastName, password, role, statusOfNew(role))
+			else signUp(firstName, lastName, null, phone, password, role, emailVerified = false)
 			user.phoneVerified = true
 			user.termsAcceptedAt = Instant.now()
 			complete(user)
@@ -199,10 +201,11 @@ class AuthService(
 	): User {
 		// Nobody can make themselves an admin.
 		if (role != RoleName.USER && role != RoleName.TEACHER) throw ForbiddenException(ErrorCode.ROLE_NOT_ALLOWED)
-		// Anyone could claim to be a teacher, so an admin approves them first.
-		val status = if (role == RoleName.TEACHER) UserStatus.PENDING_APPROVAL else UserStatus.ACTIVE
-		return userService.createAccount(firstName, lastName, email, phone, password, setOf(role), status, emailVerified)
+		return userService.createAccount(firstName, lastName, email, phone, password, setOf(role), statusOfNew(role), emailVerified)
 	}
+
+	/** Anyone could claim to be a teacher, so an admin approves them first. */
+	private fun statusOfNew(role: RoleName) = if (role == RoleName.TEACHER) UserStatus.PENDING_APPROVAL else UserStatus.ACTIVE
 
 	private fun findByIdentifier(identifier: String): User? =
 		if ('@' in identifier) users.findByEmail(Identifiers.email(identifier))

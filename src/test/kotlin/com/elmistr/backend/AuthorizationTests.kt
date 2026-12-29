@@ -75,6 +75,15 @@ class AuthorizationTests {
 		}
 	}
 
+	@Test
+	fun `rules check permissions and never roles`() {
+		val byRole = endpoints.filter { endpoint ->
+			listOf(endpoint.handler.method, endpoint.handler.method.declaringClass)
+				.any { "Role" in AnnotatedElementUtils.findMergedAnnotation(it, PreAuthorize::class.java)?.value.orEmpty() }
+		}
+		assertEquals(emptyList(), byRole.map { it.name })
+	}
+
 	/** What anyone signed in may do: use their own account, and read what they choose from. */
 	private fun needsNoPermission(endpoint: Endpoint) = isPublic(endpoint) || endpoint.path == "/api/me" ||
 		listOf("phone", "password", "devices", "social-accounts").any { endpoint.path.startsWith("/api/me/$it") } ||

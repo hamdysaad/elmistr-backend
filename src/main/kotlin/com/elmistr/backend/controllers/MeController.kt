@@ -50,7 +50,7 @@ class MeController(
 
 	@Operation(summary = "Replace the subjects I teach", description = "Only for teachers.")
 	@PutMapping("/subjects")
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_TEACHING_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_TEACHING_UPDATE')")
 	fun updateSubjects(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateSubjectsRequest): UserResponse =
 		userService.updateSubjects(jwt.userId, request.subjects)
 
@@ -94,7 +94,7 @@ class MeController(
 			"`search` matches part of the name. Sort by `name` (the default) or `grade`.",
 	)
 	@GetMapping("/students")
-	@PreAuthorize("hasAnyRole('TEACHER', 'CENTER') and hasAuthority('MY_STUDENTS_READ')")
+	@PreAuthorize("hasAuthority('MY_STUDENTS_READ')")
 	fun students(
 		@AuthenticationPrincipal jwt: Jwt,
 		@RequestParam(required = false) search: String?,
@@ -105,6 +105,6 @@ class MeController(
 
 	@Operation(summary = "List the teachers and centers I learn with")
 	@GetMapping("/memberships")
-	@PreAuthorize("hasRole('USER') and hasAuthority('MY_MEMBERSHIPS_READ')")
+	@PreAuthorize("hasAuthority('MY_MEMBERSHIPS_READ')")
 	fun memberships(@AuthenticationPrincipal jwt: Jwt): MembershipsResponse = memberships.ofUser(jwt.userId)
 }

@@ -20,10 +20,12 @@ class Child(
 	var grade: String,
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
-	@Column(nullable = false)
-	var schoolType: SchoolType,
+	/** Null when a teacher added the child and the user has not filled it in. */
+	var schoolType: SchoolType?,
 	var school: String? = null,
 ) : AuditedEntity(), Student {
+	val fullName: String get() = "$firstName $lastName".trim()
+
 	@ManyToMany
 	@JoinTable(
 		name = "child_teachers",

@@ -6,16 +6,23 @@ import com.elmistr.backend.enums.UserStatus
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.common.Identifiers
 import com.elmistr.backend.entities.Student
+import com.elmistr.backend.entities.TeachingGroup
+import com.elmistr.backend.entities.TeachingSession
 import com.elmistr.backend.entities.User
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeachingPlace
 import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.repositories.ChildRepository
 import com.elmistr.backend.repositories.TeacherPriceRepository
+import com.elmistr.backend.repositories.TeachingGroupRepository
+import com.elmistr.backend.repositories.TeachingSessionRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.responses.CenterStudentResponse
 import com.elmistr.backend.responses.CenterTeacherResponse
+import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.PageResponse
+import com.elmistr.backend.responses.SessionDetailsResponse
+import com.elmistr.backend.responses.SessionResponse
 import com.elmistr.backend.responses.StudentResponse
 import com.elmistr.backend.responses.toResponse
 import com.elmistr.backend.responses.toTeacherOption
@@ -33,6 +40,9 @@ class CenterPeopleService(
 	private val prices: TeacherPriceRepository,
 	private val gradeService: GradeService,
 	private val memberships: MembershipService,
+	private val sessions: TeachingSessionRepository,
+	private val groups: TeachingGroupRepository,
+	private val groupService: TeachingGroupService,
 ) : BaseService() {
 
 	fun student(userId: Long, kind: StudentKind, id: Long): CenterStudentResponse {
@@ -59,10 +69,10 @@ class CenterPeopleService(
 		val user = findByIdentifier(request.identifier)
 			?.takeIf { it.status == UserStatus.ACTIVE && RoleName.USER in it.roleNames() && !it.isPrivileged() }
 			.orNotFound(ErrorCode.STUDENT_NOT_FOUND)
-		val name = request.name.simplified()
+		val name = Identifiers.name(request.name)
 		val candidates = listOf(Candidate(StudentKind.USER, user.requireId(), user.firstName, user.fullName)) +
 			children.findByUserIdOrderById(user.requireId()).map { Candidate(StudentKind.CHILD, it.requireId(), it.firstName, "${it.firstName} ${it.lastName}") }
-		val matching = candidates.filter { it.fullName.simplified() == name }.ifEmpty { candidates.filter { it.firstName.simplified() == name } }
+		val matching = candidates.filter { Identifiers.name(it.fullName) == name }.ifEmpty { candidates.filter { Identifiers.name(it.firstName) == name } }
 		if (matching.size > 1) throw ConflictException(ErrorCode.SEVERAL_STUDENTS)
 		val student = matching.singleOrNull().orNotFound(ErrorCode.STUDENT_NOT_FOUND)
 		memberships.addCenter(userId, student.kind, student.id, centerId)
@@ -77,8 +87,6 @@ class CenterPeopleService(
 	}
 
 	private class Candidate(val kind: StudentKind, val id: Long, val firstName: String, val fullName: String)
-
-	private fun String.simplified() = trim().replace(Regex("\\s+"), " ").lowercase()
 
 	private fun findByIdentifier(identifier: String): User? =
 		if ('@' in identifier) users.findByEmail(Identifiers.email(identifier))
@@ -99,6 +107,34 @@ class CenterPeopleService(
 		findTeacher(centerId, id)
 		return memberships.studentsOfCenter(centerId, page, size, teacherId = id)
 	}
+
+	/** Only the sessions with groups that meet at the center, counting only those groups. */
+	fun sessionsOfTeacher(userId: Long, id: Long): List<SessionResponse> {
+		val centerId = centerOf(userId)
+		findTeacher(centerId, id)
+		return sessions.findByTeacherIdOrderByStartDateDesc(id).mapNotNull { session ->
+			session.groupsAt(centerId).ifEmpty { null }?.let(session::toResponse)
+		}
+	}
+
+	fun sessionOfTeacher(userId: Long, id: Long, sessionId: Long): SessionDetailsResponse {
+		val centerId = centerOf(userId)
+		findTeacher(centerId, id)
+		val session = sessions.findByIdAndTeacherId(sessionId, id)?.takeIf { it.groupsAt(centerId).isNotEmpty() }.orNotFound(ErrorCode.SESSION_NOT_FOUND)
+		val groups = session.groupsAt(centerId)
+		return SessionDetailsResponse(session.toResponse(groups), groups.map { it.toResponse(groupService.priceOf(it)) })
+	}
+
+	/** With everyone in it, also those who are not students of the center: they come there for this group. */
+	fun groupOfTeacher(userId: Long, id: Long, groupId: Long): GroupDetailsResponse {
+		val centerId = centerOf(userId)
+		findTeacher(centerId, id)
+		val group = groups.findOwn(groupId, id)?.takeIf { it.meetsAt(centerId) }.orNotFound(ErrorCode.GROUP_NOT_FOUND)
+		return groupService.details(group)
+	}
+
+	private fun TeachingSession.groupsAt(centerId: Long) = groups.filter { it.meetsAt(centerId) }
+	private fun TeachingGroup.meetsAt(centerId: Long) = center?.id == centerId
 
 	private fun centerOf(userId: Long): Long = users.findByIdOrNull(userId)?.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND)
 

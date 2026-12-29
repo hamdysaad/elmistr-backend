@@ -18,10 +18,13 @@ import org.springframework.web.bind.annotation.PathVariable
 import com.elmistr.backend.services.CenterPeopleService
 import com.elmistr.backend.responses.StudentResponse
 import com.elmistr.backend.responses.CenterTeacherResponse
+import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.CenterStudentResponse
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.responses.CenterResponse
 import com.elmistr.backend.responses.PageResponse
+import com.elmistr.backend.responses.SessionDetailsResponse
+import com.elmistr.backend.responses.SessionResponse
 import com.elmistr.backend.responses.TeacherOption
 import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.CenterService
@@ -41,12 +44,12 @@ import org.springframework.web.bind.annotation.RestController
 class MyCenterController(private val centers: CenterService, private val people: CenterPeopleService, private val media: CenterMediaService) : BaseController() {
 	@Operation(summary = "Get my center")
 	@GetMapping
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_READ')")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
 	fun get(@AuthenticationPrincipal jwt: Jwt): CenterResponse = centers.own(jwt.userId)
 
 	@Operation(summary = "List the teachers of my center", description = "Without phone numbers or emails. `search` matches part of the name. Sort by `name`.")
 	@GetMapping("/teachers")
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_READ')")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
 	fun teachers(
 		@AuthenticationPrincipal jwt: Jwt,
 		@RequestParam(required = false) search: String?,
@@ -57,12 +60,12 @@ class MyCenterController(private val centers: CenterService, private val people:
 
 	@Operation(summary = "Get a teacher of my center", description = "Their profile and what they charge at centers, without contact details or documents.")
 	@GetMapping("/teachers/{id}")
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_READ')")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
 	fun teacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): CenterTeacherResponse = people.teacher(jwt.userId, id)
 
 	@Operation(summary = "List the students a teacher has at my center", description = "In order of name.")
 	@GetMapping("/teachers/{id}/students")
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
 	fun teacherStudents(
 		@AuthenticationPrincipal jwt: Jwt,
 		@PathVariable id: Long,
@@ -70,15 +73,35 @@ class MyCenterController(private val centers: CenterService, private val people:
 		@RequestParam(defaultValue = "20") size: Int,
 	): PageResponse<StudentResponse> = people.studentsOfTeacher(jwt.userId, id, page, size)
 
+	@Operation(summary = "List the sessions a teacher has at my center", description = "The latest first. Counts only the groups that meet at my center.")
+	@GetMapping("/teachers/{id}/sessions")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
+	fun teacherSessions(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): List<SessionResponse> = people.sessionsOfTeacher(jwt.userId, id)
+
+	@Operation(summary = "Get a teacher's session with its groups at my center")
+	@GetMapping("/teachers/{id}/sessions/{sessionId}")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
+	fun teacherSession(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable sessionId: Long): SessionDetailsResponse =
+		people.sessionOfTeacher(jwt.userId, id, sessionId)
+
+	@Operation(
+		summary = "Get a teacher's group at my center with its students",
+		description = "Everyone in the group, also those who are not students of my center. Only the center's own have details at `/students/{kind}/{id}`.",
+	)
+	@GetMapping("/teachers/{id}/groups/{groupId}")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
+	fun teacherGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable groupId: Long): GroupDetailsResponse =
+		people.groupOfTeacher(jwt.userId, id, groupId)
+
 	@Operation(summary = "Get a student of my center", description = "`kind` and `id` are those in the list of students. Without contact details.")
 	@GetMapping("/students/{kind}/{id}")
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_STUDENTS_READ')")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
 	fun student(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long): CenterStudentResponse =
 		people.student(jwt.userId, kind, id)
 
 	@Operation(summary = "Update my center", description = "Fields left out are not changed. Only admins activate, deactivate or delete a center, or change its teachers.")
 	@PatchMapping
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_CENTER_UPDATE')")
 	fun update(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateCenterRequest): CenterResponse =
 		centers.updateOwn(jwt.userId, request)
 
@@ -88,14 +111,14 @@ class MyCenterController(private val centers: CenterService, private val people:
 	)
 	@PostMapping("/media", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
 	@ResponseStatus(HttpStatus.CREATED)
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_CENTER_UPDATE')")
 	fun addMedia(@AuthenticationPrincipal jwt: Jwt, @RequestPart file: MultipartFile): CenterMediaResponse =
 		media.upload(centers.ownId(jwt.userId), file, file.size)
 
 	@Operation(summary = "Delete an image or video of my center")
 	@DeleteMapping("/media/{mediaId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_CENTER_UPDATE')")
 	fun removeMedia(@AuthenticationPrincipal jwt: Jwt, @PathVariable mediaId: Long) = media.remove(centers.ownId(jwt.userId), mediaId)
 
 	@Operation(
@@ -104,14 +127,14 @@ class MyCenterController(private val centers: CenterService, private val people:
 			"of the user or of the child who will learn here. Both must match. Adding one twice changes nothing.",
 	)
 	@PostMapping("/students")
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_STUDENTS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_STUDENTS_UPDATE')")
 	fun addStudent(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: AddOwnStudentRequest): CenterStudentResponse =
 		people.addStudent(jwt.userId, request)
 
 	@Operation(summary = "Remove a student from my center", description = "Their account and teachers stay.")
 	@DeleteMapping("/students/{kind}/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_STUDENTS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_STUDENTS_UPDATE')")
 	fun removeStudent(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long) =
 		people.removeStudent(jwt.userId, kind, id)
 }

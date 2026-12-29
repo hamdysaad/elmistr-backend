@@ -52,4 +52,19 @@ class WhatsAppCodeSenderTests {
 		assertFalse(WhatsAppCodeSender(properties.copy(accessToken = ""), http).isAvailable)
 		assertTrue(WhatsAppCodeSender(properties.copy(accessToken = "", logCodes = true), http).isAvailable)
 	}
+
+	@Test
+	fun `invites with its own template and only when there is one`() {
+		server.expect(requestTo("https://graph.facebook.com/v26.0/123/messages")).andExpect(
+			content().json(
+				"""{"messaging_product":"whatsapp","to":"+201012345678","type":"template","template":{"name":"invite","language":{"code":"en"},
+				"components":[{"type":"body","parameters":[{"type":"text","text":"Mariam Adel"},{"type":"text","text":"Yara Hisham"}]}]}}""",
+			),
+		).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON))
+		val sender = WhatsAppCodeSender(properties.copy(invitationTemplate = "invite"), builder.build())
+		assertTrue(sender.canInvite)
+		sender.invite("+201012345678", "Mariam  Adel", "Yara\nHisham", "en")
+		server.verify()
+		assertFalse(WhatsAppCodeSender(properties, builder.build()).canInvite)
+	}
 }

@@ -100,6 +100,12 @@ class User(
 	/** What the teacher must fix, after an admin turned down their photo or ID. */
 	var rejectionReason: String? = null
 
+	/**
+	 * Set while the account exists only because a teacher added a student with this phone number. Nobody can sign in to
+	 * it until the owner of the number signs up.
+	 */
+	var invitedAt: Instant? = null
+
 	var termsAcceptedAt: Instant? = null
 	var passwordChangedAt: Instant? = null
 

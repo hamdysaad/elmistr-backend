@@ -23,7 +23,7 @@ class TeacherProfileController(private val profiles: TeacherProfileService) : Ba
 
 	@Operation(summary = "Get my teacher profile")
 	@GetMapping
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_TEACHING_READ')")
+	@PreAuthorize("hasAuthority('MY_TEACHING_READ')")
 	fun get(@AuthenticationPrincipal jwt: Jwt): TeacherProfileResponse = profiles.get(jwt.userId)
 
 	@Operation(
@@ -32,7 +32,7 @@ class TeacherProfileController(private val profiles: TeacherProfileService) : Ba
 			"and the prices of a removed grade are deleted. Subjects are changed with `PUT /api/me/subjects`.",
 	)
 	@PatchMapping
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_TEACHING_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_TEACHING_UPDATE')")
 	fun update(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateTeacherProfileRequest): TeacherProfileResponse =
 		profiles.update(jwt.userId, request)
 }

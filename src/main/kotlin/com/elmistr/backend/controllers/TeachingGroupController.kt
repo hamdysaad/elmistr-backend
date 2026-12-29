@@ -1,0 +1,93 @@
+package com.elmistr.backend.controllers
+
+import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.requests.GroupStudentsRequest
+import com.elmistr.backend.requests.NewStudentRequest
+import com.elmistr.backend.requests.UpdateGroupRequest
+import com.elmistr.backend.requests.UpdateGroupStudentRequest
+import com.elmistr.backend.responses.GroupDetailsResponse
+import com.elmistr.backend.responses.GroupResponse
+import com.elmistr.backend.responses.GroupStudentResponse
+import com.elmistr.backend.responses.NewStudentResponse
+import com.elmistr.backend.security.userId
+import com.elmistr.backend.services.GroupStudentService
+import com.elmistr.backend.services.TeachingGroupService
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.util.Locale
+
+@Tag(name = "Teaching groups", description = "The groups in a teacher's own sessions. Add one with `POST /api/me/teacher/sessions/{id}/groups`.")
+@RestController
+@RequestMapping("/api/me/teacher/groups")
+class TeachingGroupController(private val groups: TeachingGroupService, private val students: GroupStudentService) : BaseController() {
+
+	@Operation(summary = "Get a group with its students")
+	@GetMapping("/{id}")
+	@PreAuthorize("hasAuthority('MY_SESSIONS_READ')")
+	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): GroupDetailsResponse = groups.get(jwt.userId, id)
+
+	@Operation(summary = "Update a group", description = "Fields left out are not changed. When `slots` is sent, it replaces all of them.")
+	@PatchMapping("/{id}")
+	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: UpdateGroupRequest): GroupResponse =
+		groups.update(jwt.userId, id, request)
+
+	@Operation(summary = "Delete a group without students")
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long) = groups.delete(jwt.userId, id)
+
+	@Operation(
+		summary = "Save who is in a group",
+		description = "Send everyone: a student left out leaves the group. Choose from `GET /api/me/teacher/sessions/{id}/students`. " +
+			"A student is in one group of a session, so someone from another group moves here and keeps how they pay.",
+	)
+	@PutMapping("/{id}/students")
+	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	fun replaceStudents(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: GroupStudentsRequest): GroupDetailsResponse =
+		students.replace(jwt.userId, id, request)
+
+	@Operation(
+		summary = "Create a new student in a group",
+		description = "For a student who joined the teacher outside the app. The parent is invited on WhatsApp, and sees the student after signing up with " +
+			"this number. If the number already has a student with this name, that student is added. Only for approved teachers.",
+	)
+	@PostMapping("/{id}/students")
+	@ResponseStatus(HttpStatus.CREATED)
+	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	fun addStudent(
+		@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: NewStudentRequest, @Parameter(hidden = true) locale: Locale,
+	): NewStudentResponse = students.add(jwt.userId, id, request, locale.language)
+
+	@Operation(summary = "Change how a student pays", description = "Fields left out are not changed.")
+	@PatchMapping("/{id}/students/{kind}/{studentId}")
+	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	fun updateStudent(
+		@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable kind: StudentKind, @PathVariable studentId: Long,
+		@Valid @RequestBody request: UpdateGroupStudentRequest,
+	): GroupStudentResponse = students.update(jwt.userId, id, kind, studentId, request)
+
+	@Operation(summary = "Remove a student from a group", description = "They stay a student of the teacher.")
+	@DeleteMapping("/{id}/students/{kind}/{studentId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	fun removeStudent(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable kind: StudentKind, @PathVariable studentId: Long) =
+		students.remove(jwt.userId, id, kind, studentId)
+}

@@ -19,6 +19,8 @@ data class UserResponse(
 	val phone: String?,
 	val phoneVerified: Boolean,
 	val hasPassword: Boolean,
+	@field:Schema(description = "True while the account exists only because a teacher added a student with this phone number. It has no name until its owner signs up")
+	val invited: Boolean,
 	val status: UserStatus,
 	val roles: Set<RoleName>,
 	val permissions: Set<Permission>,
@@ -50,6 +52,7 @@ fun User.toResponse() = UserResponse(
 	phone = phone,
 	phoneVerified = phoneVerified,
 	hasPassword = passwordHash != null,
+	invited = invitedAt != null,
 	status = status,
 	roles = roleNames(),
 	permissions = effectivePermissions(),

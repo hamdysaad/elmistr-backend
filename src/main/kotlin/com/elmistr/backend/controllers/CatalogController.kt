@@ -24,6 +24,6 @@ abstract class CatalogController(private val catalog: CatalogService<*>) :
 	@Operation(summary = "Delete", description = "Only while nobody uses it. Otherwise set `active` to false.")
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	@PreAuthorize("hasAuthority(this.access.delete) and $CRUD_ROLE")
+	@PreAuthorize("hasAuthority(this.access.delete)")
 	open fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long) = catalog.delete(jwt.userId, id)
 }

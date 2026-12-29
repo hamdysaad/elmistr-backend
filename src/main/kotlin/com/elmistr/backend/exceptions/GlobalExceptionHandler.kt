@@ -31,7 +31,7 @@ class GlobalExceptionHandler(
 ) : ResponseEntityExceptionHandler() {
 
 	@ExceptionHandler(ApiException::class)
-	fun handleApiException(ex: ApiException, request: HttpServletRequest) = respond(ex.status, ex.code, request)
+	fun handleApiException(ex: ApiException, request: HttpServletRequest) = respond(ex.status, ex.code, request, args = ex.args)
 
 	/** Two requests can both pass the "already in use" checks; the unique constraints decide. */
 	@ExceptionHandler(DataIntegrityViolationException::class)
@@ -115,14 +115,17 @@ class GlobalExceptionHandler(
 		request: HttpServletRequest,
 		errors: Map<String, String> = emptyMap(),
 		headers: HttpHeaders = HttpHeaders(),
+		args: Array<out Any> = emptyArray(),
 	): ResponseEntity<Any> = ResponseEntity.status(status)
 		.headers(headers)
 		.header(HttpHeaders.CONTENT_LANGUAGE, locale(request).language)
 		// Fixed, so an unusual Accept header cannot turn an error into an empty response.
 		.contentType(MediaType.APPLICATION_JSON)
-		.body(ErrorResponse(status.value(), code, message(code.messageKey, request), errors))
+		.body(ErrorResponse(status.value(), code, message(code.messageKey, request, args), errors))
 
-	private fun message(key: String, request: HttpServletRequest): String = messages.getMessage(key, null, locale(request))
+	/** Without [args] the text is used as it is, so only a text with `{0}` must double its apostrophes. */
+	private fun message(key: String, request: HttpServletRequest, args: Array<out Any> = emptyArray()): String =
+		messages.getMessage(key, args.takeIf { it.isNotEmpty() }, locale(request))
 
 	private fun locale(request: HttpServletRequest): Locale = localeResolver.resolveLocale(request)
 }

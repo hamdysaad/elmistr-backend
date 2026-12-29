@@ -25,7 +25,7 @@ class TeacherReviewController(private val reviews: TeacherReviewService) : BaseC
 
 	@Operation(summary = "List my photo, ID and certificates")
 	@GetMapping("/files")
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_DOCUMENTS_READ')")
+	@PreAuthorize("hasAuthority('MY_DOCUMENTS_READ')")
 	fun list(@AuthenticationPrincipal jwt: Jwt): List<TeacherFileResponse> = reviews.list(jwt.userId)
 
 	@Operation(
@@ -36,7 +36,7 @@ class TeacherReviewController(private val reviews: TeacherReviewService) : BaseC
 	)
 	@PostMapping("/files", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
 	@ResponseStatus(HttpStatus.CREATED)
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_DOCUMENTS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_DOCUMENTS_UPDATE')")
 	fun upload(
 		@AuthenticationPrincipal jwt: Jwt,
 		@RequestParam kind: TeacherFileKind,
@@ -45,14 +45,14 @@ class TeacherReviewController(private val reviews: TeacherReviewService) : BaseC
 
 	@Operation(summary = "Download one of my files")
 	@GetMapping("/files/{id}")
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_DOCUMENTS_READ')")
+	@PreAuthorize("hasAuthority('MY_DOCUMENTS_READ')")
 	fun read(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): ResponseEntity<ByteArray> =
 		file(reviews.read(jwt.userId, id))
 
 	@Operation(summary = "Remove a certificate", description = "The photo and ID can only be replaced.")
 	@DeleteMapping("/files/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_DOCUMENTS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_DOCUMENTS_UPDATE')")
 	fun remove(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long) = reviews.removeCertificate(jwt.userId, id)
 
 	@Operation(
@@ -60,7 +60,7 @@ class TeacherReviewController(private val reviews: TeacherReviewService) : BaseC
 		description = "Needs a photo and both sides of the ID; a certificate is optional. Sets `reviewRequestedAt` on the account.",
 	)
 	@PostMapping("/review")
-	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_DOCUMENTS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_DOCUMENTS_UPDATE')")
 	fun requestReview(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: TeacherReviewRequest): UserResponse =
 		reviews.requestReview(jwt.userId, request)
 }

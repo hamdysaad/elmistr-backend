@@ -39,9 +39,14 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.MembershipsResponse
+import com.elmistr.backend.responses.SessionDetailsResponse
+import com.elmistr.backend.responses.SessionResponse
 import com.elmistr.backend.responses.StudentResponse
 import com.elmistr.backend.services.MembershipService
+import com.elmistr.backend.services.TeachingGroupService
+import com.elmistr.backend.services.TeachingSessionService
 import org.springframework.web.bind.annotation.DeleteMapping
 
 @Tag(name = "Users")
@@ -54,6 +59,8 @@ class UserController(
 	private val teacherProfiles: TeacherProfileService,
 	private val placesAndPrices: PlacesAndPricesService,
 	private val memberships: MembershipService,
+	private val sessions: TeachingSessionService,
+	private val groups: TeachingGroupService,
 ) : BaseController() {
 
 	@Operation(summary = "Search users", description = "`search` matches part of the name, email or phone number. " +
@@ -102,6 +109,21 @@ class UserController(
 	@GetMapping("/{id}/places-and-prices")
 	@PreAuthorize("hasAuthority('USER_READ')")
 	fun placesAndPrices(@PathVariable id: Long): PlacesAndPricesResponse = placesAndPrices.get(id)
+
+	@Operation(summary = "List a teacher's sessions", description = "The latest first. Empty for someone who is not a teacher.")
+	@GetMapping("/{id}/sessions")
+	@PreAuthorize("hasAuthority('USER_READ')")
+	fun sessions(@PathVariable id: Long): List<SessionResponse> = sessions.listForAdmin(id)
+
+	@Operation(summary = "Get a teacher's session with its groups")
+	@GetMapping("/{id}/sessions/{sessionId}")
+	@PreAuthorize("hasAuthority('USER_READ')")
+	fun session(@PathVariable id: Long, @PathVariable sessionId: Long): SessionDetailsResponse = sessions.get(id, sessionId)
+
+	@Operation(summary = "Get a teacher's group with its students")
+	@GetMapping("/{id}/groups/{groupId}")
+	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
+	fun group(@PathVariable id: Long, @PathVariable groupId: Long): GroupDetailsResponse = groups.get(id, groupId)
 
 	@Operation(summary = "List a teacher's photo, ID and certificates")
 	@GetMapping("/{id}/files")
