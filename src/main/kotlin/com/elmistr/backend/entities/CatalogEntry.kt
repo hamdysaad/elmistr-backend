@@ -13,7 +13,7 @@ abstract class CatalogEntry(
 	var nameAr: String,
 	@Column(nullable = false)
 	var sortOrder: Int,
-) : AuditedEntity() {
+) : KeptEntity() {
 	/** When off, nobody can choose it any more, but those who already have it keep it. */
 	@Column(nullable = false)
 	var active: Boolean = true

@@ -13,7 +13,7 @@ data class CenterResponse(
 	val lng: Double?,
 	val active: Boolean,
 	val teacherCount: Long,
-	/** Users and children who learn here. */
+	/** Users and children who learn here. For a center that asks about itself, also those who only come for a group. */
 	val studentCount: Long,
 	val media: List<CenterMediaResponse>,
 	val createdAt: Instant?,

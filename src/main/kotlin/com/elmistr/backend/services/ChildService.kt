@@ -4,6 +4,7 @@ import com.elmistr.backend.entities.Child
 import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.exceptions.NotFoundException
 import com.elmistr.backend.repositories.ChildRepository
+import com.elmistr.backend.repositories.GroupStudentRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.repositories.containsText
 import com.elmistr.backend.repositories.hasValue
@@ -28,6 +29,7 @@ class ChildService(
 	private val children: ChildRepository,
 	private val users: UserRepository,
 	private val gradeService: GradeService,
+	private val seats: GroupStudentRepository,
 ) :
 	CrudService<Child, ChildFilter, CreateChildRequest, UpdateChildRequest, ChildResponse>(children, ErrorCode.CHILD_NOT_FOUND) {
 
@@ -58,12 +60,14 @@ class ChildService(
 		request.school?.let { entity.school = it.trim().ifEmpty { null } }
 	}
 
+	/** Also takes the child out of their groups. Locked first, so nobody can add them to something at this moment. */
 	fun remove(userId: Long, id: Long) {
-		val child = find(userId, id)
+		val child = children.findLockedByIdAndUserId(id, userId).orNotFound(ErrorCode.CHILD_NOT_FOUND)
 		// Loaded first, so the logs of these teachers and centers show that the child has left.
 		child.teachers.size
 		child.studyCenters.size
-		children.delete(child)
+		seats.deleteAll(seats.findOfChild(id))
+		child.markDeleted()
 	}
 
 	@Transactional(readOnly = true)

@@ -4,6 +4,7 @@ import com.elmistr.backend.entities.BaseEntity
 import com.elmistr.backend.entities.Center
 import com.elmistr.backend.entities.CenterMedia
 import com.elmistr.backend.entities.Child
+import com.elmistr.backend.entities.KeptEntity
 import com.elmistr.backend.entities.Role
 import com.elmistr.backend.entities.TeacherFile
 import com.elmistr.backend.entities.TeacherPlace
@@ -102,6 +103,7 @@ class AuditRecorder(
 			names.filter(::changed).forEach { changes.of(kind, (entity as BaseEntity).requireId()).set(it, before[it].text(), after[it].text()) }
 
 		when (entity) {
+			is KeptEntity if changed("deletedAt") -> deleted(entity, changes)
 			is User -> {
 				fields(AuditedKind.USER, USER_FIELDS)
 				if (changed("passwordHash")) changes.of(AuditedKind.USER, entity.requireId()).passwordChanged = true
@@ -110,7 +112,13 @@ class AuditRecorder(
 					(after["managedCenterId"] as Long?)?.let { changes.of(AuditedKind.CENTER, it).add("logins", entity.fullName) }
 				}
 			}
-			is Child -> fields(AuditedKind.CHILD, CHILD_FIELDS)
+			is Child -> {
+				fields(AuditedKind.CHILD, CHILD_FIELDS)
+				if (changed("userId")) {
+					changes.of(AuditedKind.USER, before["userId"] as Long).remove("children", entity.name())
+					changes.of(AuditedKind.USER, entity.userId).add("children", entity.name())
+				}
+			}
 			is Center -> fields(AuditedKind.CENTER, CENTER_FIELDS)
 			is TeacherFile -> if (changed("checkedAt")) changes.of(AuditedKind.USER, entity.userId).add("checkedDocuments", entity.kind.name)
 			is TeacherPrice -> changes.of(AuditedKind.USER, entity.userId).replace("prices", priceText(before), priceText(after))
@@ -124,14 +132,22 @@ class AuditRecorder(
 		val changes = changesOf(event.session)
 		when (entity) {
 			is User -> changes.of(AuditedKind.USER, entity.requireId()).action = AuditAction.DELETED
+			is CenterMedia -> changes.of(AuditedKind.CENTER, entity.center.requireId()).remove("media", entity.kind.name)
+			is TeacherFile -> changes.of(AuditedKind.USER, entity.userId).remove("documents", entity.kind.name)
+			is TeacherPrice -> changes.of(AuditedKind.USER, entity.userId).remove("prices", priceText(event.values(event.deletedState)))
+		}
+	}
+
+	/** Their rows stay, so the database layer sees a change. The lists of a child stay too, and must have been loaded. */
+	private fun deleted(entity: KeptEntity, changes: Changes) {
+		when (entity) {
 			is Center -> changes.of(AuditedKind.CENTER, entity.requireId()).action = AuditAction.DELETED
 			is Child -> {
 				changes.of(AuditedKind.CHILD, entity.requireId()).action = AuditAction.DELETED
 				changes.of(AuditedKind.USER, entity.userId).remove("children", entity.name())
+				entity.teachers.forEach { changes.of(AuditedKind.USER, it.requireId()).remove("students", entity.name()) }
+				entity.studyCenters.forEach { changes.of(AuditedKind.CENTER, it.requireId()).remove("students", entity.name()) }
 			}
-			is CenterMedia -> changes.of(AuditedKind.CENTER, entity.center.requireId()).remove("media", entity.kind.name)
-			is TeacherFile -> changes.of(AuditedKind.USER, entity.userId).remove("documents", entity.kind.name)
-			is TeacherPrice -> changes.of(AuditedKind.USER, entity.userId).remove("prices", priceText(event.values(event.deletedState)))
 		}
 	}
 

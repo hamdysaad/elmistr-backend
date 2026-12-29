@@ -27,7 +27,10 @@ import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.*
 import java.util.Locale
 import com.elmistr.backend.responses.MembershipsResponse
+import com.elmistr.backend.responses.StudyGroupResponse
+import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.services.MembershipService
+import com.elmistr.backend.services.TeachingGroupService
 
 @Tag(name = "My account")
 @RestController
@@ -38,6 +41,7 @@ class MeController(
 	private val authService: AuthService,
 	private val refreshTokens: RefreshTokenService,
 	private val memberships: MembershipService,
+	private val groups: TeachingGroupService,
 ) : BaseController() {
 	@Operation(summary = "Get my account")
 	@GetMapping
@@ -62,7 +66,7 @@ class MeController(
 		return message("message.CODE_SENT", locale)
 	}
 
-	@Operation(summary = "Change my phone number", description = "Needs the code sent to the new number.")
+	@Operation(summary = "Change my phone number", description = "Needs the code sent to the new number. If a teacher added children to this number before, they move to my account.")
 	@PutMapping("/phone")
 	fun changePhone(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: ChangePhoneRequest): UserResponse =
 		authService.changePhone(jwt.userId, request)
@@ -91,6 +95,7 @@ class MeController(
 	@Operation(
 		summary = "List my students",
 		description = "For teachers and center accounts: the users and children who learn with them, without phone numbers or emails. " +
+			"A center also gets everyone in the groups that meet there. `managedBy` is only for a center's own students. " +
 			"`search` matches part of the name. Sort by `name` (the default) or `grade`.",
 	)
 	@GetMapping("/students")
@@ -107,4 +112,9 @@ class MeController(
 	@GetMapping("/memberships")
 	@PreAuthorize("hasAuthority('MY_MEMBERSHIPS_READ')")
 	fun memberships(@AuthenticationPrincipal jwt: Jwt): MembershipsResponse = memberships.ofUser(jwt.userId)
+
+	@Operation(summary = "List the groups I am in", description = "With the teacher, session, lesson times and price of each. The latest first, also in sessions that have ended.")
+	@GetMapping("/study-groups")
+	@PreAuthorize("hasAuthority('MY_MEMBERSHIPS_READ')")
+	fun studyGroups(@AuthenticationPrincipal jwt: Jwt): List<StudyGroupResponse> = groups.ofStudent(StudentKind.USER, jwt.userId)
 }

@@ -27,9 +27,11 @@ data class ChildUserResponse(
 	val phone: String?,
 	val relation: Relation?,
 	val status: UserStatus,
+	/** Added by a teacher and not signed up yet. */
+	val invited: Boolean,
 )
 
 fun Child.toDetails(user: User) = ChildDetailsResponse(
 	requireId(), firstName, lastName, grade, schoolType, school, createdAt, updatedAt,
-	ChildUserResponse(user.requireId(), user.fullName, user.email, user.phone, user.relation, user.status),
+	ChildUserResponse(user.requireId(), user.fullName, user.email, user.phone, user.relation, user.status, user.invitedAt != null),
 )

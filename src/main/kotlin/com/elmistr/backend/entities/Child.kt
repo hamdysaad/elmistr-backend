@@ -3,11 +3,13 @@ package com.elmistr.backend.entities
 import com.elmistr.backend.enums.SchoolType
 import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.annotations.SQLRestriction
 import org.hibernate.type.SqlTypes
 
 /** Someone a user manages. Children have no login. */
 @Entity
 @Table(name = "children")
+@SQLRestriction(NOT_DELETED)
 class Child(
 	@Column(nullable = false)
 	var userId: Long,
@@ -23,7 +25,7 @@ class Child(
 	/** Null when a teacher added the child and the user has not filled it in. */
 	var schoolType: SchoolType?,
 	var school: String? = null,
-) : AuditedEntity(), Student {
+) : KeptEntity(), Student {
 	val fullName: String get() = "$firstName $lastName".trim()
 
 	@ManyToMany

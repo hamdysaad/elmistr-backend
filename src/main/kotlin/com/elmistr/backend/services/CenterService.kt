@@ -12,6 +12,7 @@ import com.elmistr.backend.enums.TeachingPlace
 import com.elmistr.backend.exceptions.BadRequestException
 import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.exceptions.ErrorCode
+import com.elmistr.backend.exceptions.NotFoundException
 import com.elmistr.backend.repositories.CenterRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.repositories.containsText
@@ -25,13 +26,11 @@ import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.responses.UserResponse
 import com.elmistr.backend.responses.toOption
 import com.elmistr.backend.responses.toResponse
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import com.elmistr.backend.services.files.FileStorage
 
 /** Centers belong to nobody, so everyone allowed to manage them sees all of them. */
 @Service
@@ -40,7 +39,7 @@ class CenterService(
 	private val centers: CenterRepository,
 	private val users: UserRepository,
 	private val userService: UserService,
-	private val storage: FileStorage,
+	private val memberships: MembershipService,
 	private val refreshTokens: RefreshTokenService,
 ) : CrudService<Center, CenterFilter, CreateCenterRequest, UpdateCenterRequest, CenterResponse>(centers, ErrorCode.CENTER_NOT_FOUND) {
 
@@ -67,21 +66,19 @@ class CenterService(
 	/** While it is off nobody can newly choose it, and its accounts cannot sign in, but everyone who belongs to it stays. */
 	fun updateStatus(userId: Long, id: Long, active: Boolean): CenterResponse = find(userId, id).also { it.active = active }.toResponse()
 
-	/** The database refuses while a teacher or student belongs to it, even one added at this moment. Its accounts are suspended. */
-	fun delete(userId: Long, id: Long) {
-		val center = find(userId, id)
+	/**
+	 * Only while no teacher, student or group belongs to it. Locked first, so nobody can be added at this moment.
+	 * Its accounts are suspended, and its images and videos are kept with it.
+	 */
+	fun delete(id: Long) {
+		val center = centers.findLockedById(id).orNotFound(ErrorCode.CENTER_NOT_FOUND)
+		if (centers.countUses(id) > 0) throw ConflictException(ErrorCode.CENTER_IN_USE)
 		for (account in users.findByManagedCenterIdOrderById(id)) {
 			account.managedCenterId = null
 			account.status = UserStatus.SUSPENDED
 			refreshTokens.revokeAll(account.requireId())
 		}
-		storage.deleteAfterCommit(center.media.map { it.storageKey })
-		centers.delete(center)
-		try {
-			centers.flush()
-		} catch (_: DataIntegrityViolationException) {
-			throw ConflictException(ErrorCode.CENTER_IN_USE)
-		}
+		center.markDeleted()
 	}
 
 	/** Those a teacher can choose from. */
@@ -103,8 +100,8 @@ class CenterService(
 	}
 
 	/** Someone who can sign in to see the teachers and students of this center, and of no other. */
-	fun addAccount(userId: Long, id: Long, request: CreateCenterAccountRequest): UserResponse {
-		find(userId, id)
+	fun addAccount(id: Long, request: CreateCenterAccountRequest): UserResponse {
+		if (centers.findSharedByIdIn(setOf(id)).isEmpty()) throw NotFoundException(ErrorCode.CENTER_NOT_FOUND)
 		if (request.email == null && request.phone == null) throw BadRequestException(ErrorCode.IDENTIFIER_REQUIRED)
 		val account = userService.createAccount(
 			request.firstName, request.lastName, request.email, request.phone, request.password, setOf(RoleName.CENTER), UserStatus.ACTIVE,
@@ -124,7 +121,7 @@ class CenterService(
 
 	/** The center that this person signs in for. */
 	@Transactional(readOnly = true)
-	fun own(userId: Long): CenterResponse = findOwn(userId).toResponse()
+	fun own(userId: Long): CenterResponse = findOwn(userId).toResponse().withGroupStudents()
 
 	@Transactional(readOnly = true)
 	fun ownTeachers(userId: Long, search: String?, page: Int, size: Int, sort: String?): PageResponse<TeacherOption> {
@@ -132,7 +129,10 @@ class CenterService(
 		return users.findByCenter(findOwn(userId).requireId(), search.orEmpty().trim().lowercase(), pageable).map { it.toTeacherOption() }.toResponse()
 	}
 
-	fun updateOwn(userId: Long, request: UpdateCenterRequest): CenterResponse = update(userId, ownId(userId), request)
+	fun updateOwn(userId: Long, request: UpdateCenterRequest): CenterResponse = update(userId, ownId(userId), request).withGroupStudents()
+
+	/** The center's own list also has those who only come for a group, so its count does too. */
+	private fun CenterResponse.withGroupStudents() = copy(studentCount = memberships.countAtCenter(id))
 
 	@Transactional(readOnly = true)
 	fun ownId(userId: Long): Long = findOwn(userId).requireId()
@@ -156,7 +156,7 @@ class CenterService(
 
 	/** A center that is switched off can be kept, but not newly chosen. */
 	fun setCenters(teacher: User, ids: Set<Long>) {
-		val chosen = centers.findAllById(ids)
+		val chosen = centers.findSharedByIdIn(ids)
 		if (chosen.size != ids.size || chosen.any { !it.active && it !in teacher.centers }) throw BadRequestException(ErrorCode.INVALID_CENTER)
 		teacher.centers.retainAll(chosen.toSet())
 		teacher.centers.addAll(chosen)

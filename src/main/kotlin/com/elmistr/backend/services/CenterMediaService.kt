@@ -71,7 +71,7 @@ class CenterMediaService(
 		return Photos.clean(bytes, maxSide = 1600) ?: throw BadRequestException(ErrorCode.INVALID_MEDIA)
 	}
 
-	private fun find(centerId: Long, id: Long): CenterMedia = media.findByIdAndCenterId(id, centerId).orNotFound(ErrorCode.FILE_NOT_FOUND)
+	private fun find(centerId: Long, id: Long): CenterMedia = media.findByIdAndCenterId(id, centerId)?.takeIf { centers.existsById(centerId) }.orNotFound(ErrorCode.FILE_NOT_FOUND)
 
 	private companion object {
 		val MAX = mapOf(CenterMediaKind.IMAGE to 20L, CenterMediaKind.VIDEO to 5L)

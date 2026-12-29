@@ -38,7 +38,8 @@ class TestDataTests {
 		val child = get("/api/children/${found[0]["id"].asLong()}").expect(200).body!!
 		assertEquals(found[0], child)
 		assertEquals("Mervat Selim", child["user"]["fullName"].asString())
-		assertEquals("GUARDIAN", child["user"]["relation"].asString())
+		assertEquals("GUARDIAN" to false, child["user"]["relation"].asString() to child["user"]["invited"].asBoolean())
+		assertEquals(true, get("/api/children?search=yed").expect(200).body!!["items"][0]["user"]["invited"].asBoolean())
 		assertEquals(2 to 1, get("/api/children/${child["id"].asLong()}/memberships").expect(200).body!!.let { it["teachers"].size() to it["centers"].size() })
 		val nile = get("/api/centers?search=nile").expect(200).body!!["items"][0]
 		assertEquals(listOf(2, 3), listOf(nile["media"].size(), nile["studentCount"].asInt()))
@@ -55,12 +56,14 @@ class TestDataTests {
 		assertEquals(listOf(14, 4, 8), listOf("Prep 3 Intensive", "Prep 1 A", "Prep 2 Exam revision").map { slots[it] })
 
 		val desk = api.call("POST", "/api/auth/login", mapOf("identifier" to "center1@example.com", "password" to "test-data-pass-1")).expect(200).access
-		assertEquals(3, get("/api/me/students", desk).expect(200).body!!["totalItems"].asInt())
-		assertEquals("Nile Learning Center", get("/api/me/center", desk).expect(200).body!!["name"].asString())
+		// Its own three, and four who only come for a group.
+		assertEquals(7, get("/api/me/students", desk).expect(200).body!!["totalItems"].asInt())
+		val own = get("/api/me/center", desk).expect(200).body!!
+		assertEquals("Nile Learning Center" to 7, own["name"].asString() to own["studentCount"].asInt())
 		assertEquals(2, total("/api/users?role=CENTER"))
 		val second = api.call("POST", "/api/auth/login", mapOf("identifier" to "center2@example.com", "password" to "test-data-pass-1")).expect(200).access
 		assertEquals("سنتر النور", get("/api/me/center", second).expect(200).body!!["name"].asString())
-		assertEquals(2, get("/api/me/students", second).expect(200).body!!["totalItems"].asInt())
+		assertEquals(3, get("/api/me/students", second).expect(200).body!!["totalItems"].asInt())
 		get("/api/children/999999").expect(404, "CHILD_NOT_FOUND")
 		get("/api/children?sort=userId").expect(400, "INVALID_SORT")
 

@@ -54,6 +54,13 @@ class TeachingGroupService(
 		return seatsOf(kind, id).map(::toStudyGroup)
 	}
 
+	/** Another user's child is "not found". */
+	@Transactional(readOnly = true)
+	fun ofOwnChild(userId: Long, id: Long): List<StudyGroupResponse> {
+		if (children.findByIdAndUserId(id, userId) == null) throw NotFoundException(ErrorCode.CHILD_NOT_FOUND)
+		return ofStudent(StudentKind.CHILD, id)
+	}
+
 	fun seatsOf(kind: StudentKind, id: Long): List<GroupStudent> = if (kind == StudentKind.USER) seats.findOfUser(id) else seats.findOfChild(id)
 
 	fun toStudyGroup(seat: GroupStudent): StudyGroupResponse {
@@ -105,7 +112,7 @@ class TeachingGroupService(
 	fun delete(teacherId: Long, id: Long) {
 		val group = findOpen(teacherId, id)
 		if (group.students.isNotEmpty()) throw ConflictException(ErrorCode.GROUP_HAS_STUDENTS)
-		groups.delete(group)
+		group.markDeleted()
 	}
 
 	/** For changing it. See [TeachingSessionService.findOpen]. */

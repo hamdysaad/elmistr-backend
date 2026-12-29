@@ -230,6 +230,34 @@ class TeachingSessionTests {
 	}
 
 	@Test
+	fun `leaving a group keeps the record, and the student can come back`() {
+		val teacher = teacher()
+		val session = teacher.session()
+		val group = teacher.group(session, "Prep 3 A", weekly("SATURDAY"))
+		val child = teacher.child("Omar")
+		fun records() = db.queryForObject("select count(*) from group_students where group_id = ? and child_id = ? and left_at is not null", Int::class.java, group, child)
+		fun joined() = api.call("GET", "/api/children/$child/study-groups", token = root).expect(200).body!!.size()
+
+		teacher.assign(group, child).expect(200)
+		api.call("DELETE", "/api/children/$child/teachers/${teacher.id}", token = root).expect(204)
+		assertEquals(listOf(1, 0), listOf(records(), joined()))
+		assertEquals(0, teacher.call("GET", "sessions").body!![0]["studentCount"].asInt())
+
+		api.call("PUT", "/api/children/$child/teachers/${teacher.id}", token = root).expect(204)
+		val free = teacher.call("GET", "sessions/$session/students").expect(200).body!!["items"].values().single { it["id"].asLong() == child }
+		assertTrue(free["group"].isNull)
+		repeat(2) {
+			teacher.assign(group, child).expect(200)
+			assertEquals(listOf(child), teacher.inGroup(group))
+			teacher.call("DELETE", "groups/$group/students/CHILD/$child").expect(204)
+		}
+		assertEquals(listOf(3, 0), listOf(records(), joined()))
+		// Those who left do not keep a teacher from deleting an empty group.
+		teacher.call("DELETE", "groups/$group").expect(204)
+		teacher.call("DELETE", "sessions/$session").expect(204)
+	}
+
+	@Test
 	fun `the last seat goes to one student only`() {
 		val teacher = teacher()
 		val group = teacher.group(teacher.session(), "Private", weekly("THURSDAY"), seats = 1)
@@ -287,6 +315,77 @@ class TeachingSessionTests {
 		// Removing the child takes them out of the group.
 		api.call("DELETE", "/api/me/children/$child", token = parent.access).expect(204)
 		assertEquals(emptyList(), teacher.inGroup(group))
+	}
+
+	@Test
+	fun `a parent who has an account gets the invited children with the number`() {
+		val teacher = teacher()
+		val group = teacher.group(teacher.session(), "Prep 3 A", weekly("MONDAY"))
+		val phone = Unique.phone()
+		val child = teacher.newStudent(group, phone).expect(201).body!!["student"]["id"].asLong()
+		val invited = db.queryForObject("select id from users where phone = ?", Long::class.java, phone)!!
+		fun claim(person: Person, number: String = phone): Reply {
+			db.update("delete from phone_codes where phone = ?", number)
+			sender.clear()
+			api.call("POST", "/api/me/phone/code", mapOf("phone" to number), person.token).expect(202)
+			return api.call("PUT", "/api/me/phone", mapOf("phone" to number, "code" to sender.next().code), person.token)
+		}
+		// A center or an admin has no children.
+		claim(signIn("ADMIN")).expect(409, "PHONE_IN_USE")
+		val parent = signIn("USER")
+		fun groups(by: Person = parent, id: Long = child) = api.call("GET", "/api/me/children/$id/study-groups", token = by.token)
+		groups().expect(404, "CHILD_NOT_FOUND")
+
+		val claimed = claim(parent).expect(200).body!!
+		assertEquals(listOf(phone, "true", "false"), listOf("phone", "phoneVerified", "invited").map { claimed[it].asString() })
+		assertEquals(listOf(child), api.call("GET", "/api/me/children", token = parent.token).expect(200).body!!["items"].values().map { it["id"].asLong() })
+		val joined = groups().expect(200).body!!.values().single()
+		assertEquals(listOf(teacher.id, group), listOf("teacher", "group").map { joined[it]["id"].asLong() })
+		assertEquals("MONDAY", joined["group"]["slots"][0]["day"].asString())
+		assertEquals(listOf(child), teacher.inGroup(group))
+		assertEquals(0, db.queryForObject("select count(*) from users where id = ?", Int::class.java, invited))
+		val log = db.queryForList("select changes from audit_log where kind = 'USER' and record_id = ?", String::class.java, parent.id)
+		assertTrue("Yara Hisham" in log.toString(), "$log")
+
+		// The number is now an ordinary one that is taken.
+		claim(signIn("USER")).expect(409, "PHONE_IN_USE")
+		groups(signIn("USER")).expect(404, "CHILD_NOT_FOUND")
+		groups(teacher).expect(403)
+
+		// A teacher can be a parent too.
+		val second = Unique.phone()
+		val own = teacher.newStudent(group, second, "Omar").expect(201).body!!["student"]["id"].asLong()
+		val colleague = teacher()
+		assertEquals(setOf("TEACHER", "USER"), claim(colleague, second).expect(200).body!!["roles"].values().map { it.asString() }.toSet())
+		assertEquals(own, db.queryForObject("select id from children where user_id = ?", Long::class.java, colleague.id))
+	}
+
+	@Test
+	fun `a teacher does not learn whose number they entered`() {
+		val teacher = teacher()
+		val session = teacher.session()
+		val group = teacher.group(session, "Prep 3 A", weekly("MONDAY"))
+		val taken = Unique.phone().also { api.createUser("USER", phone = it, token = root).expect(201) }
+		for (phone in listOf(taken, Unique.phone())) teacher.newStudent(group, phone).expect(201)
+		val lists = listOf(teacher.call("GET", "sessions/$session/students"), api.call("GET", "/api/me/students", token = teacher.token), teacher.call("GET", "groups/$group"))
+		lists.forEach { assertFalse("Test User" in it.expect(200).body.toString(), "${it.body}") }
+		val rows = lists[1].body!!["items"].values()
+		assertEquals(2, rows.size)
+		assertTrue(rows.all { it["managedBy"].isNull })
+	}
+
+	@Test
+	fun `a student sees their own groups`() {
+		val teacher = teacher()
+		val group = teacher.group(teacher.session(), "Prep 3 A", weekly("MONDAY"))
+		val user = signIn("USER")
+		fun groups(by: Person) = api.call("GET", "/api/me/study-groups", token = by.token)
+		assertEquals(0, groups(user).expect(200).body!!.size())
+		api.call("PUT", "/api/users/${user.id}/teachers/${teacher.id}", token = root).expect(204)
+		teacher.call("PUT", "groups/$group/students", mapOf("students" to listOf(mapOf("kind" to "USER", "id" to user.id)))).expect(200)
+		assertEquals(group, groups(user).expect(200).body!!.values().single()["group"]["id"].asLong())
+		assertEquals(0, groups(signIn("USER")).expect(200).body!!.size())
+		groups(teacher).expect(403)
 	}
 
 	@Test
@@ -423,6 +522,16 @@ class TeachingSessionTests {
 		fun student(id: Long, path: String = "", by: Person = desk) = api.call("GET", "/api/me/center/students/CHILD/$id$path", token = by.token)
 		assertEquals(listOf(true, false), listOf(ours, other).map { student(it).expect(200).body!!["ownStudent"].asBoolean() })
 		student(atHome).expect(404, "CHILD_NOT_FOUND")
+		assertEquals(listOf("Test User", null), listOf(ours, other).map { id -> student(id).body!!["managedBy"].takeUnless { it.isNull }?.asString() })
+		// Its lists have the same people, each once. Only its own come with the name of the parent.
+		fun lists() = listOf("/api/me/students", "/api/me/center/teachers/${teacher.id}/students").map { path ->
+			api.call("GET", path, token = desk.token).expect(200).body!!["items"].values().map { row -> row["id"].asLong() to row["managedBy"].takeUnless { it.isNull }?.asString() }
+		}
+		lists().forEach { assertEquals(listOf(ours to "Test User", other to null), it) }
+		fun counted() = api.call("GET", "/api/me/center", token = desk.token).expect(200).body!!["studentCount"].asInt()
+		assertEquals(2, counted())
+		assertEquals(listOf(other), api.call("GET", "/api/me/students?search=farida", token = desk.token).body!!["items"].values().map { it["id"].asLong() })
+		assertEquals(1, api.call("GET", "/api/centers/$center/students", token = root).expect(200).body!!["totalItems"].asInt())
 		student(atHome, "/study-groups").expect(404, "CHILD_NOT_FOUND")
 		api.call("DELETE", "/api/me/center/students/CHILD/$other", token = desk.token).expect(404, "STUDENT_NOT_FOUND")
 		// A group of the same child elsewhere stays hidden from the center.
@@ -443,6 +552,11 @@ class TeachingSessionTests {
 		api.call("GET", "/api/children/999999/study-groups", token = root).expect(404, "CHILD_NOT_FOUND")
 		see("groups/$home").expect(404, "GROUP_NOT_FOUND")
 		see("sessions/$next").expect(404, "SESSION_NOT_FOUND")
+
+		// Those who only came for a group leave the lists when its session ends.
+		endSession(session)
+		lists().forEach { assertEquals(listOf(ours to "Test User"), it) }
+		assertEquals(1, counted())
 
 		val elsewhere = desk(api.createCenter("Elsewhere", root))
 		for (path in listOf("sessions", "sessions/$session", "groups/$here")) {

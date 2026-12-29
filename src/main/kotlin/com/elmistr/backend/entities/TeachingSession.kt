@@ -2,12 +2,14 @@ package com.elmistr.backend.entities
 
 import com.elmistr.backend.enums.SessionStatus
 import jakarta.persistence.*
+import org.hibernate.annotations.SQLRestriction
 import java.time.LocalDate
 import java.time.ZoneId
 
 /** A period a teacher teaches in, such as a school year, with its groups. Those of one teacher never overlap. */
 @Entity
 @Table(name = "teaching_sessions")
+@SQLRestriction(NOT_DELETED)
 class TeachingSession(
 	@Column(nullable = false, updatable = false)
 	var teacherId: Long,
@@ -16,7 +18,7 @@ class TeachingSession(
 	/** The last day, which still belongs to the session. */
 	@Column(nullable = false)
 	var endDate: LocalDate,
-) : AuditedEntity() {
+) : KeptEntity() {
 	@OneToMany(mappedBy = "session")
 	@OrderBy("id")
 	var groups: MutableList<TeachingGroup> = mutableListOf()

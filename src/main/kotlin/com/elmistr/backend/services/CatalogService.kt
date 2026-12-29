@@ -13,7 +13,6 @@ import com.elmistr.backend.requests.UpdateCatalogEntryRequest
 import com.elmistr.backend.responses.CatalogEntryResponse
 import com.elmistr.backend.responses.CatalogOption
 import com.elmistr.backend.responses.toResponse
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.repository.findByIdOrNull
@@ -23,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional
 @Transactional
 abstract class CatalogService<Entry : CatalogEntry>(
 	private val entries: CatalogRepository<Entry>,
-	notFound: ErrorCode,
+	private val notFound: ErrorCode,
 	private val codeInUse: ErrorCode,
 	private val inUse: ErrorCode,
 	private val invalid: ErrorCode,
@@ -43,7 +42,12 @@ abstract class CatalogService<Entry : CatalogEntry>(
 
 	override fun newEntity(userId: Long, request: CreateCatalogEntryRequest): Entry {
 		if (entries.existsByCode(request.code)) throw ConflictException(codeInUse)
-		return newEntry(request.code, request.nameEn.trim(), request.nameAr.trim(), request.sortOrder)
+		if (entries.restore(request.code) == 0) return newEntry(request.code, request.nameEn.trim(), request.nameAr.trim(), request.sortOrder)
+		// Deleted records may still refer to the code, so the same entry comes back.
+		return checkNotNull(entries.findByCode(request.code)).also {
+			applyUpdate(it, UpdateCatalogEntryRequest(request.nameEn, request.nameAr, request.sortOrder, active = true))
+			it.touch()
+		}
 	}
 
 	override fun applyUpdate(entity: Entry, request: UpdateCatalogEntryRequest) {
@@ -53,25 +57,21 @@ abstract class CatalogService<Entry : CatalogEntry>(
 		request.active?.let { entity.active = it }
 	}
 
-	/** The database refuses while anything refers to the entry, even something added at this moment. */
-	fun delete(userId: Long, id: Long) {
-		entries.delete(find(userId, id))
-		try {
-			entries.flush()
-		} catch (_: DataIntegrityViolationException) {
-			throw ConflictException(inUse)
-		}
+	/** Only while nothing refers to the entry. Locked first, so nobody can choose it at this moment. */
+	fun delete(id: Long) {
+		val entry = entries.findLockedById(id).orNotFound(notFound)
+		if (entries.countUses(entry.code) > 0) throw ConflictException(inUse)
+		entry.markDeleted()
 	}
 
 	@Transactional(readOnly = true)
 	fun options(language: String): List<CatalogOption> =
 		entries.findAll(defaultSort()).map { CatalogOption(it.code, if (language == "ar") it.nameAr else it.nameEn, it.active) }
 
-	/** For codes someone is choosing now. */
-	@Transactional(readOnly = true)
+	/** For codes someone is choosing now. They cannot be deleted before the transaction ends. */
 	fun requireActive(codes: Collection<String>) {
 		if (codes.isEmpty()) return
-		val active = entries.findAll().filter { it.active }.map { it.code }
+		val active = entries.findSharedByCodeInAndActiveTrue(codes).map { it.code }
 		if (!active.containsAll(codes)) throw BadRequestException(invalid)
 	}
 

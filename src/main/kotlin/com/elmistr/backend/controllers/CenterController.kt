@@ -71,11 +71,11 @@ class CenterController(
 	fun updateStatus(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: UpdateCenterStatusRequest): CenterResponse =
 		centers.updateStatus(jwt.userId, id, request.active)
 
-	@Operation(summary = "Delete", description = "Only while no teacher or student belongs to it. Also deletes its images and videos, and suspends its accounts. Otherwise deactivate it.")
+	@Operation(summary = "Delete", description = "Only while no teacher, student or group belongs to it. Also suspends its accounts. Its images and videos can no longer be seen. Otherwise deactivate it.")
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('CENTER_DELETE')")
-	fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long) = centers.delete(jwt.userId, id)
+	fun delete(@PathVariable id: Long) = centers.delete(id)
 
 	@Operation(summary = "List the teachers of a center", description = "In order of name.")
 	@GetMapping("/{id}/teachers")
@@ -123,8 +123,8 @@ class CenterController(
 	@PostMapping("/{id}/accounts")
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasAuthority('CENTER_ACCOUNT_CREATE')")
-	fun addAccount(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: CreateCenterAccountRequest): UserResponse =
-		centers.addAccount(jwt.userId, id, request)
+	fun addAccount(@PathVariable id: Long, @Valid @RequestBody request: CreateCenterAccountRequest): UserResponse =
+		centers.addAccount(id, request)
 
 	@Operation(
 		summary = "Reset the password of a center account",

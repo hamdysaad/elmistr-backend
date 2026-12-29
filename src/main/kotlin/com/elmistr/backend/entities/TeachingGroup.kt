@@ -5,6 +5,8 @@ import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeachingPlace
 import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.annotations.SQLDelete
+import org.hibernate.annotations.SQLRestriction
 import org.hibernate.type.SqlTypes
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -12,6 +14,7 @@ import java.time.LocalDate
 /** Students who learn together, or a single one. The price is the teacher's for this grade and place. */
 @Entity
 @Table(name = "teaching_groups")
+@SQLRestriction(NOT_DELETED)
 class TeachingGroup(
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "session_id", nullable = false, updatable = false)
@@ -31,7 +34,7 @@ class TeachingGroup(
 	var center: Center?,
 	@Column(nullable = false)
 	var seats: Int,
-) : AuditedEntity() {
+) : KeptEntity() {
 	@OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
 	@JoinColumn(name = "group_id", nullable = false, updatable = false)
 	var slots: MutableSet<GroupSlot> = mutableSetOf()
@@ -65,9 +68,14 @@ class GroupSlot(
 		startMinute < other.startMinute + other.minutes && other.startMinute < startMinute + minutes
 }
 
-/** A seat in a group, taken by either a [user] or a [child]. */
+/**
+ * A seat in a group, taken by either a [user] or a [child]. Deleting one only marks it as left, so the record stays in
+ * the database, and it is no longer found here.
+ */
 @Entity
 @Table(name = "group_students")
+@SQLDelete(sql = "update group_students set left_at = current_timestamp(6), in_group = null where id = ?")
+@SQLRestriction("left_at is null")
 class GroupStudent(
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "group_id", nullable = false, updatable = false)

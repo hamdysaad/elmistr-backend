@@ -129,7 +129,9 @@ class CenterTests {
 		api.call("DELETE", "/api/centers/$id/teachers/$teacherId", token = admin).expect(204)
 		val all = files()
 		api.call("DELETE", "/api/centers/$id", token = admin).expect(204)
-		assertTrue(all.all(Files::notExists))
+		// Hidden, but kept.
+		assertTrue(all.isNotEmpty() && all == files() && all.all(Files::exists))
+		assertEquals(404, read(path(picture)).status)
 	}
 
 	@Test

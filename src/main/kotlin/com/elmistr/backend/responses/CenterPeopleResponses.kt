@@ -13,6 +13,7 @@ data class CenterStudentResponse(
 	/** Only for a child, like the three below. */
 	val schoolType: SchoolType?,
 	val school: String?,
+	/** Like the relation, only for the center's own students. */
 	val managedBy: String?,
 	val relation: Relation?,
 	/** Only those who also teach at this center. */

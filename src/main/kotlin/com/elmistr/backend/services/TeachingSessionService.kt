@@ -73,7 +73,7 @@ class TeachingSessionService(
 	fun delete(teacherId: Long, id: Long) {
 		val session = findOpen(teacherId, id)
 		if (session.groups.isNotEmpty()) throw ConflictException(ErrorCode.SESSION_HAS_GROUPS)
-		sessions.delete(session)
+		session.markDeleted()
 	}
 
 	/**
@@ -104,7 +104,7 @@ class TeachingSessionService(
 		fun groupOf(column: String) = """
 			left join (
 				select gs.$column as student_id, g.id as group_id, g.name as group_name
-				from group_students gs join teaching_groups g on g.id = gs.group_id where g.session_id = :session
+				from group_students gs join teaching_groups g on g.id = gs.group_id where g.session_id = :session and gs.left_at is null
 			) s on s.student_id = m.$column
 		"""
 		val conditions = listOfNotNull(
@@ -114,11 +114,11 @@ class TeachingSessionService(
 		).joinToString(" and ")
 		val matching = """
 			from (
-				select 'USER' as kind, u.id as id, trim(concat(u.first_name, ' ', u.last_name)) as name, u.grade as grade, null as managed_by, s.group_id, s.group_name
+				select 'USER' as kind, u.id as id, trim(concat(u.first_name, ' ', u.last_name)) as name, u.grade as grade, s.group_id, s.group_name
 				from user_teachers m join users u on u.id = m.user_id ${groupOf("user_id")} where m.teacher_id = :teacher
 				union all
-				select 'CHILD', c.id, trim(concat(c.first_name, ' ', c.last_name)), c.grade, trim(concat(u.first_name, ' ', u.last_name)), s.group_id, s.group_name
-				from child_teachers m join children c on c.id = m.child_id join users u on u.id = c.user_id ${groupOf("child_id")} where m.teacher_id = :teacher
+				select 'CHILD', c.id, trim(concat(c.first_name, ' ', c.last_name)), c.grade, s.group_id, s.group_name
+				from child_teachers m join children c on c.id = m.child_id and c.deleted_at is null ${groupOf("child_id")} where m.teacher_id = :teacher
 			) found where $conditions
 		"""
 		val params = mapOf("teacher" to teacherId, "session" to id, "search" to search.orEmpty().trim().lowercase()) +
@@ -129,7 +129,7 @@ class TeachingSessionService(
 				val groupId = row.getLong("group_id").takeUnless { row.wasNull() }
 				SessionStudentResponse(
 					StudentKind.valueOf(row.getString("kind")), row.getLong("id"), row.getString("name"), row.getString("grade"),
-					row.getString("managed_by")?.ifEmpty { null }, groupId?.let { GroupOption(it, row.getString("group_name")) },
+					groupId?.let { GroupOption(it, row.getString("group_name")) },
 				)
 			}.list()
 		return PageImpl(found, pageable, total).toResponse()

@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional
  * List, get, create and update for one kind of [Entity]. `userId` is always the signed-in user, and
  * [visibleTo] and [findOne] decide what that user may see: everything else is "not found".
  *
- * There is no delete here, because most records must be kept once others refer to them.
+ * There is no delete here, because each kind has its own rules. See [com.elmistr.backend.entities.KeptEntity].
  */
 @Transactional
 abstract class CrudService<Entity : BaseEntity, Filter : Any, Create : Any, Update : Any, Response : Any>(

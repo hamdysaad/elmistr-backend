@@ -63,7 +63,7 @@ class MembershipService(
 		student.touch()
 	}
 
-	/** Also takes them out of the groups of that teacher, except in sessions that have ended. */
+	/** Also takes them out of the groups of that teacher, except in sessions that have ended. The records of the groups stay. */
 	fun removeTeacher(actorId: Long, kind: StudentKind, studentId: Long, teacherId: Long) {
 		val student = lock(actorId, kind, studentId)
 		if (!student.teachers.removeIf { it.id == teacherId }) return
@@ -76,7 +76,7 @@ class MembershipService(
 
 	fun addCenter(actorId: Long, kind: StudentKind, studentId: Long, centerId: Long) {
 		val student = lock(actorId, kind, studentId)
-		val center = centers.findByIdOrNull(centerId).orNotFound(ErrorCode.CENTER_NOT_FOUND)
+		val center = centers.findSharedByIdIn(setOf(centerId)).singleOrNull().orNotFound(ErrorCode.CENTER_NOT_FOUND)
 		if (center in student.studyCenters) return
 		if (!center.active) throw BadRequestException(ErrorCode.INVALID_CENTER)
 		student.studyCenters += center
@@ -94,12 +94,20 @@ class MembershipService(
 		return students("teachers", "teacher_id", id, page, size)
 	}
 
-	/** With [teacherId], only those who also learn with that teacher. */
 	@Transactional(readOnly = true)
-	fun studentsOfCenter(id: Long, page: Int, size: Int, teacherId: Long? = null): PageResponse<StudentResponse> {
+	fun studentsOfCenter(id: Long, page: Int, size: Int): PageResponse<StudentResponse> {
 		if (!centers.existsById(id)) throw NotFoundException(ErrorCode.CENTER_NOT_FOUND)
-		return students("centers", "center_id", id, page, size, teacherId = teacherId)
+		return students("centers", "center_id", id, page, size)
 	}
+
+	/** Its own, and those in groups that meet there until their session ends. With [teacherId], only the ones of that teacher. */
+	@Transactional(readOnly = true)
+	fun studentsAtCenter(id: Long, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: Long? = null): PageResponse<StudentResponse> =
+		students("centers", "center_id", id, page, size, search, sort, teacherId, withGroups = true)
+
+	/** How many [studentsAtCenter] lists. */
+	@Transactional(readOnly = true)
+	fun countAtCenter(id: Long): Long = studentsAtCenter(id, 0, 1).totalItems
 
 	/** Locks the user, also for their child, so the same change made twice at once cannot fail. */
 	private fun lock(actorId: Long, kind: StudentKind, id: Long): Student {
@@ -107,43 +115,59 @@ class MembershipService(
 		val user = users.findLockedById(child?.userId ?: id).orNotFound(ErrorCode.USER_NOT_FOUND)
 		userService.requireMayEdit(actorId, user)
 		if (child == null && RoleName.USER !in user.roleNames()) throw ConflictException(ErrorCode.NOT_A_USER)
-		return child ?: user
+		// Again, now that nobody else can delete the child.
+		return if (child == null) user else children.findSharedById(id).orNotFound(ErrorCode.CHILD_NOT_FOUND)
 	}
 
 	/** Those of the teacher or center that this person signs in for. */
 	@Transactional(readOnly = true)
 	fun ownStudents(userId: Long, search: String?, page: Int, size: Int, sort: String?): PageResponse<StudentResponse> {
 		val user = users.findByIdOrNull(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
-		if (RoleName.CENTER !in user.roleNames()) return students("teachers", "teacher_id", userId, page, size, search, sort)
-		return students("centers", "center_id", user.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND), page, size, search, sort)
+		if (RoleName.CENTER !in user.roleNames()) return students("teachers", "teacher_id", userId, page, size, search, sort, showManager = false)
+		return studentsAtCenter(user.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND), page, size, search, sort)
 	}
 
-	/** Users and children in one list, in order of name. [target] and [column] are never sent by a caller. */
+	/**
+	 * Users and children in one list, in order of name. [target] and [column] are never sent by a caller.
+	 * [withGroups] is only for a center, and those it adds come without the name of who manages them.
+	 */
 	private fun students(
 		target: String, column: String, id: Long, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: Long? = null,
+		withGroups: Boolean = false, showManager: Boolean = true,
 	): PageResponse<StudentResponse> {
 		val pageable = pageOf(page, size, sort, listOf("name", "grade").associateWith { listOf(it) }, Sort.by("name", "kind"))
 		// Safe inside the query, because only the names above get this far.
 		val order = (pageable.sort.toList() + Sort.Order.asc("kind")).distinctBy { it.property }.joinToString { "${it.property} ${it.direction}" }
 		fun alsoWith(kind: String) =
 			if (teacherId == null) "" else "and exists (select 1 from ${kind}_teachers t where t.${kind}_id = m.${kind}_id and t.teacher_id = :teacher)"
+		fun inGroups(kind: String) = if (!withGroups) "" else """
+			union all
+			select gs.${kind}_id, 0 from group_students gs
+			join teaching_groups g on g.id = gs.group_id join teaching_sessions ts on ts.id = g.session_id
+			where g.center_id = :id and gs.left_at is null and ts.end_date >= :today and gs.${kind}_id is not null ${if (teacherId == null) "" else "and ts.teacher_id = :teacher"}
+		"""
+		// Everyone once, also when they are in several groups.
+		fun members(kind: String) = """
+			(select student_id, max(is_own) as is_own from (
+				select m.${kind}_id as student_id, 1 as is_own from ${kind}_$target m where m.$column = :id ${alsoWith(kind)} ${inGroups(kind)}
+			) a group by student_id) m
+		"""
 		val matching = """
 			from (
-				select 'USER' as kind, u.id as id, trim(concat(u.first_name, ' ', u.last_name)) as name, u.grade as grade, null as managed_by
-				from user_$target m join users u on u.id = m.user_id where m.$column = :id ${alsoWith("user")}
+				select 'USER' as kind, u.id as id, trim(concat(u.first_name, ' ', u.last_name)) as name, u.grade as grade, null as managed_by, m.is_own as is_own
+				from ${members("user")} join users u on u.id = m.student_id
 				union all
-				select 'CHILD', c.id, trim(concat(c.first_name, ' ', c.last_name)), c.grade, trim(concat(u.first_name, ' ', u.last_name))
-				from child_$target m join children c on c.id = m.child_id join users u on u.id = c.user_id where m.$column = :id ${alsoWith("child")}
+				select 'CHILD', c.id, trim(concat(c.first_name, ' ', c.last_name)), c.grade, trim(concat(u.first_name, ' ', u.last_name)), m.is_own
+				from ${members("child")} join children c on c.id = m.student_id and c.deleted_at is null join users u on u.id = c.user_id
 			) s where locate(:search, lower(name)) > 0
 		"""
 		val text = search.orEmpty().trim().lowercase()
-		val params = mapOf("id" to id, "search" to text) + (teacherId?.let { mapOf("teacher" to it) } ?: emptyMap())
+		val params = mapOf("id" to id, "search" to text, "today" to TeachingSession.today()) + (teacherId?.let { mapOf("teacher" to it) } ?: emptyMap())
 		val total = jdbc.sql("select count(*) $matching").params(params).query(Long::class.java).single()
 		val found = jdbc.sql("select * $matching order by $order limit :size offset :offset")
 			.params(params).param("size", size).param("offset", pageable.offset).query { row, _ ->
-				StudentResponse(
-					StudentKind.valueOf(row.getString("kind")), row.getLong("id"), row.getString("name"), row.getString("grade"), row.getString("managed_by"),
-				)
+				val managedBy = row.getString("managed_by")?.takeIf { it.isNotEmpty() && showManager && row.getInt("is_own") == 1 }
+				StudentResponse(StudentKind.valueOf(row.getString("kind")), row.getLong("id"), row.getString("name"), row.getString("grade"), managedBy)
 			}.list()
 		return PageImpl(found, pageable, total).toResponse()
 	}

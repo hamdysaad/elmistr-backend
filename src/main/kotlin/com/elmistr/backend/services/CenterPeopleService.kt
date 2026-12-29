@@ -55,10 +55,11 @@ class CenterPeopleService(
 			return CenterStudentResponse(kind, id, user.fullName, user.grade, null, null, null, null, user.teachersAt(centerId), user.learnsAt(centerId))
 		}
 		val child = children.findByIdOrNull(id)?.takeIf { it.learnsAt(centerId) || comesTo(centerId, kind, id) }.orNotFound(ErrorCode.CHILD_NOT_FOUND)
-		val manager = users.findByIdOrNull(child.userId).orNotFound(ErrorCode.USER_NOT_FOUND)
+		// A teacher can add a child to any phone number, so a group alone must not show whose it is.
+		val manager = if (child.learnsAt(centerId)) users.findByIdOrNull(child.userId) else null
 		return CenterStudentResponse(
 			kind, id, "${child.firstName} ${child.lastName}".trim(), child.grade, child.schoolType, child.school,
-			manager.fullName, manager.relation, child.teachersAt(centerId), child.learnsAt(centerId),
+			manager?.fullName?.ifEmpty { null }, manager?.relation, child.teachersAt(centerId), child.learnsAt(centerId),
 		)
 	}
 
@@ -104,11 +105,11 @@ class CenterPeopleService(
 		)
 	}
 
-	/** Those who learn both with this teacher and at the center. */
+	/** Those who learn both with this teacher and at the center, and everyone in the teacher's groups there. */
 	fun studentsOfTeacher(userId: Long, id: Long, page: Int, size: Int): PageResponse<StudentResponse> {
 		val centerId = centerOf(userId)
 		findTeacher(centerId, id)
-		return memberships.studentsOfCenter(centerId, page, size, teacherId = id)
+		return memberships.studentsAtCenter(centerId, page, size, teacherId = id)
 	}
 
 	/** Only the sessions with groups that meet at the center, counting only those groups. */

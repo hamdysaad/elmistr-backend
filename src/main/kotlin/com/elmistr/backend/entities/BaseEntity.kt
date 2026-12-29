@@ -57,5 +57,25 @@ abstract class AuditedEntity : BaseEntity() {
 	}
 
 	/** As precise as the database. */
-	private fun now() = Instant.now().truncatedTo(ChronoUnit.MICROS)
+	protected fun now(): Instant = Instant.now().truncatedTo(ChronoUnit.MICROS)
 }
+
+/**
+ * For entities that stay in the database after they are deleted. [updatedBy] is then who deleted it.
+ *
+ * Each also needs `@SQLRestriction(NOT_DELETED)`, which hides it from everything except native SQL and formulas. The
+ * database no longer refuses to delete something in use, so a service must check that itself.
+ */
+@MappedSuperclass
+abstract class KeptEntity : AuditedEntity() {
+	/** Null while it is not deleted. */
+	var deletedAt: Instant? = null
+		protected set
+
+	/** Instead of the `delete` of a repository, which would remove the row. */
+	fun markDeleted() {
+		deletedAt = now()
+	}
+}
+
+const val NOT_DELETED = "deleted_at is null"

@@ -9,6 +9,8 @@ import com.elmistr.backend.exceptions.BadRequestException
 import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.exceptions.ForbiddenException
+import com.elmistr.backend.repositories.ChildRepository
+import com.elmistr.backend.repositories.GroupStudentRepository
 import com.elmistr.backend.repositories.RoleRepository
 import com.elmistr.backend.repositories.TeacherFileRepository
 import com.elmistr.backend.repositories.UserRepository
@@ -36,6 +38,8 @@ class UserService(
 	private val teacherFiles: TeacherFileRepository,
 	private val subjectService: SubjectService,
 	private val gradeService: GradeService,
+	private val children: ChildRepository,
+	private val groupStudents: GroupStudentRepository,
 ) : BaseService() {
 	/** Shared by registration, social sign-up, admin creation and the first super admin. Checks no permissions. */
 	fun createAccount(
@@ -190,9 +194,31 @@ class UserService(
 	/** For a number its owner has just confirmed with a code. */
 	fun setVerifiedPhone(userId: Long, phone: String): UserResponse {
 		val user = find(userId)
+		users.findByPhone(phone)?.takeIf { it.invitedAt != null }?.let { mergeInvited(it.requireId(), user) }
 		changePhone(user, phone)
 		user.phoneVerified = true
 		return users.saveAndFlush(user).toResponse()
+	}
+
+	/**
+	 * Moves the children that teachers added to [user], with their groups, and deletes the account made for the number.
+	 * One that an admin has changed since is left alone, and then the number stays in use.
+	 */
+	private fun mergeInvited(invitedId: Long, user: User) {
+		val invited = users.findLockedById(invitedId) ?: return
+		val names = user.roleNames()
+		val mayHaveChildren = !user.isPrivileged() && (RoleName.USER in names || RoleName.TEACHER in names)
+		val unchanged = invited.invitedAt != null && invited.status == UserStatus.ACTIVE && invited.email == null &&
+			invited.roleNames() == setOf(RoleName.USER) && groupStudents.findOfUser(invitedId).isEmpty()
+		if (!mayHaveChildren || !unchanged) return
+		if (RoleName.USER !in names) user.roles += loadRoles(setOf(RoleName.USER))
+		user.teachers += invited.teachers
+		user.studyCenters += invited.studyCenters
+		children.findByUserIdOrderById(invitedId).forEach { it.userId = user.requireId() }
+		// Before the deletion, and the deletion before the number is used again.
+		children.flush()
+		users.delete(invited)
+		users.flush()
 	}
 
 	private fun replacePassword(userId: Long, currentPassword: String?, newPassword: String) {

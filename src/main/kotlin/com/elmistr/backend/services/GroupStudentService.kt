@@ -108,7 +108,7 @@ class GroupStudentService(
 	}
 
 	private fun findOwn(teacherId: Long, kind: StudentKind, id: Long): Student {
-		val student: Student? = if (kind == StudentKind.CHILD) children.findByIdOrNull(id) else users.findByIdOrNull(id)
+		val student: Student? = if (kind == StudentKind.CHILD) children.findSharedById(id) else users.findByIdOrNull(id)
 		return student?.takeIf { found -> found.teachers.any { it.id == teacherId } }.orNotFound(ErrorCode.NOT_YOUR_STUDENT)
 	}
 

@@ -64,7 +64,7 @@ class MyCenterController(private val centers: CenterService, private val people:
 	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
 	fun teacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): CenterTeacherResponse = people.teacher(jwt.userId, id)
 
-	@Operation(summary = "List the students a teacher has at my center", description = "In order of name.")
+	@Operation(summary = "List the students a teacher has at my center", description = "In order of name, with everyone in the teacher's groups that meet there.")
 	@GetMapping("/teachers/{id}/students")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
 	fun teacherStudents(

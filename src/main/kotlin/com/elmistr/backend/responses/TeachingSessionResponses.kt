@@ -82,8 +82,6 @@ data class SessionStudentResponse(
 	val fullName: String,
 	/** Null for a user who has not said what they study. */
 	val grade: String?,
-	/** The user who manages this child. Null for a user, and until an invited parent signs up. */
-	val managedBy: String?,
 	/** Null when they are in no group of this session. */
 	val group: GroupOption?,
 )

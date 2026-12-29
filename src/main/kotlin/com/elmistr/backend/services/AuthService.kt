@@ -62,7 +62,11 @@ class AuthService(
 		subjectService.requireActive(request.subjects)
 		return register(
 			RoleName.TEACHER, request.firstName, request.lastName, request.phone, request.code, request.password, request.deviceName,
-		) { it.subjects = request.subjects.toMutableSet() }
+		) {
+			// Again, because one may have been deleted since.
+			subjectService.requireActive(request.subjects)
+			it.subjects = request.subjects.toMutableSet()
+		}
 	}
 
 	fun sendCode(request: SendCodeRequest, language: String) {
