@@ -16,3 +16,6 @@ class NotFoundException(code: ErrorCode) : ApiException(HttpStatus.NOT_FOUND, co
 class ConflictException(code: ErrorCode) : ApiException(HttpStatus.CONFLICT, code)
 
 class ServiceUnavailableException(code: ErrorCode) : ApiException(HttpStatus.SERVICE_UNAVAILABLE, code)
+class TooManyRequestsException(code: ErrorCode) : ApiException(HttpStatus.TOO_MANY_REQUESTS, code)
+
+class FileTooLargeException : ApiException(HttpStatus.CONTENT_TOO_LARGE, ErrorCode.FILE_TOO_LARGE)

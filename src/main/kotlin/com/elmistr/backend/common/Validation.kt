@@ -9,7 +9,7 @@ import jakarta.validation.Payload
 import kotlin.reflect.KClass
 
 /**
- * At least 8 characters and at most 72 UTF-8 bytes, the most bcrypt accepts.
+ * At least 8 characters with a number, and at most 72 UTF-8 bytes, the most bcrypt accepts.
  * The limit is in bytes because an Arabic letter takes two.
  */
 @Target(AnnotationTarget.FIELD)
@@ -23,7 +23,7 @@ annotation class ValidPassword(
 
 class ValidPasswordValidator : ConstraintValidator<ValidPassword, String> {
 	override fun isValid(value: String?, context: ConstraintValidatorContext): Boolean =
-		value == null || (value.length >= 8 && value.isNotBlank() && value.toByteArray().size <= 72)
+		value == null || (value.length >= 8 && value.any(Char::isDigit) && value.toByteArray().size <= 72)
 }
 
 /** Emails and phones are stored in one canonical form, so lookups and unique constraints are reliable. */

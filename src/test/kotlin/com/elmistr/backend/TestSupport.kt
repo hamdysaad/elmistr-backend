@@ -1,0 +1,85 @@
+package com.elmistr.backend
+
+import com.elmistr.backend.services.whatsapp.CodeSender
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
+import org.springframework.http.HttpMethod
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+
+/** Receives the WhatsApp codes in tests. */
+class FakeSender : CodeSender {
+	data class Sent(val phone: String, val code: String, val language: String)
+
+	private val sent = LinkedBlockingQueue<Sent>()
+	override var isAvailable = true
+
+	override fun send(phone: String, code: String, language: String) { sent.add(Sent(phone, code, language)) }
+	fun next(): Sent = assertNotNull(sent.poll(3, TimeUnit.SECONDS), "no code was sent")
+	fun nextOrNull(): Sent? = sent.poll(300, TimeUnit.MILLISECONDS)
+	fun clear() = sent.clear()
+}
+
+@TestConfiguration
+class FakeSenderConfig {
+	@Bean @Primary fun fakeSender() = FakeSender()
+}
+
+/** All tests share one database, so each value is used once. */
+object Unique {
+	private val counter = AtomicInteger()
+	fun email() = "user${counter.incrementAndGet()}@test.local"
+	fun phone() = "+20109%07d".format(counter.incrementAndGet())
+}
+
+class Reply(val status: Int, val body: JsonNode?) {
+	val code get() = body?.get("code")?.asString()
+	val access get() = body!!["tokens"]["accessToken"].asString()
+	val refresh get() = body!!["tokens"]["refreshToken"].asString()
+	val userId get() = (body!!["user"] ?: body)["id"].asLong()
+
+	fun expect(status: Int, code: String? = null): Reply {
+		assertEquals(status, this.status, "body: $body")
+		if (code != null) assertEquals(code, this.code)
+		return this
+	}
+}
+
+class ApiClient(private val mvc: MockMvc, private val json: JsonMapper) {
+	fun call(method: String, path: String, body: Any? = null, token: String? = null, language: String = "en"): Reply {
+		val builder = request(HttpMethod.valueOf(method), path).header("Accept-Language", language)
+		if (body != null) builder.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))
+		if (token != null) builder.header("Authorization", "Bearer $token")
+		val response = mvc.perform(builder).andReturn().response
+		val text = response.getContentAsString(Charsets.UTF_8)
+		return Reply(response.status, if (text.isBlank()) null else json.readTree(text))
+	}
+
+	fun root(): String =
+		call("POST", "/api/auth/login", mapOf("identifier" to "root@test.local", "password" to "root-password")).expect(200).access
+
+	fun createUser(role: String, email: String? = Unique.email(), phone: String? = null, password: String = PASSWORD, token: String = root()) = call(
+		"POST", "/api/users",
+		mapOf("firstName" to "Test", "lastName" to "User", "email" to email, "phone" to phone, "password" to password, "roles" to listOf(role)), token,
+	)
+
+	fun createCenter(name: String, token: String = root()): Long = call(
+		"POST", "/api/centers", mapOf("name" to name, "address" to "1 Test Street", "lat" to 30, "lng" to 31), token,
+	).expect(201).body!!["id"].asLong()
+
+	fun createCenterAccount(centerId: Long, email: String?, token: String = root()) = call(
+		"POST", "/api/centers/$centerId/accounts",
+		mapOf("firstName" to "Center", "lastName" to "Desk", "email" to email, "password" to PASSWORD), token,
+	)
+
+	companion object { const val PASSWORD = "good-password-1" }
+}

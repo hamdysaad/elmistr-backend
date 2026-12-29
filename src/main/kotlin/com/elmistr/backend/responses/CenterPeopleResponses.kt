@@ -1,0 +1,23 @@
+package com.elmistr.backend.responses
+
+import com.elmistr.backend.enums.Relation
+import com.elmistr.backend.enums.SchoolType
+import com.elmistr.backend.enums.StudentKind
+
+/** A student as their center sees them, so without phone numbers, emails or the other places they learn at. */
+data class CenterStudentResponse(
+	val kind: StudentKind,
+	val id: Long,
+	val fullName: String,
+	val grade: String?,
+	/** Only for a child, like the three below. */
+	val schoolType: SchoolType?,
+	val school: String?,
+	val managedBy: String?,
+	val relation: Relation?,
+	/** Only those who also teach at this center. */
+	val teachers: List<TeacherOption>,
+)
+
+/** A teacher as their center sees them, so without contact details, documents or what they charge elsewhere. */
+data class CenterTeacherResponse(val id: Long, val fullName: String, val profile: TeacherProfileResponse, val prices: List<PriceResponse>)

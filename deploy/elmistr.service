@@ -8,6 +8,10 @@ User=elmistr
 Group=elmistr
 WorkingDirectory=/opt/elmistr/api
 EnvironmentFile=/etc/elmistr.env
+# Uploaded files. systemd creates /var/lib/elmistr, the only folder the app can write to.
+StateDirectory=elmistr
+StateDirectoryMode=0700
+Environment=FILES_DIR=/var/lib/elmistr/files
 ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/elmistr/api/current
 SuccessExitStatus=143
 TimeoutStopSec=30

@@ -17,11 +17,7 @@ class PasswordReset(
 	var createdAt: Instant,
 	@Column(nullable = false)
 	var expiresAt: Instant,
-) {
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	var id: Long? = null
-
+) : BaseEntity() {
 	@Column(nullable = false)
 	var attempts: Int = 0
 

@@ -1,0 +1,23 @@
+package com.elmistr.backend.repositories
+
+import com.elmistr.backend.entities.PhoneCode
+import com.elmistr.backend.enums.CodePurpose
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+import java.time.Instant
+
+interface PhoneCodeRepository : JpaRepository<PhoneCode, Long> {
+	fun findFirstByPhoneAndPurposeOrderByIdDesc(phone: String, purpose: CodePurpose): PhoneCode?
+	fun countByPhoneAndCreatedAtAfter(phone: String, since: Instant): Long
+
+	/** Counts a guess before it is checked, so parallel requests cannot get extra ones. Returns 0 when none are left. */
+	@Modifying
+	@Query("update PhoneCode c set c.attempts = c.attempts + 1 where c.id = :id and c.attempts < :max and c.usedAt is null")
+	fun countAttempt(id: Long, max: Int): Int
+
+	/** Returns 1 for the one caller that uses the code. */
+	@Modifying
+	@Query("update PhoneCode c set c.usedAt = :now where c.id = :id and c.usedAt is null")
+	fun markUsed(id: Long, now: Instant): Int
+}

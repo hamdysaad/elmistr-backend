@@ -77,13 +77,14 @@ class LocalizationAndDocsTests {
 
 	@Test
 	fun `translates field errors`() {
-		val body = """{"fullName":"x","email":"bad","password":"short","role":"STUDENT"}"""
-		val errors = assertError(400, ErrorCode.VALIDATION_FAILED, arabic, send("POST", "/api/auth/register", "ar", body))["errors"]
-		assertEquals("يجب أن يكون بين 2 و150 حرفًا", errors["fullName"].asString())
-		assertEquals(arabic.getProperty("validation.email"), errors["email"].asString())
+		val body = """{"firstName":" ","lastName":"${"x".repeat(80)}","phone":"010","code":"1","password":"short","acceptTerms":false}"""
+		val errors = assertError(400, ErrorCode.VALIDATION_FAILED, arabic, send("POST", "/api/auth/register/user", "ar", body))["errors"]
+		assertEquals(arabic.getProperty("validation.required"), errors["firstName"].asString())
+		assertEquals(arabic.getProperty("validation.max").replace("{max}", "75"), errors["lastName"].asString())
+		assertEquals(arabic.getProperty("validation.terms"), errors["acceptTerms"].asString())
 		assertEquals(arabic.getProperty("validation.password"), errors["password"].asString())
-		val inEnglish = send("POST", "/api/auth/register", "en", body).json()["errors"]
-		assertEquals("must be between 2 and 150 characters", inEnglish["fullName"].asString())
+		val inEnglish = send("POST", "/api/auth/register/user", "en", body).json()["errors"]
+		assertEquals("must be at most 75 characters", inEnglish["lastName"].asString())
 	}
 
 	@Test
@@ -91,8 +92,8 @@ class LocalizationAndDocsTests {
 		val missing = send("POST", "/api/auth/login", "ar", """{"identifier":"a@b.test"}""")
 		val errors = assertError(400, ErrorCode.VALIDATION_FAILED, arabic, missing)["errors"]
 		assertEquals(arabic.getProperty("validation.invalid"), errors["password"].asString())
-		val badRole = send("POST", "/api/auth/register", "en", """{"fullName":"Name","email":"a@b.test","password":"good-password","role":"X"}""")
-		assertTrue(assertError(400, ErrorCode.VALIDATION_FAILED, english, badRole)["errors"].has("role"))
+		val badRole = send("POST", "/api/auth/codes", "en", """{"phone":"01012345678","purpose":"X"}""")
+		assertTrue(assertError(400, ErrorCode.VALIDATION_FAILED, english, badRole)["errors"].has("purpose"))
 		assertError(400, ErrorCode.MALFORMED_REQUEST, arabic, send("POST", "/api/auth/login", "ar", "{oops"))
 	}
 
@@ -103,9 +104,11 @@ class LocalizationAndDocsTests {
 		assertContains(anonymous.getHeader("WWW-Authenticate").orEmpty(), "Bearer")
 		assertError(401, ErrorCode.INVALID_ACCESS_TOKEN, arabic, send("GET", "/api/me", "ar", token = "garbage"))
 
-		val student = send("POST", "/api/auth/register", "ar", """{"fullName":"Name","email":"loc@test.local","password":"good-password","role":"STUDENT"}""")
+		val email = Unique.email()
+		ApiClient(mvc, json).createUser("USER", email).expect(201)
+		val parent = send("POST", "/api/auth/login", "ar", """{"identifier":"$email","password":"${ApiClient.PASSWORD}"}""")
 			.json()["tokens"]["accessToken"].asString()
-		assertError(403, ErrorCode.ACCESS_DENIED, arabic, send("GET", "/api/users", "ar", token = student))
+		assertError(403, ErrorCode.ACCESS_DENIED, arabic, send("GET", "/api/users", "ar", token = parent))
 
 		val root = rootToken()
 		assertError(404, ErrorCode.NOT_FOUND, arabic, send("GET", "/api/nothing", "ar", token = root))
@@ -132,8 +135,16 @@ class LocalizationAndDocsTests {
 			assertFalse("jwt" in parameters, "$name exposes the token as a parameter")
 		}
 		assertTrue(api["paths"]["/api/auth/login"]["post"]["security"]?.isEmpty ?: false, "login should not need a token")
-		val register = api["components"]["schemas"]["RegisterRequest"]["required"].values().map { it.asString() }.toSet()
-		assertEquals(setOf("fullName", "password", "role"), register)
+		val register = api["components"]["schemas"]["RegisterUserRequest"]["required"].values().map { it.asString() }.toSet()
+		assertEquals(setOf("firstName", "lastName", "phone", "code", "password", "acceptTerms"), register)
 		assertTrue(api["components"]["schemas"].has("ErrorResponse"))
+		// Generic endpoints must still show their real types.
+		val children = api["paths"]["/api/me/children"]
+		assertContains(children["post"]["requestBody"].toString(), "CreateChildRequest")
+		assertContains(children["post"]["responses"]["201"].toString(), "ChildResponse")
+		assertContains(children["get"]["responses"]["200"].toString(), "PageResponseChildResponse")
+		val filters = children["get"]["parameters"].values().map { it["name"].asString() }
+		assertEquals(setOf("search", "grade", "page", "size", "sort", "Accept-Language"), filters.toSet())
+		assertTrue(paths.none { "mobile" in it }, "the apps and the dashboard share their endpoints")
 	}
 }

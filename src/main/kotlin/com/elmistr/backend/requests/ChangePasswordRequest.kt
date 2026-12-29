@@ -7,4 +7,6 @@ data class ChangePasswordRequest(
 	val currentPassword: String?,
 	@field:ValidPassword
 	val newPassword: String,
+	/** This device always stays signed in. */
+	val logOutOtherDevices: Boolean = true,
 )

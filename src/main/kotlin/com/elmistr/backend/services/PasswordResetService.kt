@@ -1,7 +1,6 @@
 package com.elmistr.backend.services
 
 import com.elmistr.backend.common.Identifiers
-import com.elmistr.backend.config.JwtProperties
 import com.elmistr.backend.entities.PasswordReset
 import com.elmistr.backend.entities.User
 import com.elmistr.backend.enums.UserStatus
@@ -19,18 +18,13 @@ import com.elmistr.backend.services.whatsapp.CodeSender
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.core.task.TaskExecutor
 import org.springframework.data.repository.findByIdOrNull
-import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
 import java.util.Base64
-import java.util.HexFormat
-import java.util.Locale
-import javax.crypto.Mac
 
 /** Forgotten passwords: a code by WhatsApp, then a short-lived token that allows one password change. */
 @Service
@@ -38,12 +32,12 @@ class PasswordResetService(
 	private val users: UserRepository,
 	private val resets: PasswordResetRepository,
 	private val refreshTokens: RefreshTokenService,
-	private val passwordEncoder: PasswordEncoder,
+	private val userService: UserService,
+	private val oneTime: OneTimeCodes,
 	private val sender: CodeSender,
-	private val jwt: JwtProperties,
-	private val transaction: TransactionTemplate,
+	transaction: TransactionTemplate,
 	@param:Qualifier("applicationTaskExecutor") private val executor: TaskExecutor,
-) {
+) : TransactionalService(transaction) {
 	private val random = SecureRandom()
 
 	/**
@@ -51,10 +45,10 @@ class PasswordResetService(
 	 * be used to find out who has an account. The code is sent in the background for the same reason.
 	 */
 	fun requestCode(request: ForgotPasswordRequest, language: String) {
-		if (!sender.isAvailable) throw ServiceUnavailableException(ErrorCode.RESET_UNAVAILABLE)
+		if (!sender.isAvailable) throw ServiceUnavailableException(ErrorCode.CODES_UNAVAILABLE)
 		val userId = findByIdentifier(request.identifier)?.id ?: return
-		val code = "%06d".format(Locale.ROOT, random.nextInt(1_000_000))
-		val phone = transaction.execute { saveCode(userId, code) } ?: return
+		val code = oneTime.new()
+		val phone = inTransaction { saveCode(userId, code) } ?: return
 		executor.execute { sender.send(phone, code, language) }
 	}
 
@@ -63,11 +57,11 @@ class PasswordResetService(
 	fun verifyCode(request: VerifyResetCodeRequest): ResetTokenResponse {
 		val user = findByIdentifier(request.identifier) ?: throw invalidCode()
 		val reset = resets.findFirstByUserIdOrderByIdDesc(user.requireId()) ?: throw invalidCode()
-		val id = checkNotNull(reset.id)
+		val id = reset.requireId()
 		val now = Instant.now()
 		if (reset.expiresAt <= now || !isStillAllowed(user, reset)) throw invalidCode()
 		if (resets.countAttempt(id, MAX_ATTEMPTS) == 0) throw invalidCode()
-		if (!sameHash(reset.codeHash, hash(codeKey(reset.userId, latinDigits(request.code))))) throw invalidCode()
+		if (!oneTime.sameHash(reset.codeHash, hash(codeKey(reset.userId, oneTime.latinDigits(request.code))))) throw invalidCode()
 
 		val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
 		if (resets.markVerified(id, now, hash(token), now + TOKEN_TTL) == 0) throw invalidCode()
@@ -81,8 +75,8 @@ class PasswordResetService(
 		val user = users.findByIdOrNull(reset.userId) ?: throw invalidToken()
 		val now = Instant.now()
 		if (reset.expiresAt <= now || !isStillAllowed(user, reset)) throw invalidToken()
-		if (resets.markUsed(checkNotNull(reset.id), now) == 0) throw invalidToken()
-		user.passwordHash = passwordEncoder.encode(request.newPassword)
+		if (resets.markUsed(reset.requireId(), now) == 0) throw invalidToken()
+		userService.setPassword(user, request.newPassword)
 		user.phoneVerified = true
 		refreshTokens.revokeAll(reset.userId)
 	}
@@ -108,19 +102,9 @@ class PasswordResetService(
 		if ('@' in identifier) users.findByEmail(Identifiers.email(identifier))
 		else Identifiers.phoneOrNull(identifier)?.let(users::findByPhone)
 
-	/** Arabic keyboards can type ٤٥٦ instead of 456. */
-	private fun latinDigits(code: String): String =
-		code.filterNot { it.isWhitespace() }.map { if (it.isDigit()) '0' + it.digitToInt() else it }.joinToString("")
-
 	private fun codeKey(userId: Long, code: String) = "$userId:$code"
 
-	/** Keyed, because a plain hash of six digits could be reversed by trying them all. */
-	private fun hash(value: String): String = Mac.getInstance("HmacSHA256").run {
-		init(jwt.key)
-		HexFormat.of().formatHex(doFinal("password-reset:$value".toByteArray()))
-	}
-
-	private fun sameHash(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
+	private fun hash(value: String) = oneTime.hash("password-reset:$value")
 
 	private fun invalidCode() = BadRequestException(ErrorCode.INVALID_RESET_CODE)
 	private fun invalidToken() = BadRequestException(ErrorCode.INVALID_RESET_TOKEN)

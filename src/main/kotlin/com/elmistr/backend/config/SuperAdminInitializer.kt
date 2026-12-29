@@ -29,7 +29,8 @@ class SuperAdminInitializer(
 			return
 		}
 		userService.createAccount(
-			fullName = "Super Admin",
+			firstName = "Super",
+			lastName = "Admin",
 			email = properties.email,
 			phone = null,
 			password = properties.password,

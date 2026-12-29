@@ -66,7 +66,10 @@ class GlobalExceptionHandler(
 	): ResponseEntity<Any>? {
 		val servletRequest = (request as ServletWebRequest).request
 		val invalid = message("validation.invalid", servletRequest)
-		val errors = ex.bindingResult.fieldErrors.associate { it.field to (it.defaultMessage ?: invalid) }
+		val errors = ex.bindingResult.fieldErrors.associate {
+			// Spring's own text for a value of the wrong type is technical and only in English.
+			it.field to (it.defaultMessage?.takeUnless { _ -> it.isBindingFailure } ?: invalid)
+		}
 		return respond(status, ErrorCode.VALIDATION_FAILED, servletRequest, errors)
 	}
 
@@ -98,6 +101,7 @@ class GlobalExceptionHandler(
 			404 -> ErrorCode.NOT_FOUND
 			405 -> ErrorCode.METHOD_NOT_ALLOWED
 			406 -> ErrorCode.NOT_ACCEPTABLE
+			413 -> ErrorCode.FILE_TOO_LARGE
 			415 -> ErrorCode.UNSUPPORTED_MEDIA_TYPE
 			in 500..599 -> ErrorCode.INTERNAL_ERROR
 			else -> ErrorCode.REQUEST_FAILED

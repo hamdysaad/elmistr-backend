@@ -4,51 +4,78 @@ import com.elmistr.backend.config.JwtProperties
 import com.elmistr.backend.entities.RefreshToken
 import com.elmistr.backend.exceptions.ApiException
 import com.elmistr.backend.exceptions.ErrorCode
+import com.elmistr.backend.exceptions.NotFoundException
 import com.elmistr.backend.exceptions.UnauthorizedException
 import com.elmistr.backend.repositories.RefreshTokenRepository
+import com.elmistr.backend.responses.DeviceResponse
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
 import java.util.Base64
 import java.util.HexFormat
+import java.util.UUID
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 @Transactional
-class RefreshTokenService(private val tokens: RefreshTokenRepository, private val properties: JwtProperties) {
+class RefreshTokenService(private val tokens: RefreshTokenRepository, private val properties: JwtProperties) : BaseService() {
 	private val random = SecureRandom()
 
-	fun issue(userId: Long): String {
+	/** [replaced] is the token this one replaces, or null for a new sign-in. */
+	fun issue(userId: Long, deviceName: String?, replaced: RefreshToken? = null): Issued {
 		val value = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
 		val now = Instant.now()
-		tokens.save(RefreshToken(userId, hash(value), createdAt = now, expiresAt = now + properties.refreshTokenTtl))
-		return value
+		val sessionId = replaced?.sessionId ?: UUID.randomUUID().toString()
+		tokens.save(
+			RefreshToken(
+				userId, hash(value), createdAt = now, expiresAt = now + properties.refreshTokenTtl,
+				sessionId = sessionId,
+				deviceName = if (replaced != null) replaced.deviceName else deviceName?.trim()?.ifEmpty { null },
+				signedInAt = if (replaced != null) replaced.signedInAt else now,
+			),
+		)
+		return Issued(value, sessionId)
 	}
 
 	/**
-	 * Uses up a refresh token and returns its owner. A token that comes back after being used may have
+	 * Uses up a refresh token and returns it. A token that comes back after being used may have
 	 * been stolen, so all of that user's sessions end. That must be saved even though the request fails.
 	 */
 	@Transactional(noRollbackFor = [ApiException::class])
-	fun consume(value: String): Long {
+	fun consume(value: String): RefreshToken {
 		val token = tokens.findByTokenHash(hash(value)) ?: throw invalid()
 		val now = Instant.now()
 		if (token.expiresAt <= now) throw invalid()
-		if (tokens.revoke(checkNotNull(token.id), now) == 0) {
+		if (tokens.revoke(token.requireId(), now) == 0) {
 			tokens.revokeAll(token.userId, now)
 			throw invalid()
 		}
-		return token.userId
+		return token
 	}
 
 	fun revoke(value: String) {
-		tokens.findByTokenHash(hash(value))?.let { tokens.revoke(checkNotNull(it.id), Instant.now()) }
+		tokens.findByTokenHash(hash(value))?.let { tokens.revoke(it.requireId(), Instant.now()) }
 	}
 
 	fun revokeAll(userId: Long) {
 		tokens.revokeAll(userId, Instant.now())
 	}
+
+	fun revokeOthers(userId: Long, sessionId: String) {
+		tokens.revokeOthers(userId, sessionId, Instant.now())
+	}
+
+	fun devices(userId: Long, currentSessionId: String): List<DeviceResponse> =
+		tokens.findByUserIdAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(userId, Instant.now()).map {
+			DeviceResponse(it.sessionId, it.deviceName, it.signedInAt, it.createdAt, current = it.sessionId == currentSessionId)
+		}
+
+	fun signOutDevice(userId: Long, sessionId: String) {
+		if (tokens.revokeSession(userId, sessionId, Instant.now()) == 0) throw NotFoundException(ErrorCode.DEVICE_NOT_FOUND)
+	}
+
+	class Issued(val value: String, val sessionId: String)
 
 	private fun hash(value: String): String =
 		HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))

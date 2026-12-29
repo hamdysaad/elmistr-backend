@@ -1,8 +1,11 @@
 package com.elmistr.backend.services
 
+import com.elmistr.backend.repositories.CenterRepository
 import com.elmistr.backend.common.Identifiers
+import com.elmistr.backend.entities.RefreshToken
 import com.elmistr.backend.entities.SocialAccount
 import com.elmistr.backend.entities.User
+import com.elmistr.backend.enums.CodePurpose
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.UserStatus
 import com.elmistr.backend.exceptions.BadRequestException
@@ -15,13 +18,19 @@ import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.LinkSocialAccountRequest
 import com.elmistr.backend.requests.LoginRequest
 import com.elmistr.backend.requests.RefreshRequest
-import com.elmistr.backend.requests.RegisterRequest
 import com.elmistr.backend.requests.SocialLoginRequest
+import com.elmistr.backend.requests.ChangePhoneRequest
+import com.elmistr.backend.requests.CodeLoginRequest
+import com.elmistr.backend.requests.RegisterUserRequest
+import com.elmistr.backend.requests.RegisterTeacherRequest
+import com.elmistr.backend.requests.SendCodeRequest
 import com.elmistr.backend.responses.AuthResponse
 import com.elmistr.backend.responses.TokenResponse
+import com.elmistr.backend.responses.UserResponse
 import com.elmistr.backend.responses.toResponse
 import com.elmistr.backend.services.social.SocialIdentity
 import com.elmistr.backend.services.social.SocialIdentityResolver
+import java.time.Instant
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
@@ -30,23 +39,82 @@ import org.springframework.transaction.support.TransactionTemplate
 @Service
 class AuthService(
 	private val users: UserRepository,
+	private val centers: CenterRepository,
 	private val socialAccounts: SocialAccountRepository,
 	private val userService: UserService,
+	private val subjectService: SubjectService,
 	private val accessTokens: AccessTokenService,
 	private val refreshTokens: RefreshTokenService,
+	private val phoneCodes: PhoneCodeService,
 	private val socialIdentities: SocialIdentityResolver,
 	private val passwordEncoder: PasswordEncoder,
-	private val transaction: TransactionTemplate,
-) {
+	transaction: TransactionTemplate,
+) : TransactionalService(transaction) {
 	/** Checked when no account matches, so response time does not reveal which accounts exist. */
 	private val unusedHash: String = checkNotNull(passwordEncoder.encode("no such account"))
 
-	fun register(request: RegisterRequest): AuthResponse = inTransaction {
-		if (request.email == null && request.phone == null) {
-			throw BadRequestException(ErrorCode.IDENTIFIER_REQUIRED)
+	fun registerUser(request: RegisterUserRequest): AuthResponse = register(
+		RoleName.USER, request.firstName, request.lastName, request.phone, request.code, request.password, request.deviceName,
+	)
+
+	fun registerTeacher(request: RegisterTeacherRequest): AuthResponse {
+		// Before the code, so a wrong subject does not use up a guess.
+		subjectService.requireActive(request.subjects)
+		return register(
+			RoleName.TEACHER, request.firstName, request.lastName, request.phone, request.code, request.password, request.deviceName,
+		) { it.subjects = request.subjects.toMutableSet() }
+	}
+
+	fun sendCode(request: SendCodeRequest, language: String) {
+		val phone = Identifiers.phone(request.phone)
+		when (request.purpose) {
+			// A number that already has an account still gets a code: only its owner then learns about the account.
+			SendCodeRequest.Purpose.SIGN_UP -> phoneCodes.send(phone, CodePurpose.SIGN_UP, language)
+			SendCodeRequest.Purpose.LOGIN -> {
+				val user = users.findByPhone(phone)
+				phoneCodes.send(phone, CodePurpose.LOGIN, language, deliver = user != null && user.status != UserStatus.SUSPENDED)
+			}
 		}
-		signUp(request.fullName, request.email, request.phone, request.password, request.role, emailVerified = false)
-			.let(::respond)
+	}
+
+	fun loginWithCode(request: CodeLoginRequest): AuthResponse {
+		val phone = Identifiers.phone(request.phone)
+		val codeId = phoneCodes.check(phone, CodePurpose.LOGIN, request.code)
+		return inTransaction {
+			phoneCodes.use(codeId)
+			val user = users.findByPhone(phone) ?: throw BadRequestException(ErrorCode.INVALID_CODE)
+			requireMaySignIn(user)
+			user.phoneVerified = true
+			respond(user, request.deviceName)
+		}
+	}
+
+	fun sendPhoneChangeCode(phone: String, language: String) =
+		phoneCodes.send(Identifiers.phone(phone), CodePurpose.CHANGE_PHONE, language)
+
+	fun changePhone(userId: Long, request: ChangePhoneRequest): UserResponse {
+		val phone = Identifiers.phone(request.phone)
+		val codeId = phoneCodes.check(phone, CodePurpose.CHANGE_PHONE, request.code)
+		return inTransaction {
+			phoneCodes.use(codeId)
+			userService.setVerifiedPhone(userId, phone)
+		}
+	}
+
+	private fun register(
+		role: RoleName, firstName: String, lastName: String, rawPhone: String, code: String, password: String,
+		deviceName: String?, complete: (User) -> Unit = {},
+	): AuthResponse {
+		val phone = Identifiers.phone(rawPhone)
+		val codeId = phoneCodes.check(phone, CodePurpose.SIGN_UP, code)
+		return inTransaction {
+			phoneCodes.use(codeId)
+			val user = signUp(firstName, lastName, null, phone, password, role, emailVerified = false)
+			user.phoneVerified = true
+			user.termsAcceptedAt = Instant.now()
+			complete(user)
+			respond(user, deviceName)
+		}
 	}
 
 	fun login(request: LoginRequest): AuthResponse = inTransaction {
@@ -55,8 +123,8 @@ class AuthService(
 		if (user?.passwordHash == null || !passwordMatches) {
 			throw UnauthorizedException(ErrorCode.BAD_CREDENTIALS)
 		}
-		requireActive(user)
-		respond(user)
+		requireMaySignIn(user)
+		respond(user, request.deviceName)
 	}
 
 	fun socialLogin(request: SocialLoginRequest): AuthResponse {
@@ -66,10 +134,10 @@ class AuthService(
 			val account = socialAccounts.findByProviderAndProviderUserId(identity.provider, identity.providerUserId)
 			if (account != null) {
 				val user = checkNotNull(users.findByIdOrNull(account.userId))
-				requireActive(user)
-				respond(user)
+				requireMaySignIn(user)
+				respond(user, request.deviceName)
 			} else {
-				respond(firstSocialLogin(identity, request))
+				respond(firstSocialLogin(identity, request), request.deviceName)
 			}
 		}
 	}
@@ -86,11 +154,11 @@ class AuthService(
 
 	fun refresh(request: RefreshRequest): AuthResponse {
 		// In its own transaction: if the token was reused, revoking the sessions must be kept.
-		val userId = refreshTokens.consume(request.refreshToken)
+		val used = refreshTokens.consume(request.refreshToken)
 		return inTransaction {
-			val user = checkNotNull(users.findByIdOrNull(userId))
-			requireActive(user)
-			respond(user)
+			val user = checkNotNull(users.findByIdOrNull(used.userId))
+			requireMaySignIn(user)
+			respond(user, replaced = used)
 		}
 	}
 
@@ -106,14 +174,16 @@ class AuthService(
 			if (!existing.emailVerified) {
 				throw ConflictException(ErrorCode.LINK_REQUIRED)
 			}
-			requireActive(existing)
+			requireMaySignIn(existing)
 			link(existing.requireId(), identity)
 			return existing
 		}
 		val role = request.role ?: throw BadRequestException(ErrorCode.ROLE_REQUIRED)
-		val name = request.fullName ?: identity.name?.trim()?.take(150)?.ifEmpty { null }
-			?: throw BadRequestException(ErrorCode.NAME_REQUIRED)
-		return signUp(name, email, null, null, role, emailVerified = email != null)
+		val given = identity.name?.trim().orEmpty()
+		val firstName = (request.firstName ?: given.substringBefore(' ')).trim().take(75)
+		val lastName = (request.lastName ?: given.substringAfter(' ', "")).trim().take(75)
+		if (firstName.isEmpty()) throw BadRequestException(ErrorCode.NAME_REQUIRED)
+		return signUp(firstName, lastName, email, null, null, role, emailVerified = email != null)
 			.also { link(it.requireId(), identity) }
 	}
 
@@ -125,33 +195,28 @@ class AuthService(
 	}
 
 	private fun signUp(
-		fullName: String, email: String?, phone: String?, password: String?, role: RoleName, emailVerified: Boolean,
+		firstName: String, lastName: String, email: String?, phone: String?, password: String?, role: RoleName, emailVerified: Boolean,
 	): User {
-		if (role.isPrivileged) throw ForbiddenException(ErrorCode.ROLE_NOT_ALLOWED)
+		// Nobody can make themselves an admin.
+		if (role != RoleName.USER && role != RoleName.TEACHER) throw ForbiddenException(ErrorCode.ROLE_NOT_ALLOWED)
 		// Anyone could claim to be a teacher, so an admin approves them first.
 		val status = if (role == RoleName.TEACHER) UserStatus.PENDING_APPROVAL else UserStatus.ACTIVE
-		return userService.createAccount(fullName, email, phone, password, setOf(role), status, emailVerified)
+		return userService.createAccount(firstName, lastName, email, phone, password, setOf(role), status, emailVerified)
 	}
 
 	private fun findByIdentifier(identifier: String): User? =
 		if ('@' in identifier) users.findByEmail(Identifiers.email(identifier))
 		else Identifiers.phoneOrNull(identifier)?.let(users::findByPhone)
 
-	private fun requireActive(user: User) {
-		when (user.status) {
-			UserStatus.ACTIVE -> Unit
-			UserStatus.PENDING_APPROVAL -> throw ForbiddenException(ErrorCode.ACCOUNT_PENDING)
-			UserStatus.SUSPENDED -> throw ForbiddenException(ErrorCode.ACCOUNT_SUSPENDED)
-		}
+	private fun requireMaySignIn(user: User) {
+		if (user.status == UserStatus.SUSPENDED) throw ForbiddenException(ErrorCode.ACCOUNT_SUSPENDED)
+		if (user.managedCenterId?.let(centers::existsByIdAndActiveFalse) == true) throw ForbiddenException(ErrorCode.CENTER_NOT_ACTIVE)
 	}
 
-	private fun respond(user: User): AuthResponse {
-		val tokens = if (user.status == UserStatus.ACTIVE) {
-			val id = user.requireId()
-			TokenResponse(accessTokens.issue(id), refreshTokens.issue(id), accessTokens.ttlSeconds)
-		} else null
-		return AuthResponse(user.toResponse(), tokens)
+	private fun respond(user: User, deviceName: String? = null, replaced: RefreshToken? = null): AuthResponse {
+		val id = user.requireId()
+		val session = refreshTokens.issue(id, deviceName, replaced)
+		val access = accessTokens.issue(id, session.sessionId)
+		return AuthResponse(user.toResponse(), TokenResponse(access, session.value, accessTokens.ttlSeconds))
 	}
-
-	private fun <T : Any> inTransaction(block: () -> T): T = checkNotNull(transaction.execute { block() })
 }

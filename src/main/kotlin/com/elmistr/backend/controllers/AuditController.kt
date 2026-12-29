@@ -1,0 +1,26 @@
+package com.elmistr.backend.controllers
+
+import com.elmistr.backend.enums.AuditedKind
+import com.elmistr.backend.responses.AuditResponse
+import com.elmistr.backend.services.AuditService
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+@Tag(name = "Audit")
+@RestController
+@RequestMapping("/api/audit")
+class AuditController(private val audit: AuditService) : BaseController() {
+
+	@Operation(
+		summary = "Get who added something and who last changed it",
+		description = "Changing the teachers or centers of a student, or the roles, subjects, grades or centers of a user, also counts as a change.",
+	)
+	@GetMapping("/{kind}/{id}")
+	@PreAuthorize("hasAuthority('AUDIT_READ')")
+	fun get(@PathVariable kind: AuditedKind, @PathVariable id: Long): AuditResponse = audit.of(kind, id)
+}

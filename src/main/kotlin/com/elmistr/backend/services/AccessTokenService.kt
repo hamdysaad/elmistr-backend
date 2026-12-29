@@ -1,6 +1,7 @@
 package com.elmistr.backend.services
 
 import com.elmistr.backend.config.JwtProperties
+import com.elmistr.backend.security.SESSION_CLAIM
 import java.time.Instant
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm
 import org.springframework.security.oauth2.jwt.JwsHeader
@@ -13,11 +14,12 @@ import org.springframework.stereotype.Service
 class AccessTokenService(private val encoder: JwtEncoder, private val properties: JwtProperties) {
 	val ttlSeconds: Long get() = properties.accessTokenTtl.toSeconds()
 
-	fun issue(userId: Long): String {
+	fun issue(userId: Long, sessionId: String): String {
 		val now = Instant.now()
 		val claims = JwtClaimsSet.builder()
 			.issuer(properties.issuer)
 			.subject(userId.toString())
+			.claim(SESSION_CLAIM, sessionId)
 			.issuedAt(now)
 			.expiresAt(now + properties.accessTokenTtl)
 			.build()

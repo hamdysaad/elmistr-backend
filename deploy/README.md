@@ -18,6 +18,7 @@ the previous one is put back.
 |---|---|
 | Releases (the live one, the previous one and a few older) | `/opt/elmistr/api`, `/opt/elmistr/web` |
 | Settings and passwords | `/etc/elmistr.env` (root only) |
+| Teacher documents, and images and videos of centers (private, **not backed up**) | `/var/lib/elmistr/files` |
 | Service | `elmistr`, on `127.0.0.1:8081` |
 | nginx sites | `/etc/nginx/sites-available/elmistr-http`, `elmistr-https` |
 | Daily database backups, kept 14 days | `/var/backups/elmistr` (same server, so not safe against losing it) |

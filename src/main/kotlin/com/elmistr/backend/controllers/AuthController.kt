@@ -3,10 +3,13 @@ package com.elmistr.backend.controllers
 import com.elmistr.backend.requests.ForgotPasswordRequest
 import com.elmistr.backend.requests.LoginRequest
 import com.elmistr.backend.requests.RefreshRequest
-import com.elmistr.backend.requests.RegisterRequest
 import com.elmistr.backend.requests.ResetPasswordRequest
 import com.elmistr.backend.requests.SocialLoginRequest
 import com.elmistr.backend.requests.VerifyResetCodeRequest
+import com.elmistr.backend.requests.CodeLoginRequest
+import com.elmistr.backend.requests.RegisterTeacherRequest
+import com.elmistr.backend.requests.RegisterUserRequest
+import com.elmistr.backend.requests.SendCodeRequest
 import com.elmistr.backend.responses.AuthResponse
 import com.elmistr.backend.responses.MessageResponse
 import com.elmistr.backend.responses.ResetTokenResponse
@@ -18,36 +21,61 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import java.util.Locale
-import org.springframework.context.MessageSource
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.security.access.prepost.PreAuthorize
 
 @Tag(name = "Authentication")
 @SecurityRequirements // No token needed.
+@PreAuthorize("permitAll()")
 @RestController
 @RequestMapping("/api/auth")
 class AuthController(
 	private val authService: AuthService,
 	private val passwordResetService: PasswordResetService,
-	private val messages: MessageSource,
-) {
+) : BaseController() {
 
-	@Operation(summary = "Create a student, parent or teacher account", description = "Teachers get no tokens until an admin approves them.")
-	@PostMapping("/register")
+	@Operation(
+		summary = "Send a sign-up or login code by WhatsApp",
+		description = "The code lasts 5 minutes and allows five guesses. One a minute and five an hour for each number. " +
+			"For `LOGIN` the answer is the same whether or not the number has an account.",
+	)
+	@PostMapping("/codes")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	fun sendCode(@Valid @RequestBody request: SendCodeRequest, @Parameter(hidden = true) locale: Locale): MessageResponse {
+		authService.sendCode(request, locale.language)
+		val key = if (request.purpose == SendCodeRequest.Purpose.LOGIN) "message.LOGIN_CODE_SENT" else "message.CODE_SENT"
+		return message(key, locale)
+	}
+
+	@Operation(summary = "Create a user account", description = "Needs a `SIGN_UP` code.")
+	@PostMapping("/register/user")
 	@ResponseStatus(HttpStatus.CREATED)
-	fun register(@Valid @RequestBody request: RegisterRequest): AuthResponse = authService.register(request)
+	fun registerUser(@Valid @RequestBody request: RegisterUserRequest): AuthResponse = authService.registerUser(request)
+
+	@Operation(
+		summary = "Create a teacher account",
+		description = "Needs a `SIGN_UP` code. The teacher is signed in with status `PENDING_APPROVAL` until an admin approves them.",
+	)
+	@PostMapping("/register/teacher")
+	@ResponseStatus(HttpStatus.CREATED)
+	fun registerTeacher(@Valid @RequestBody request: RegisterTeacherRequest): AuthResponse = authService.registerTeacher(request)
+
+	@Operation(summary = "Sign in with a WhatsApp code", description = "Needs a `LOGIN` code.")
+	@PostMapping("/login-with-code")
+	fun loginWithCode(@Valid @RequestBody request: CodeLoginRequest): AuthResponse = authService.loginWithCode(request)
+
+	@Operation(summary = "Sign in with Google, Apple or Facebook", description = "Off until a provider is configured. The first time, this creates an account and `role` is required.")
+	@PostMapping("/social")
+	fun socialLogin(@Valid @RequestBody request: SocialLoginRequest): AuthResponse = authService.socialLogin(request)
 
 	@Operation(summary = "Sign in with an email or phone number")
 	@PostMapping("/login")
 	fun login(@Valid @RequestBody request: LoginRequest): AuthResponse = authService.login(request)
-
-	@Operation(summary = "Sign in with Google, Apple or Facebook", description = "The first time, this creates an account and `role` is required.")
-	@PostMapping("/social")
-	fun socialLogin(@Valid @RequestBody request: SocialLoginRequest): AuthResponse = authService.socialLogin(request)
 
 	@Operation(summary = "Exchange a refresh token for new tokens", description = "Each refresh token works once. Using one again ends all of the user's sessions.")
 	@PostMapping("/refresh")
@@ -67,7 +95,7 @@ class AuthController(
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	fun forgotPassword(@Valid @RequestBody request: ForgotPasswordRequest, @Parameter(hidden = true) locale: Locale): MessageResponse {
 		passwordResetService.requestCode(request, locale.language)
-		return MessageResponse(messages.getMessage("message.RESET_CODE_SENT", null, locale))
+		return message("message.RESET_CODE_SENT", locale)
 	}
 
 	@Operation(

@@ -13,11 +13,7 @@ class Role(
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(nullable = false)
 	var name: RoleName,
-) {
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	var id: Long? = null
-
+) : AuditedEntity() {
 	@ElementCollection
 	@CollectionTable(name = "role_permissions", joinColumns = [JoinColumn(name = "role_id")])
 	@Enumerated(EnumType.STRING)

@@ -1,51 +1,110 @@
 package com.elmistr.backend.controllers
 
-import com.elmistr.backend.requests.ChangePasswordRequest
+import com.elmistr.backend.responses.PageResponse
+import com.elmistr.backend.responses.StudentResponse
 import com.elmistr.backend.requests.LinkSocialAccountRequest
-import com.elmistr.backend.requests.UpdateUserRequest
+import com.elmistr.backend.requests.ChangePasswordRequest
+import com.elmistr.backend.requests.ChangePhoneRequest
+import com.elmistr.backend.requests.PhoneRequest
+import com.elmistr.backend.requests.UpdateProfileRequest
+import com.elmistr.backend.requests.UpdateSubjectsRequest
+import com.elmistr.backend.responses.DeviceResponse
+import com.elmistr.backend.responses.MessageResponse
 import com.elmistr.backend.responses.UserResponse
+import com.elmistr.backend.security.sessionId
 import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.AuthService
+import com.elmistr.backend.services.RefreshTokenService
 import com.elmistr.backend.services.UserService
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
+import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PatchMapping
-import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.PutMapping
-import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.ResponseStatus
-import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.*
+import java.util.Locale
+import com.elmistr.backend.responses.MembershipsResponse
+import com.elmistr.backend.services.MembershipService
 
-/** The signed-in user's own account. */
 @Tag(name = "My account")
 @RestController
 @RequestMapping("/api/me")
-class MeController(private val userService: UserService, private val authService: AuthService) {
-
+@PreAuthorize("isAuthenticated()")
+class MeController(
+	private val userService: UserService,
+	private val authService: AuthService,
+	private val refreshTokens: RefreshTokenService,
+	private val memberships: MembershipService,
+) : BaseController() {
 	@Operation(summary = "Get my account")
 	@GetMapping
 	fun me(@AuthenticationPrincipal jwt: Jwt): UserResponse = userService.get(jwt.userId)
 
-	@Operation(summary = "Update my account", description = "Fields left out are not changed.")
+	@Operation(summary = "Update my details", description = "Fields left out are not changed, and an empty `email` removes it. `relation` and `grade` are only for users: `grade` is for one who studies, and an empty one removes it. Only admins may send `phone`: everyone else confirms a new number with a code, at `PUT /api/me/phone`.")
 	@PatchMapping
-	fun update(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateUserRequest): UserResponse =
+	fun update(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateProfileRequest): UserResponse =
 		userService.updateOwnProfile(jwt.userId, request)
 
-	@Operation(summary = "Change or set my password", description = "Signs out all devices.")
+	@Operation(summary = "Replace the subjects I teach", description = "Only for teachers.")
+	@PutMapping("/subjects")
+	@PreAuthorize("hasRole('TEACHER') and hasAuthority('MY_TEACHING_UPDATE')")
+	fun updateSubjects(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateSubjectsRequest): UserResponse =
+		userService.updateSubjects(jwt.userId, request.subjects)
+
+	@Operation(summary = "Send a code to my new phone number", description = "The same limits as the other codes.")
+	@PostMapping("/phone/code")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	fun sendPhoneCode(@Valid @RequestBody request: PhoneRequest, @Parameter(hidden = true) locale: Locale): MessageResponse {
+		authService.sendPhoneChangeCode(request.phone, locale.language)
+		return message("message.CODE_SENT", locale)
+	}
+
+	@Operation(summary = "Change my phone number", description = "Needs the code sent to the new number.")
+	@PutMapping("/phone")
+	fun changePhone(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: ChangePhoneRequest): UserResponse =
+		authService.changePhone(jwt.userId, request)
+
+	@Operation(summary = "Change my password", description = "This device stays signed in.")
 	@PutMapping("/password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	fun changePassword(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: ChangePasswordRequest) =
-		userService.changePassword(jwt.userId, request)
+		userService.changePassword(jwt.userId, jwt.sessionId, request)
+
+	@Operation(summary = "List my signed-in devices", description = "`current` marks this device.")
+	@GetMapping("/devices")
+	fun devices(@AuthenticationPrincipal jwt: Jwt): List<DeviceResponse> = refreshTokens.devices(jwt.userId, jwt.sessionId)
+
+	@Operation(summary = "Sign out a device", description = "It loses access within 15 minutes, when its access token expires.")
+	@DeleteMapping("/devices/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	fun signOutDevice(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: String) = refreshTokens.signOutDevice(jwt.userId, id)
 
 	@Operation(summary = "Link a social account to my account")
 	@PostMapping("/social-accounts")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	fun linkSocialAccount(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: LinkSocialAccountRequest) =
 		authService.linkSocialAccount(jwt.userId, request)
+
+	@Operation(
+		summary = "List my students",
+		description = "For teachers and center accounts: the users and children who learn with them, without phone numbers or emails. " +
+			"`search` matches part of the name. Sort by `name` (the default) or `grade`.",
+	)
+	@GetMapping("/students")
+	@PreAuthorize("hasAnyRole('TEACHER', 'CENTER') and hasAuthority('MY_STUDENTS_READ')")
+	fun students(
+		@AuthenticationPrincipal jwt: Jwt,
+		@RequestParam(required = false) search: String?,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+		@RequestParam(required = false) sort: String?,
+	): PageResponse<StudentResponse> = memberships.ownStudents(jwt.userId, search, page, size, sort)
+
+	@Operation(summary = "List the teachers and centers I learn with")
+	@GetMapping("/memberships")
+	@PreAuthorize("hasRole('USER') and hasAuthority('MY_MEMBERSHIPS_READ')")
+	fun memberships(@AuthenticationPrincipal jwt: Jwt): MembershipsResponse = memberships.ofUser(jwt.userId)
 }

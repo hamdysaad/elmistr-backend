@@ -1,14 +1,11 @@
 package com.elmistr.backend
 
-import com.elmistr.backend.services.whatsapp.CodeSender
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Primary
+import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
@@ -17,43 +14,26 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(FakeSenderConfig::class)
 class PasswordResetTests {
-	data class Sent(val phone: String, val code: String, val language: String)
-
-	class FakeSender : CodeSender {
-		val sent = LinkedBlockingQueue<Sent>()
-		override var isAvailable = true
-		override fun send(phone: String, code: String, language: String) { sent.add(Sent(phone, code, language)) }
-	}
-
-	@TestConfiguration
-	class Config {
-		@Bean @Primary fun fakeSender() = FakeSender()
-	}
-
 	@Autowired lateinit var mvc: MockMvc
 	@Autowired lateinit var json: JsonMapper
 	@Autowired lateinit var sender: FakeSender
 	@Autowired lateinit var db: JdbcTemplate
 
-	private val number = counter.incrementAndGet()
-	private val email = "reset$number@test.local"
-	private val phone = "+2015000000%02d".format(number)
+	private val email = Unique.email()
+	private val phone = Unique.phone()
 
 	@BeforeEach
 	fun reset() {
-		sender.sent.clear()
+		sender.clear()
 		sender.isAvailable = true
 	}
 
@@ -72,15 +52,17 @@ class PasswordResetTests {
 		return reply.second
 	}
 
-	private fun register(phone: String? = this.phone) = expect(
-		201, post("register", mapOf("fullName" to "Reset Me", "email" to email, "phone" to phone, "password" to "old-password", "role" to "STUDENT")),
-	)!!
+	/** Creates the account and returns a refresh token of a signed-in device. */
+	private fun register(phone: String? = this.phone): String {
+		ApiClient(mvc, json).createUser("USER", email, phone, "old-password-1").expect(201)
+		return expect(200, login("old-password-1"))!!["tokens"]["refreshToken"].asString()
+	}
 
 	private fun ask(identifier: String = email, language: String = "en") = expect(202, post("forgot-password", mapOf("identifier" to identifier), language))!!
-	private fun received(): Sent = assertNotNull(sender.sent.poll(3, TimeUnit.SECONDS), "no code was sent")
-	private fun assertNothingSent() = assertNull(sender.sent.poll(300, TimeUnit.MILLISECONDS))
+	private fun received() = sender.next()
+	private fun assertNothingSent() = assertNull(sender.nextOrNull())
 	private fun verify(code: String, identifier: String = email) = post("verify-reset-code", mapOf("identifier" to identifier, "code" to code))
-	private fun setPassword(token: String, password: String = "new-password") = post("reset-password", mapOf("resetToken" to token, "newPassword" to password))
+	private fun setPassword(token: String, password: String = "new-password-2") = post("reset-password", mapOf("resetToken" to token, "newPassword" to password))
 	private fun login(password: String) = post("login", mapOf("identifier" to email, "password" to password))
 	private fun wrong(code: String) = if (code == "000000") "000001" else "000000"
 
@@ -92,7 +74,7 @@ class PasswordResetTests {
 
 	@Test
 	fun `resets a password with the code sent to the phone`() {
-		val refresh = register()["tokens"]["refreshToken"].asString()
+		val refresh = register()
 		ask(language = "ar")
 		val sent = received()
 		assertEquals(phone, sent.phone)
@@ -105,10 +87,10 @@ class PasswordResetTests {
 		expect(400, setPassword(token, "short"), "VALIDATION_FAILED")
 		expect(204, setPassword(token))
 
-		expect(401, login("old-password"))
-		assertTrue(expect(200, login("new-password"))!!["user"]["phoneVerified"].asBoolean())
+		expect(401, login("old-password-1"))
+		assertTrue(expect(200, login("new-password-2"))!!["user"]["phoneVerified"].asBoolean())
 		expect(401, post("refresh", mapOf("refreshToken" to refresh)))
-		expect(400, setPassword(token, "again-password"), "INVALID_RESET_TOKEN")
+		expect(400, setPassword(token, "again-password-3"), "INVALID_RESET_TOKEN")
 		expect(400, verify(sent.code), "INVALID_RESET_CODE")
 	}
 
@@ -177,10 +159,6 @@ class PasswordResetTests {
 	@Test
 	fun `says so when WhatsApp is not set up`() {
 		sender.isAvailable = false
-		expect(503, post("forgot-password", mapOf("identifier" to email)), "RESET_UNAVAILABLE")
-	}
-
-	companion object {
-		val counter = AtomicInteger()
+		expect(503, post("forgot-password", mapOf("identifier" to email)), "CODES_UNAVAILABLE")
 	}
 }

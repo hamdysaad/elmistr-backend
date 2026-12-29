@@ -1,6 +1,67 @@
 package com.elmistr.backend.enums
 
-/** Checked with `@PreAuthorize("hasAuthority('...')")`. Which roles hold which is in `role_permissions`. */
+/**
+ * Every endpoint needs one of these, apart from signing in, a person's own account and the lists to choose from.
+ * Which roles hold which is in `role_permissions`, and only a super admin changes that.
+ */
 enum class Permission {
-	USER_READ, USER_CREATE, USER_UPDATE, USER_STATUS_UPDATE, USER_ROLE_ASSIGN, ROLE_READ, ROLE_UPDATE
+	USER_READ,
+	USER_CREATE,
+	USER_UPDATE,
+	/** Approving, suspending and reactivating. */
+	USER_STATUS_UPDATE,
+	USER_ROLE_ASSIGN,
+	/** Seeing a teacher's photo, ID and certificates, and turning them down. */
+	TEACHER_REVIEW,
+	/** The subjects and grades of a teacher. */
+	TEACHING_UPDATE,
+	CHILD_READ,
+	/** Who learns with which teachers and at which centers. */
+	MEMBERSHIP_READ,
+	MEMBERSHIP_UPDATE,
+
+	CENTER_READ,
+	CENTER_CREATE,
+	CENTER_UPDATE,
+	CENTER_STATUS_UPDATE,
+	CENTER_DELETE,
+	CENTER_TEACHER_UPDATE,
+	CENTER_MEDIA_UPDATE,
+	CENTER_ACCOUNT_READ,
+	CENTER_ACCOUNT_CREATE,
+	CENTER_ACCOUNT_PASSWORD,
+
+	GRADE_READ,
+	GRADE_CREATE,
+	GRADE_UPDATE,
+	GRADE_DELETE,
+	SUBJECT_READ,
+	SUBJECT_CREATE,
+	SUBJECT_UPDATE,
+	SUBJECT_DELETE,
+
+	ROLE_READ,
+	ROLE_UPDATE,
+	/** Seeing who added and last changed something. */
+	AUDIT_READ,
+
+	// For a person's own data. Each also needs the role it is about.
+	MY_CHILDREN_READ,
+	MY_CHILDREN_CREATE,
+	MY_CHILDREN_UPDATE,
+	MY_CHILDREN_DELETE,
+	MY_MEMBERSHIPS_READ,
+	/** A teacher's profile, places and prices. */
+	MY_TEACHING_READ,
+	MY_TEACHING_UPDATE,
+	MY_DOCUMENTS_READ,
+	MY_DOCUMENTS_UPDATE,
+	MY_STUDENTS_READ,
+	/** Only for centers: adding and removing their students. */
+	MY_STUDENTS_UPDATE,
+	MY_CENTER_READ,
+	/** Its details, images and videos. */
+	MY_CENTER_UPDATE;
+
+	val isOwn get() = name.startsWith("MY_")
 }

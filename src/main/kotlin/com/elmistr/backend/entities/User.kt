@@ -1,20 +1,21 @@
 package com.elmistr.backend.entities
 
 import com.elmistr.backend.enums.Permission
+import com.elmistr.backend.enums.Relation
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.UserStatus
 import jakarta.persistence.*
 import java.time.Instant
-import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.JdbcTypeCode
-import org.hibernate.annotations.UpdateTimestamp
 import org.hibernate.type.SqlTypes
 
 @Entity
 @Table(name = "users")
 class User(
 	@Column(nullable = false)
-	var fullName: String,
+	var firstName: String,
+	@Column(nullable = false)
+	var lastName: String,
 	var email: String? = null,
 	var phone: String? = null,
 	/** Null for people who have only signed in through a social provider. */
@@ -23,16 +24,86 @@ class User(
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(nullable = false)
 	var status: UserStatus = UserStatus.ACTIVE,
-) {
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	var id: Long? = null
-
+) : AuditedEntity(), Student {
 	@Column(nullable = false)
 	var emailVerified: Boolean = false
 
 	@Column(nullable = false)
 	var phoneVerified: Boolean = false
+
+	/** Only for users with children. */
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	var relation: Relation? = null
+
+	/** The code of the [Grade] a user studies in, if they study themselves. */
+	var grade: String? = null
+
+	/** Only for teachers. */
+	@ElementCollection
+	@CollectionTable(name = "teacher_subjects", joinColumns = [JoinColumn(name = "user_id")])
+	@Column(name = "subject", nullable = false)
+	var subjects: MutableSet<String> = mutableSetOf()
+
+	/** Only for teachers: the codes of the grades they teach. */
+	@ElementCollection
+	@CollectionTable(name = "teacher_grades", joinColumns = [JoinColumn(name = "user_id")])
+	@Column(name = "grade", nullable = false)
+	var grades: MutableSet<String> = mutableSetOf()
+
+	/** What a teacher tells users about themselves. */
+	var about: String? = null
+	var yearsOfExperience: Int? = null
+
+	/** When a teacher turns this off, users can no longer find or book them. */
+	@Column(nullable = false)
+	var takingNewStudents: Boolean = true
+
+	/** Only for teachers. */
+	@OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
+	@JoinColumn(name = "user_id", nullable = false, updatable = false)
+	var teachingPlaces: MutableSet<TeacherPlace> = mutableSetOf()
+
+	/** Only for teachers who teach at a [com.elmistr.backend.enums.TeachingPlace.CENTER]. */
+	@ManyToMany
+	@JoinTable(
+		name = "teacher_centers",
+		joinColumns = [JoinColumn(name = "user_id")],
+		inverseJoinColumns = [JoinColumn(name = "center_id")],
+	)
+	var centers: MutableSet<Center> = mutableSetOf()
+
+	/** Who a user learns with. */
+	@ManyToMany
+	@JoinTable(
+		name = "user_teachers",
+		joinColumns = [JoinColumn(name = "user_id")],
+		inverseJoinColumns = [JoinColumn(name = "teacher_id")],
+	)
+	override var teachers: MutableSet<User> = mutableSetOf()
+
+	/** Where a user learns, unlike [centers], where a teacher teaches. */
+	@ManyToMany
+	@JoinTable(
+		name = "user_centers",
+		joinColumns = [JoinColumn(name = "user_id")],
+		inverseJoinColumns = [JoinColumn(name = "center_id")],
+	)
+	override var studyCenters: MutableSet<Center> = mutableSetOf()
+
+	/** The center that someone with the CENTER role signs in for. Null after it was deleted. */
+	var managedCenterId: Long? = null
+
+	/** When a teacher sent their photo and ID to be checked. */
+	var reviewRequestedAt: Instant? = null
+
+	/** What the teacher must fix, after an admin turned down their photo or ID. */
+	var rejectionReason: String? = null
+
+	var termsAcceptedAt: Instant? = null
+	var passwordChangedAt: Instant? = null
+
+	val fullName: String get() = "$firstName $lastName".trim()
 
 	@ManyToMany
 	@JoinTable(
@@ -42,19 +113,15 @@ class User(
 	)
 	var roles: MutableSet<Role> = mutableSetOf()
 
-	@CreationTimestamp
-	@Column(nullable = false, updatable = false)
-	var createdAt: Instant? = null
-
-	@UpdateTimestamp
-	@Column(nullable = false)
-	var updatedAt: Instant? = null
-
-	fun requireId(): Long = checkNotNull(id) { "User has not been saved" }
-
 	fun roleNames(): Set<RoleName> = roles.mapTo(sortedSetOf()) { it.name }
 
-	fun effectivePermissions(): Set<Permission> = roles.flatMapTo(sortedSetOf()) { it.effectivePermissions() }
+	/** A teacher under review can sign in and complete their own data, but gets nothing else before they are approved. */
+	fun effectivePermissions(): Set<Permission> =
+		when (status) {
+			UserStatus.ACTIVE -> roles.flatMapTo(sortedSetOf()) { it.effectivePermissions() }
+			UserStatus.PENDING_APPROVAL -> roles.flatMap { it.effectivePermissions() }.filterTo(sortedSetOf()) { it.isOwn }
+			UserStatus.SUSPENDED -> emptySet()
+		}
 
 	fun isPrivileged(): Boolean = roles.any { it.name.isPrivileged }
 }

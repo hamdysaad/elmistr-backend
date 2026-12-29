@@ -1,0 +1,141 @@
+package com.elmistr.backend.services
+
+import com.elmistr.backend.entities.Student
+import com.elmistr.backend.enums.RoleName
+import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.enums.UserStatus
+import com.elmistr.backend.exceptions.BadRequestException
+import com.elmistr.backend.exceptions.ConflictException
+import com.elmistr.backend.exceptions.ErrorCode
+import com.elmistr.backend.exceptions.NotFoundException
+import com.elmistr.backend.repositories.CenterRepository
+import com.elmistr.backend.repositories.ChildRepository
+import com.elmistr.backend.repositories.UserRepository
+import com.elmistr.backend.responses.MembershipsResponse
+import com.elmistr.backend.responses.PageResponse
+import com.elmistr.backend.responses.StudentResponse
+import com.elmistr.backend.responses.toMemberships
+import com.elmistr.backend.responses.toResponse
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.Sort
+import org.springframework.data.repository.findByIdOrNull
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+/**
+ * Which teachers and centers users and their children learn with. Each can have many.
+ *
+ * Only admins change these for now: joining from the apps, and approving it, is not built yet.
+ */
+@Service
+@Transactional
+class MembershipService(
+	private val users: UserRepository,
+	private val children: ChildRepository,
+	private val centers: CenterRepository,
+	private val userService: UserService,
+	private val jdbc: JdbcClient,
+) : BaseService() {
+
+	@Transactional(readOnly = true)
+	fun ofUser(id: Long): MembershipsResponse = users.findByIdOrNull(id).orNotFound(ErrorCode.USER_NOT_FOUND).toMemberships()
+
+	@Transactional(readOnly = true)
+	fun ofChild(id: Long): MembershipsResponse = children.findByIdOrNull(id).orNotFound(ErrorCode.CHILD_NOT_FOUND).toMemberships()
+
+	/** Another user's child is "not found". */
+	@Transactional(readOnly = true)
+	fun ofOwnChild(userId: Long, id: Long): MembershipsResponse =
+		children.findByIdAndUserId(id, userId).orNotFound(ErrorCode.CHILD_NOT_FOUND).toMemberships()
+
+	/** Adding one twice changes nothing, even if the teacher has been suspended since. */
+	fun addTeacher(actorId: Long, kind: StudentKind, studentId: Long, teacherId: Long) {
+		val student = lock(actorId, kind, studentId)
+		val teacher = users.findByIdOrNull(teacherId).orNotFound(ErrorCode.USER_NOT_FOUND)
+		if (teacher in student.teachers) return
+		if (RoleName.TEACHER !in teacher.roleNames()) throw ConflictException(ErrorCode.NOT_A_TEACHER)
+		if (teacher.status != UserStatus.ACTIVE) throw ConflictException(ErrorCode.TEACHER_NOT_ACTIVE)
+		student.teachers += teacher
+		student.touch()
+	}
+
+	fun removeTeacher(actorId: Long, kind: StudentKind, studentId: Long, teacherId: Long) {
+		val student = lock(actorId, kind, studentId)
+		if (student.teachers.removeIf { it.id == teacherId }) student.touch()
+	}
+
+	fun addCenter(actorId: Long, kind: StudentKind, studentId: Long, centerId: Long) {
+		val student = lock(actorId, kind, studentId)
+		val center = centers.findByIdOrNull(centerId).orNotFound(ErrorCode.CENTER_NOT_FOUND)
+		if (center in student.studyCenters) return
+		if (!center.active) throw BadRequestException(ErrorCode.INVALID_CENTER)
+		student.studyCenters += center
+		student.touch()
+	}
+
+	fun removeCenter(actorId: Long, kind: StudentKind, studentId: Long, centerId: Long) {
+		val student = lock(actorId, kind, studentId)
+		if (student.studyCenters.removeIf { it.id == centerId }) student.touch()
+	}
+
+	@Transactional(readOnly = true)
+	fun studentsOfTeacher(id: Long, page: Int, size: Int): PageResponse<StudentResponse> {
+		if (!users.existsById(id)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
+		return students("teachers", "teacher_id", id, page, size)
+	}
+
+	/** With [teacherId], only those who also learn with that teacher. */
+	@Transactional(readOnly = true)
+	fun studentsOfCenter(id: Long, page: Int, size: Int, teacherId: Long? = null): PageResponse<StudentResponse> {
+		if (!centers.existsById(id)) throw NotFoundException(ErrorCode.CENTER_NOT_FOUND)
+		return students("centers", "center_id", id, page, size, teacherId = teacherId)
+	}
+
+	/** Locks the user, also for their child, so the same change made twice at once cannot fail. */
+	private fun lock(actorId: Long, kind: StudentKind, id: Long): Student {
+		val child = if (kind == StudentKind.CHILD) children.findByIdOrNull(id).orNotFound(ErrorCode.CHILD_NOT_FOUND) else null
+		val user = users.findLockedById(child?.userId ?: id).orNotFound(ErrorCode.USER_NOT_FOUND)
+		userService.requireMayEdit(actorId, user)
+		if (child == null && RoleName.USER !in user.roleNames()) throw ConflictException(ErrorCode.NOT_A_USER)
+		return child ?: user
+	}
+
+	/** Those of the teacher or center that this person signs in for. */
+	@Transactional(readOnly = true)
+	fun ownStudents(userId: Long, search: String?, page: Int, size: Int, sort: String?): PageResponse<StudentResponse> {
+		val user = users.findByIdOrNull(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
+		if (RoleName.CENTER !in user.roleNames()) return students("teachers", "teacher_id", userId, page, size, search, sort)
+		return students("centers", "center_id", user.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND), page, size, search, sort)
+	}
+
+	/** Users and children in one list, in order of name. [target] and [column] are never sent by a caller. */
+	private fun students(
+		target: String, column: String, id: Long, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: Long? = null,
+	): PageResponse<StudentResponse> {
+		val pageable = pageOf(page, size, sort, listOf("name", "grade").associateWith { listOf(it) }, Sort.by("name", "kind"))
+		// Safe inside the query, because only the names above get this far.
+		val order = (pageable.sort.toList() + Sort.Order.asc("kind")).distinctBy { it.property }.joinToString { "${it.property} ${it.direction}" }
+		fun alsoWith(kind: String) =
+			if (teacherId == null) "" else "and exists (select 1 from ${kind}_teachers t where t.${kind}_id = m.${kind}_id and t.teacher_id = :teacher)"
+		val matching = """
+			from (
+				select 'USER' as kind, u.id as id, trim(concat(u.first_name, ' ', u.last_name)) as name, u.grade as grade, null as managed_by
+				from user_$target m join users u on u.id = m.user_id where m.$column = :id ${alsoWith("user")}
+				union all
+				select 'CHILD', c.id, trim(concat(c.first_name, ' ', c.last_name)), c.grade, trim(concat(u.first_name, ' ', u.last_name))
+				from child_$target m join children c on c.id = m.child_id join users u on u.id = c.user_id where m.$column = :id ${alsoWith("child")}
+			) s where locate(:search, lower(name)) > 0
+		"""
+		val text = search.orEmpty().trim().lowercase()
+		val params = mapOf("id" to id, "search" to text) + (teacherId?.let { mapOf("teacher" to it) } ?: emptyMap())
+		val total = jdbc.sql("select count(*) $matching").params(params).query(Long::class.java).single()
+		val found = jdbc.sql("select * $matching order by $order limit :size offset :offset")
+			.params(params).param("size", size).param("offset", pageable.offset).query { row, _ ->
+				StudentResponse(
+					StudentKind.valueOf(row.getString("kind")), row.getLong("id"), row.getString("name"), row.getString("grade"), row.getString("managed_by"),
+				)
+			}.list()
+		return PageImpl(found, pageable, total).toResponse()
+	}
+}

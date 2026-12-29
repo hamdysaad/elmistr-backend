@@ -20,16 +20,23 @@ interface UserRepository : JpaRepository<User, Long> {
 	@Query("select count(u) > 0 from User u join u.roles r where r.name = :role")
 	fun existsByRole(role: RoleName): Boolean
 
+	/** Its teachers. An empty [search] matches everyone. */
+	@Query("select u from User u join u.centers c where c.id = :centerId and locate(:search, lower(concat(u.firstName, ' ', u.lastName))) > 0")
+	fun findByCenter(centerId: Long, search: String, pageable: Pageable): Page<User>
+
+	fun findByManagedCenterIdOrderById(centerId: Long): List<User>
+
 	/** An empty [search] matches everyone. */
 	@Query(
 		"""
 		select u from User u
 		where (:status is null or u.status = :status)
+		  and (:awaitingReview = false or (u.status = PENDING_APPROVAL and u.reviewRequestedAt is not null))
 		  and (:role is null or exists (select 1 from u.roles r where r.name = :role))
-		  and (locate(:search, lower(u.fullName)) > 0
+		  and (locate(:search, lower(concat(u.firstName, ' ', u.lastName))) > 0
 		       or locate(:search, u.email) > 0
 		       or locate(:search, u.phone) > 0)
 		""",
 	)
-	fun search(search: String, role: RoleName?, status: UserStatus?, pageable: Pageable): Page<User>
+	fun search(search: String, role: RoleName?, status: UserStatus?, awaitingReview: Boolean, pageable: Pageable): Page<User>
 }

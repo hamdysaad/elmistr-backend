@@ -1,0 +1,29 @@
+package com.elmistr.backend.entities
+
+import com.elmistr.backend.enums.TeachingPlace
+import jakarta.persistence.*
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
+
+/** What one session costs for a grade at a place, in whole EGP. It is lower when more is booked at once. */
+@Entity
+@Table(name = "teacher_prices")
+class TeacherPrice(
+	@Column(nullable = false)
+	var userId: Long,
+	/** The code of a [Grade]. */
+	@Column(nullable = false)
+	var grade: String,
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(nullable = false)
+	var place: TeachingPlace,
+	@Column(nullable = false)
+	var oneSession: Int,
+	@Column(nullable = false)
+	var severalSessions: Int,
+	@Column(nullable = false)
+	var term: Int,
+	@Column(nullable = false)
+	var fullYear: Int,
+) : AuditedEntity()

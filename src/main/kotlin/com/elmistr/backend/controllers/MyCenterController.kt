@@ -1,0 +1,117 @@
+package com.elmistr.backend.controllers
+
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RequestPart
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.multipart.MultipartFile
+import org.springframework.http.MediaType
+import org.springframework.http.HttpStatus
+import jakarta.validation.Valid
+import com.elmistr.backend.services.CenterMediaService
+import com.elmistr.backend.responses.CenterMediaResponse
+import com.elmistr.backend.requests.UpdateCenterRequest
+import com.elmistr.backend.requests.AddOwnStudentRequest
+import org.springframework.web.bind.annotation.PathVariable
+import com.elmistr.backend.services.CenterPeopleService
+import com.elmistr.backend.responses.StudentResponse
+import com.elmistr.backend.responses.CenterTeacherResponse
+import com.elmistr.backend.responses.CenterStudentResponse
+import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.responses.CenterResponse
+import com.elmistr.backend.responses.PageResponse
+import com.elmistr.backend.responses.TeacherOption
+import com.elmistr.backend.security.userId
+import com.elmistr.backend.services.CenterService
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+
+@Tag(name = "My center", description = "For center accounts. Its students are at `GET /api/me/students`.")
+@RestController
+@RequestMapping("/api/me/center")
+class MyCenterController(private val centers: CenterService, private val people: CenterPeopleService, private val media: CenterMediaService) : BaseController() {
+	@Operation(summary = "Get my center")
+	@GetMapping
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_READ')")
+	fun get(@AuthenticationPrincipal jwt: Jwt): CenterResponse = centers.own(jwt.userId)
+
+	@Operation(summary = "List the teachers of my center", description = "Without phone numbers or emails. `search` matches part of the name. Sort by `name`.")
+	@GetMapping("/teachers")
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_READ')")
+	fun teachers(
+		@AuthenticationPrincipal jwt: Jwt,
+		@RequestParam(required = false) search: String?,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+		@RequestParam(required = false) sort: String?,
+	): PageResponse<TeacherOption> = centers.ownTeachers(jwt.userId, search, page, size, sort)
+
+	@Operation(summary = "Get a teacher of my center", description = "Their profile and what they charge at centers, without contact details or documents.")
+	@GetMapping("/teachers/{id}")
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_READ')")
+	fun teacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): CenterTeacherResponse = people.teacher(jwt.userId, id)
+
+	@Operation(summary = "List the students a teacher has at my center", description = "In order of name.")
+	@GetMapping("/teachers/{id}/students")
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
+	fun teacherStudents(
+		@AuthenticationPrincipal jwt: Jwt,
+		@PathVariable id: Long,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+	): PageResponse<StudentResponse> = people.studentsOfTeacher(jwt.userId, id, page, size)
+
+	@Operation(summary = "Get a student of my center", description = "`kind` and `id` are those in the list of students. Without contact details.")
+	@GetMapping("/students/{kind}/{id}")
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_STUDENTS_READ')")
+	fun student(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long): CenterStudentResponse =
+		people.student(jwt.userId, kind, id)
+
+	@Operation(summary = "Update my center", description = "Fields left out are not changed. Only admins activate, deactivate or delete a center, or change its teachers.")
+	@PatchMapping
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_UPDATE')")
+	fun update(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateCenterRequest): CenterResponse =
+		centers.updateOwn(jwt.userId, request)
+
+	@Operation(
+		summary = "Add an image or video of my center",
+		description = "A JPEG or PNG up to 10 MB, or an MP4 up to 50 MB. A center can have 20 images and 5 videos.",
+	)
+	@PostMapping("/media", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+	@ResponseStatus(HttpStatus.CREATED)
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_UPDATE')")
+	fun addMedia(@AuthenticationPrincipal jwt: Jwt, @RequestPart file: MultipartFile): CenterMediaResponse =
+		media.upload(centers.ownId(jwt.userId), file, file.size)
+
+	@Operation(summary = "Delete an image or video of my center")
+	@DeleteMapping("/media/{mediaId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_CENTER_UPDATE')")
+	fun removeMedia(@AuthenticationPrincipal jwt: Jwt, @PathVariable mediaId: Long) = media.remove(centers.ownId(jwt.userId), mediaId)
+
+	@Operation(
+		summary = "Add a student to my center",
+		description = "The student must be registered. `identifier` is the email or phone number of the user, and `name` the first or full name " +
+			"of the user or of the child who will learn here. Both must match. Adding one twice changes nothing.",
+	)
+	@PostMapping("/students")
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_STUDENTS_UPDATE')")
+	fun addStudent(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: AddOwnStudentRequest): CenterStudentResponse =
+		people.addStudent(jwt.userId, request)
+
+	@Operation(summary = "Remove a student from my center", description = "Their account and teachers stay.")
+	@DeleteMapping("/students/{kind}/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@PreAuthorize("hasRole('CENTER') and hasAuthority('MY_STUDENTS_UPDATE')")
+	fun removeStudent(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long) =
+		people.removeStudent(jwt.userId, kind, id)
+}

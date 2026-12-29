@@ -18,11 +18,7 @@ class SocialAccount(
 	var provider: SocialProvider,
 	@Column(nullable = false)
 	var providerUserId: String,
-) {
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	var id: Long? = null
-
+) : BaseEntity() {
 	@CreationTimestamp
 	@Column(nullable = false, updatable = false)
 	var createdAt: Instant? = null

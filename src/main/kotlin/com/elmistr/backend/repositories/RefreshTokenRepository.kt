@@ -17,4 +17,15 @@ interface RefreshTokenRepository : JpaRepository<RefreshToken, Long> {
 	@Modifying
 	@Query("update RefreshToken t set t.revokedAt = :now where t.userId = :userId and t.revokedAt is null")
 	fun revokeAll(userId: Long, now: Instant): Int
+
+	@Modifying
+	@Query("update RefreshToken t set t.revokedAt = :now where t.userId = :userId and t.sessionId = :sessionId and t.revokedAt is null")
+	fun revokeSession(userId: Long, sessionId: String, now: Instant): Int
+
+	@Modifying
+	@Query("update RefreshToken t set t.revokedAt = :now where t.userId = :userId and t.sessionId <> :sessionId and t.revokedAt is null")
+	fun revokeOthers(userId: Long, sessionId: String, now: Instant): Int
+
+	/** The live token of each signed-in device. */
+	fun findByUserIdAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(userId: Long, now: Instant): List<RefreshToken>
 }

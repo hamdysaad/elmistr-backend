@@ -14,9 +14,10 @@ class RefreshToken(
 	var createdAt: Instant,
 	@Column(nullable = false)
 	var expiresAt: Instant,
+	/** Stays the same while the tokens of one signed-in device are replaced. */
+	@Column(nullable = false)
+	var sessionId: String,
+	var deviceName: String?,
+	var signedInAt: Instant?,
 	var revokedAt: Instant? = null,
-) {
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	var id: Long? = null
-}
+) : BaseEntity()

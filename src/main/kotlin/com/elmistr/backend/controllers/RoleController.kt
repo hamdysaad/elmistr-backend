@@ -18,14 +18,14 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Roles")
 @RestController
 @RequestMapping("/api/roles")
-class RoleController(private val roleService: RoleService) {
+class RoleController(private val roleService: RoleService) : BaseController() {
 
-	@Operation(summary = "List roles and their permissions", description = "Needs `ROLE_READ`.")
+	@Operation(summary = "List roles and their permissions")
 	@GetMapping
 	@PreAuthorize("hasAuthority('ROLE_READ')")
 	fun list(): List<RoleResponse> = roleService.list()
 
-	@Operation(summary = "Replace the permissions of a role", description = "Needs `ROLE_UPDATE`.")
+	@Operation(summary = "Replace the permissions of a role")
 	@PutMapping("/{name}/permissions")
 	@PreAuthorize("hasAuthority('ROLE_UPDATE')")
 	fun updatePermissions(
