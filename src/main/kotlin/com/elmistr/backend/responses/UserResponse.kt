@@ -8,9 +8,10 @@ import com.elmistr.backend.enums.TeachingPlace
 import com.elmistr.backend.enums.UserStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
+import java.util.UUID
 
 data class UserResponse(
-	val id: Long,
+	val id: UUID,
 	val firstName: String,
 	val lastName: String,
 	val fullName: String,
@@ -33,7 +34,7 @@ data class UserResponse(
 	@field:Schema(description = "Only for teachers")
 	val teachingPlaces: Set<TeachingPlace>,
 	@field:Schema(description = "Only for center accounts: the center they sign in for")
-	val managedCenterId: Long?,
+	val managedCenterId: UUID?,
 	@field:Schema(description = "When a teacher sent their photo and ID to be checked. A pending teacher without it is not ready for review")
 	val reviewRequestedAt: Instant?,
 	@field:Schema(description = "What a teacher must fix before sending their photo and ID again. Null unless an admin turned them down")

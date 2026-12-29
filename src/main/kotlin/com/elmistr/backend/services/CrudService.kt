@@ -8,6 +8,7 @@ import com.elmistr.backend.responses.toResponse
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 /**
  * List, get, create and update for one kind of [Entity]. `userId` is always the signed-in user, and
@@ -23,12 +24,12 @@ abstract class CrudService<Entity : BaseEntity, Filter : Any, Create : Any, Upda
 	/** The names a caller can sort by, each with the fields of [Entity] it stands for. */
 	protected abstract val sortable: Map<String, List<String>>
 
-	protected abstract fun visibleTo(userId: Long): Specification<Entity>
+	protected abstract fun visibleTo(userId: UUID): Specification<Entity>
 
 	/** Filters left out of the request are null and must match everything. */
 	protected abstract fun matching(filter: Filter): Specification<Entity>
-	protected abstract fun findOne(userId: Long, id: Long): Entity?
-	protected abstract fun newEntity(userId: Long, request: Create): Entity
+	protected abstract fun findOne(userId: UUID, id: UUID): Entity?
+	protected abstract fun newEntity(userId: UUID, request: Create): Entity
 
 	/** Fields left out of the request are null and must not be changed. */
 	protected abstract fun applyUpdate(entity: Entity, request: Update)
@@ -38,21 +39,21 @@ abstract class CrudService<Entity : BaseEntity, Filter : Any, Create : Any, Upda
 	protected open fun defaultSort(): Sort = Sort.by("id")
 
 	@Transactional(readOnly = true)
-	fun list(userId: Long, filter: Filter, page: Int, size: Int, sort: String?): PageResponse<Response> =
+	fun list(userId: UUID, filter: Filter, page: Int, size: Int, sort: String?): PageResponse<Response> =
 		repository.findAll(visibleTo(userId).and(matching(filter)), pageOf(page, size, sort, sortable, defaultSort()))
 			.map { respond(it) }.toResponse()
 
 	@Transactional(readOnly = true)
-	fun get(userId: Long, id: Long): Response = respond(find(userId, id))
+	fun get(userId: UUID, id: UUID): Response = respond(find(userId, id))
 
-	fun create(userId: Long, request: Create): Response = respond(repository.save(newEntity(userId, request)))
+	fun create(userId: UUID, request: Create): Response = respond(repository.saveAndFlush(newEntity(userId, request)))
 
-	fun update(userId: Long, id: Long, request: Update): Response {
+	fun update(userId: UUID, id: UUID, request: Update): Response {
 		val entity = find(userId, id)
 		applyUpdate(entity, request)
 		// Sent to the database now, so a conflict fails here and the response has the new `updatedAt`.
 		return respond(repository.saveAndFlush(entity))
 	}
 
-	protected fun find(userId: Long, id: Long): Entity = findOne(userId, id).orNotFound(notFound)
+	protected fun find(userId: UUID, id: UUID): Entity = findOne(userId, id).orNotFound(notFound)
 }

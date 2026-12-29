@@ -35,6 +35,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.UUID
 
 @Service
 class AuthService(
@@ -96,7 +97,7 @@ class AuthService(
 	fun sendPhoneChangeCode(phone: String, language: String) =
 		phoneCodes.send(Identifiers.phone(phone), CodePurpose.CHANGE_PHONE, language)
 
-	fun changePhone(userId: Long, request: ChangePhoneRequest): UserResponse {
+	fun changePhone(userId: UUID, request: ChangePhoneRequest): UserResponse {
 		val phone = Identifiers.phone(request.phone)
 		val codeId = phoneCodes.check(phone, CodePurpose.CHANGE_PHONE, request.code)
 		return inTransaction {
@@ -148,7 +149,7 @@ class AuthService(
 		}
 	}
 
-	fun linkSocialAccount(userId: Long, request: LinkSocialAccountRequest) {
+	fun linkSocialAccount(userId: UUID, request: LinkSocialAccountRequest) {
 		val identity = socialIdentities.resolve(request.provider, request.token)
 		inTransaction {
 			val existing = socialAccounts.findByProviderAndProviderUserId(identity.provider, identity.providerUserId)
@@ -193,7 +194,7 @@ class AuthService(
 			.also { link(it.requireId(), identity) }
 	}
 
-	private fun link(userId: Long, identity: SocialIdentity) {
+	private fun link(userId: UUID, identity: SocialIdentity) {
 		if (socialAccounts.existsByUserIdAndProvider(userId, identity.provider)) {
 			throw ConflictException(ErrorCode.PROVIDER_ALREADY_LINKED)
 		}

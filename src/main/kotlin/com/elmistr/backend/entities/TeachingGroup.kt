@@ -10,6 +10,7 @@ import org.hibernate.annotations.SQLRestriction
 import org.hibernate.type.SqlTypes
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.util.UUID
 
 /** Students who learn together, or a single one. The price is the teacher's for this grade and place. */
 @Entity
@@ -95,11 +96,11 @@ class GroupStudent(
 	var paidInCash: Boolean = false,
 ) : AuditedEntity() {
 	val kind: StudentKind get() = if (child == null) StudentKind.USER else StudentKind.CHILD
-	val studentId: Long get() = child?.requireId() ?: checkNotNull(user).requireId()
+	val studentId: UUID get() = child?.requireId() ?: checkNotNull(user).requireId()
 	val fullName: String get() = child?.fullName ?: checkNotNull(user).fullName
 
 	/** Null for a user who has not said what they study. */
 	val studentGrade: String? get() = if (child == null) user?.grade else child?.grade
 
-	fun isFor(kind: StudentKind, id: Long) = this.kind == kind && studentId == id
+	fun isFor(kind: StudentKind, id: UUID) = this.kind == kind && studentId == id
 }

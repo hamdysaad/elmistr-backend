@@ -9,12 +9,13 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet
 import org.springframework.security.oauth2.jwt.JwtEncoder
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters
 import org.springframework.stereotype.Service
+import java.util.UUID
 
 @Service
 class AccessTokenService(private val encoder: JwtEncoder, private val properties: JwtProperties) {
 	val ttlSeconds: Long get() = properties.accessTokenTtl.toSeconds()
 
-	fun issue(userId: Long, sessionId: String): String {
+	fun issue(userId: UUID, sessionId: String): String {
 		val now = Instant.now()
 		val claims = JwtClaimsSet.builder()
 			.issuer(properties.issuer)

@@ -30,6 +30,7 @@ import com.elmistr.backend.responses.toTeacherOption
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 /** The groups in a teacher's own sessions, and when they meet. */
 @Service
@@ -44,11 +45,11 @@ class TeachingGroupService(
 ) : BaseService() {
 
 	@Transactional(readOnly = true)
-	fun get(teacherId: Long, id: Long): GroupDetailsResponse = details(find(teacherId, id))
+	fun get(teacherId: UUID, id: UUID): GroupDetailsResponse = details(find(teacherId, id))
 
 	/** The groups a student is in, also in sessions that have ended. The latest first. */
 	@Transactional(readOnly = true)
-	fun ofStudent(kind: StudentKind, id: Long): List<StudyGroupResponse> {
+	fun ofStudent(kind: StudentKind, id: UUID): List<StudyGroupResponse> {
 		if (kind == StudentKind.USER && !users.existsById(id)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
 		if (kind == StudentKind.CHILD && !children.existsById(id)) throw NotFoundException(ErrorCode.CHILD_NOT_FOUND)
 		return seatsOf(kind, id).map(::toStudyGroup)
@@ -56,12 +57,12 @@ class TeachingGroupService(
 
 	/** Another user's child is "not found". */
 	@Transactional(readOnly = true)
-	fun ofOwnChild(userId: Long, id: Long): List<StudyGroupResponse> {
+	fun ofOwnChild(userId: UUID, id: UUID): List<StudyGroupResponse> {
 		if (children.findByIdAndUserId(id, userId) == null) throw NotFoundException(ErrorCode.CHILD_NOT_FOUND)
 		return ofStudent(StudentKind.CHILD, id)
 	}
 
-	fun seatsOf(kind: StudentKind, id: Long): List<GroupStudent> = if (kind == StudentKind.USER) seats.findOfUser(id) else seats.findOfChild(id)
+	fun seatsOf(kind: StudentKind, id: UUID): List<GroupStudent> = if (kind == StudentKind.USER) seats.findOfUser(id) else seats.findOfChild(id)
 
 	fun toStudyGroup(seat: GroupStudent): StudyGroupResponse {
 		val group = seat.teachingGroup
@@ -74,7 +75,7 @@ class TeachingGroupService(
 		)
 	}
 
-	fun create(teacherId: Long, sessionId: Long, request: CreateGroupRequest): GroupResponse {
+	fun create(teacherId: UUID, sessionId: UUID, request: CreateGroupRequest): GroupResponse {
 		val teacher = sessions.lock(teacherId)
 		val session = sessions.findOpen(teacherId, sessionId)
 		requireTeaches(teacher, request.grade)
@@ -86,7 +87,7 @@ class TeachingGroupService(
 	}
 
 	/** Checks only what changes, so a group keeps working after its teacher stops offering its grade or place. */
-	fun update(teacherId: Long, id: Long, request: UpdateGroupRequest): GroupResponse {
+	fun update(teacherId: UUID, id: UUID, request: UpdateGroupRequest): GroupResponse {
 		val teacher = sessions.lock(teacherId)
 		val group = findOpen(teacherId, id)
 		request.name?.let { group.name = it.trim() }
@@ -109,14 +110,14 @@ class TeachingGroupService(
 		return group.toResponse(priceOf(group))
 	}
 
-	fun delete(teacherId: Long, id: Long) {
+	fun delete(teacherId: UUID, id: UUID) {
 		val group = findOpen(teacherId, id)
 		if (group.students.isNotEmpty()) throw ConflictException(ErrorCode.GROUP_HAS_STUDENTS)
 		group.markDeleted()
 	}
 
 	/** For changing it. See [TeachingSessionService.findOpen]. */
-	fun findOpen(teacherId: Long, id: Long): TeachingGroup {
+	fun findOpen(teacherId: UUID, id: UUID): TeachingGroup {
 		sessions.lock(teacherId)
 		return find(teacherId, id).also { sessions.requireOpen(it.session) }
 	}
@@ -132,14 +133,14 @@ class TeachingGroupService(
 	/** A student who has not said what they study may join any group. */
 	fun fits(studentGrade: String?, groupGrade: String) = studentGrade == null || studentGrade == groupGrade
 
-	private fun find(teacherId: Long, id: Long): TeachingGroup = groups.findOwn(id, teacherId).orNotFound(ErrorCode.GROUP_NOT_FOUND)
+	private fun find(teacherId: UUID, id: UUID): TeachingGroup = groups.findOwn(id, teacherId).orNotFound(ErrorCode.GROUP_NOT_FOUND)
 
 	private fun requireTeaches(teacher: User, grade: String) {
 		if (grade !in teacher.grades) throw BadRequestException(ErrorCode.GRADE_NOT_TAUGHT)
 	}
 
 	/** Null for a place that is not a center. */
-	private fun centerFor(teacher: User, place: TeachingPlace, centerId: Long?): Center? {
+	private fun centerFor(teacher: User, place: TeachingPlace, centerId: UUID?): Center? {
 		if (teacher.teachingPlaces.none { it.place == place }) throw BadRequestException(ErrorCode.PLACE_NOT_TAUGHT)
 		if (place != TeachingPlace.CENTER) return null
 		return (if (centerId == null) teacher.centers.singleOrNull() else teacher.centers.find { it.id == centerId })

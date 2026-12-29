@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc
 import tools.jackson.databind.json.JsonMapper
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -22,16 +23,16 @@ class AuditTests {
 
 	private val api by lazy { ApiClient(mvc, json) }
 
-	private fun signIn(role: String): Pair<Long, String> {
+	private fun signIn(role: String): Pair<UUID, String> {
 		val email = Unique.email()
 		val id = api.createUser(role, email).expect(201).userId
 		return id to api.call("POST", "/api/auth/login", mapOf("identifier" to email, "password" to ApiClient.PASSWORD)).expect(200).access
 	}
 
 	/** The ids of who added it and who last changed it. */
-	private fun people(kind: String, id: Long, token: String): Pair<Long?, Long?> {
+	private fun people(kind: String, id: UUID, token: String): Pair<UUID?, UUID?> {
 		val body = api.call("GET", "/api/audit/$kind/$id", token = token).expect(200).body!!
-		return listOf("createdBy", "updatedBy").map { body[it].takeUnless { person -> person.isNull }?.get("id")?.asLong() }.let { it[0] to it[1] }
+		return listOf("createdBy", "updatedBy").map { body[it].takeUnless { person -> person.isNull }?.get("id")?.uuid() }.let { it[0] to it[1] }
 	}
 
 	@Test
@@ -50,7 +51,7 @@ class AuditTests {
 		assertEquals(first to second, people("CENTER", centerId, firstToken))
 
 		val grade = mapOf("code" to "AUDITED", "nameEn" to "Audited", "nameAr" to "اختبار", "sortOrder" to 990)
-		val gradeId = api.call("POST", "/api/grades", grade, secondToken).expect(201).body!!["id"].asLong()
+		val gradeId = api.call("POST", "/api/grades", grade, secondToken).expect(201).body!!["id"].uuid()
 		assertEquals(second to second, people("GRADE", gradeId, firstToken))
 		api.call("DELETE", "/api/grades/$gradeId", token = firstToken).expect(200)
 		api.call("GET", "/api/audit/GRADE/$gradeId", token = firstToken).expect(404, "GRADE_NOT_FOUND")
@@ -59,7 +60,7 @@ class AuditTests {
 	@Test
 	fun `changes that only touch lists are recorded too`() {
 		val root = api.root()
-		val rootId = api.call("GET", "/api/me", token = root).body!!["id"].asLong()
+		val rootId = api.call("GET", "/api/me", token = root).body!!["id"].uuid()
 		val (adminId, admin) = signIn("ADMIN")
 		val (teacherId, teacher) = signIn("TEACHER")
 		val (userId, user) = signIn("USER")
@@ -77,7 +78,7 @@ class AuditTests {
 		assertEquals(rootId to adminId, people("USER", userId, root))
 
 		val child = mapOf("firstName" to "Omar", "lastName" to "Hassan", "grade" to "PREP_3", "schoolType" to "LANGUAGES")
-		val childId = api.call("POST", "/api/me/children", child, user).expect(201).body!!["id"].asLong()
+		val childId = api.call("POST", "/api/me/children", child, user).expect(201).body!!["id"].uuid()
 		assertEquals(userId to userId, people("CHILD", childId, root))
 		api.call("PUT", "/api/children/$childId/teachers/$teacherId", token = admin).expect(200)
 		assertEquals(userId to adminId, people("CHILD", childId, root))
@@ -89,27 +90,27 @@ class AuditTests {
 
 		val role = api.call("GET", "/api/roles", token = root).body!!.values().single { it["name"].asString() == "USER" }
 		api.call("PUT", "/api/roles/USER/permissions", mapOf("permissions" to role["permissions"].values().map { it.asString() }), root).expect(200)
-		assertEquals(null to rootId, people("ROLE", role["id"].asLong(), root))
+		assertEquals(null to rootId, people("ROLE", role["id"].uuid(), root))
 
 		for (token in listOf(user, teacher)) api.call("GET", "/api/audit/USER/$userId", token = token).expect(403)
-		api.call("GET", "/api/audit/USER/999999", token = admin).expect(404, "USER_NOT_FOUND")
+		api.call("GET", "/api/audit/USER/$UNKNOWN", token = admin).expect(404, "USER_NOT_FOUND")
 	}
 
 	@Test
 	fun `a change by someone who is not signed in is not blamed on whoever changed it before`() {
 		val (id) = signIn("USER")
-		val email = db.queryForObject("select email from users where id = ?", String::class.java, id)
-		db.update("update users set updated_at = '2020-01-01 00:00:00' where id = ?", id)
+		val email = db.queryForObject("select email from users where id = ?", String::class.java, "$id")
+		db.update("update users set updated_at = '2020-01-01 00:00:00' where id = ?", "$id")
 		// Signing in is not a change.
 		api.call("POST", "/api/auth/login", mapOf("identifier" to email, "password" to ApiClient.PASSWORD)).expect(200)
-		assertEquals(2020, db.queryForObject("select year(updated_at) from users where id = ?", Int::class.java, id))
+		assertEquals(2020, db.queryForObject("select year(updated_at) from users where id = ?", Int::class.java, "$id"))
 		val initializer = org.springframework.transaction.support.TransactionTemplate(transactions)
 		initializer.executeWithoutResult { users.findById(id).get().about = "Changed by the system" }
 		val root = api.root()
 		assertEquals(null, people("USER", id, root).second)
 	}
 
-	private fun log(kind: String, id: Long, token: String = api.root()) =
+	private fun log(kind: String, id: UUID, token: String = api.root()) =
 		api.call("GET", "/api/audit/$kind/$id/log", token = token).expect(200).body!!["items"].values().toList()
 
 	/** Such as "status: ACTIVE > SUSPENDED" and "teachers: +Test User". */
@@ -140,14 +141,14 @@ class AuditTests {
 			listOf(listOf("status: ACTIVE > SUSPENDED"), listOf("roles: +TEACHER"), listOf("password:  > "), listOf("firstName: Test > Nadia"), emptyList()),
 			entries.map { it.texts() },
 		)
-		assertEquals(adminId, entries[0]["by"]["id"].asLong())
-		assertEquals(userId, entries[2]["by"]["id"].asLong())
-		val stored = db.queryForList("select changes from audit_log where kind = 'USER' and record_id = ?", String::class.java, userId).joinToString()
+		assertEquals(adminId, entries[0]["by"]["id"].uuid())
+		assertEquals(userId, entries[2]["by"]["id"].uuid())
+		val stored = db.queryForList("select changes from audit_log where kind = 'USER' and record_id = ?", String::class.java, "$userId").joinToString()
 		assertTrue("$2" !in stored && "bcrypt" !in stored, stored)
 
 		assertEquals(2, api.call("GET", "/api/audit/USER/$userId/log?page=1&size=3", token = admin).expect(200).body!!["items"].size())
 		api.call("GET", "/api/audit/USER/$userId/log", token = signIn("USER").second).expect(403)
-		api.call("GET", "/api/audit/USER/999999/log", token = admin).expect(404, "USER_NOT_FOUND")
+		api.call("GET", "/api/audit/USER/$UNKNOWN/log", token = admin).expect(404, "USER_NOT_FOUND")
 	}
 
 	@Test
@@ -157,7 +158,7 @@ class AuditTests {
 		val (userId, user) = signIn("USER")
 		val centerId = api.createCenter("Logged", root)
 		val child = mapOf("firstName" to "Omar", "lastName" to "Hassan", "grade" to "PREP_3", "schoolType" to "LANGUAGES")
-		val childId = api.call("POST", "/api/me/children", child, user).expect(201).body!!["id"].asLong()
+		val childId = api.call("POST", "/api/me/children", child, user).expect(201).body!!["id"].uuid()
 		api.call("PATCH", "/api/me/children/$childId", mapOf("grade" to "SEC_1", "school" to "Nile"), user).expect(200)
 		api.call("PUT", "/api/children/$childId/centers/$centerId", token = root).expect(200)
 		api.call("PUT", "/api/children/$childId/teachers/$teacherId", token = root).expect(200)

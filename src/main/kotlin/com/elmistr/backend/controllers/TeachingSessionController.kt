@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
 
 @Tag(
 	name = "Teaching sessions",
@@ -47,7 +48,7 @@ class TeachingSessionController(private val sessions: TeachingSessionService, pr
 	@Operation(summary = "Get a session with its groups")
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_READ')")
-	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<SessionDetailsResponse> = ok(sessions.get(jwt.userId, id))
+	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<SessionDetailsResponse> = ok(sessions.get(jwt.userId, id))
 
 	@Operation(summary = "Create a session", description = "Its dates cannot overlap another session.")
 	@PostMapping
@@ -59,13 +60,13 @@ class TeachingSessionController(private val sessions: TeachingSessionService, pr
 	@Operation(summary = "Change the dates of a session", description = "Fields left out are not changed.")
 	@PatchMapping("/{id}")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: UpdateSessionRequest): BaseResponse<SessionResponse> =
+	fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: UpdateSessionRequest): BaseResponse<SessionResponse> =
 		ok(sessions.update(jwt.userId, id, request))
 
 	@Operation(summary = "Delete a session without groups")
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<Void> = done { sessions.delete(jwt.userId, id) }
+	fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<Void> = done { sessions.delete(jwt.userId, id) }
 
 	@Operation(
 		summary = "List my students with their group in a session",
@@ -76,7 +77,7 @@ class TeachingSessionController(private val sessions: TeachingSessionService, pr
 	@PreAuthorize("hasAuthority('MY_SESSIONS_READ') and hasAuthority('MY_STUDENTS_READ')")
 	fun students(
 		@AuthenticationPrincipal jwt: Jwt,
-		@PathVariable id: Long,
+		@PathVariable id: UUID,
 		@RequestParam(required = false) search: String?,
 		@RequestParam(required = false) grade: String?,
 		@RequestParam(required = false) inGroup: Boolean?,
@@ -92,6 +93,6 @@ class TeachingSessionController(private val sessions: TeachingSessionService, pr
 	@PostMapping("/{id}/groups")
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun addGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: CreateGroupRequest): BaseResponse<GroupResponse> =
+	fun addGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: CreateGroupRequest): BaseResponse<GroupResponse> =
 		ok(groups.create(jwt.userId, id, request))
 }

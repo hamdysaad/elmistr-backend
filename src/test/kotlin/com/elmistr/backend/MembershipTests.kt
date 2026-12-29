@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc
 import tools.jackson.databind.json.JsonMapper
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -19,20 +20,20 @@ class MembershipTests {
 	private val api by lazy { ApiClient(mvc, json) }
 	private val admin by lazy { signIn("ADMIN").second }
 
-	private fun signIn(role: String): Pair<Long, String> {
+	private fun signIn(role: String): Pair<UUID, String> {
 		val email = Unique.email()
 		val id = api.createUser(role, email).expect(201).userId
 		return id to api.call("POST", "/api/auth/login", mapOf("identifier" to email, "password" to ApiClient.PASSWORD)).expect(200).access
 	}
-	private fun center(name: String): Long =
-		api.call("POST", "/api/centers", mapOf("name" to name, "address" to "1 Test Street", "lat" to 30, "lng" to 31), admin).expect(201).body!!["id"].asLong()
-	private fun child(token: String): Long = api.call(
+	private fun center(name: String): UUID =
+		api.call("POST", "/api/centers", mapOf("name" to name, "address" to "1 Test Street", "lat" to 30, "lng" to 31), admin).expect(201).body!!["id"].uuid()
+	private fun child(token: String): UUID = api.call(
 		"POST", "/api/me/children", mapOf("firstName" to "Omar", "lastName" to "Hassan", "grade" to "PREP_3", "schoolType" to "ARABIC"), token,
-	).expect(201).body!!["id"].asLong()
+	).expect(201).body!!["id"].uuid()
 	private fun change(method: String, path: String, token: String = admin) = api.call(method, "/api/$path", token = token)
 	/** The ids of the teachers, then of the centers. */
-	private fun joined(path: String, token: String = admin): List<Set<Long>> = api.call("GET", "/api/$path/memberships", token = token).expect(200).body!!
-		.let { found -> listOf("teachers", "centers").map { list -> found[list].values().map { it["id"].asLong() }.toSet() } }
+	private fun joined(path: String, token: String = admin): List<Set<UUID>> = api.call("GET", "/api/$path/memberships", token = token).expect(200).body!!
+		.let { found -> listOf("teachers", "centers").map { list -> found[list].values().map { it["id"].uuid() }.toSet() } }
 
 	@Test
 	fun `a user and a child belong to many teachers and centers`() {
@@ -52,7 +53,7 @@ class MembershipTests {
 
 		for (path in listOf("users/${teachers[0]}", "centers/${centers[0]}")) {
 			val students = api.call("GET", "/api/$path/students", token = admin).expect(200).body!!
-			assertEquals(setOf("USER $userId", "CHILD $childId"), students["items"].values().map { "${it["kind"].asString()} ${it["id"].asLong()}" }.toSet())
+			assertEquals(setOf("USER $userId", "CHILD $childId"), students["items"].values().map { "${it["kind"].asString()} ${it["id"].uuid()}" }.toSet())
 			assertFalse(students["items"].values().single { it["kind"].asString() == "CHILD" }["managedBy"].isNull)
 			val second = api.call("GET", "/api/$path/students?page=1&size=1", token = admin).expect(200).body!!
 			assertEquals(listOf(1, 2, 2), listOf(second["items"].size(), second["totalItems"].asInt(), second["totalPages"].asInt()))
@@ -77,11 +78,11 @@ class MembershipTests {
 		val centerId = center("Join Off")
 		change("PUT", "users/$userId/teachers/$userId").expect(409, "NOT_A_TEACHER")
 		change("PUT", "users/$teacherId/centers/$centerId").expect(409, "NOT_A_USER")
-		change("PUT", "users/$userId/teachers/999999").expect(404, "USER_NOT_FOUND")
-		change("PUT", "users/$userId/centers/999999").expect(404, "CENTER_NOT_FOUND")
-		change("PUT", "children/999999/centers/$centerId").expect(404, "CHILD_NOT_FOUND")
-		api.call("GET", "/api/users/999999/students", token = admin).expect(404, "USER_NOT_FOUND")
-		api.call("GET", "/api/centers/999999/students", token = admin).expect(404, "CENTER_NOT_FOUND")
+		change("PUT", "users/$userId/teachers/$UNKNOWN").expect(404, "USER_NOT_FOUND")
+		change("PUT", "users/$userId/centers/$UNKNOWN").expect(404, "CENTER_NOT_FOUND")
+		change("PUT", "children/$UNKNOWN/centers/$centerId").expect(404, "CHILD_NOT_FOUND")
+		api.call("GET", "/api/users/$UNKNOWN/students", token = admin).expect(404, "USER_NOT_FOUND")
+		api.call("GET", "/api/centers/$UNKNOWN/students", token = admin).expect(404, "CENTER_NOT_FOUND")
 		api.call("PUT", "/api/users/$teacherId/status", mapOf("status" to "SUSPENDED"), admin).expect(200)
 		change("PUT", "users/$userId/teachers/$teacherId").expect(409, "TEACHER_NOT_ACTIVE")
 		api.call("PUT", "/api/centers/$centerId/status", mapOf("active" to false), admin).expect(200)
@@ -107,13 +108,13 @@ class MembershipTests {
 		change("GET", "me/children/$childId/memberships", signIn("USER").second).expect(404, "CHILD_NOT_FOUND")
 	}
 
-	private fun centerAccount(centerId: Long): Pair<Long, String> {
+	private fun centerAccount(centerId: UUID): Pair<UUID, String> {
 		val email = Unique.email()
 		val id = api.createCenterAccount(centerId, email, admin).expect(201).userId
 		return id to api.call("POST", "/api/auth/login", mapOf("identifier" to email, "password" to ApiClient.PASSWORD)).expect(200).access
 	}
-	private fun ids(path: String, token: String): List<Long> =
-		api.call("GET", path, token = token).expect(200).body!!["items"].values().map { it["id"].asLong() }
+	private fun ids(path: String, token: String): List<UUID> =
+		api.call("GET", path, token = token).expect(200).body!!["items"].values().map { it["id"].uuid() }
 
 	@Test
 	fun `teachers and centers see their own students and nobody else's`() {
@@ -144,7 +145,7 @@ class MembershipTests {
 		assertEquals(listOf(teacherId), ids("/api/me/center/teachers", desk))
 		assertEquals(emptyList(), ids("/api/me/center/teachers?search=nobody", desk))
 		assertEquals(emptyList(), ids("/api/me/center/teachers", otherDesk))
-		assertEquals(centerId, api.call("GET", "/api/me/center", token = desk).expect(200).body!!["id"].asLong())
+		assertEquals(centerId, api.call("GET", "/api/me/center", token = desk).expect(200).body!!["id"].uuid())
 		for (path in listOf("/api/me/students", "/api/me/center/teachers")) {
 			val seen = api.call("GET", path, token = desk).body!!["items"][0]
 			assertFalse(seen.has("phone") || seen.has("email"))
@@ -161,13 +162,13 @@ class MembershipTests {
 		val (deskId, desk) = centerAccount(centerId)
 		val (userId, _) = signIn("USER")
 		val listed = api.call("GET", "/api/centers/$centerId/accounts", token = admin).expect(200).body!!
-		assertEquals(listOf(deskId to centerId), listed.values().map { it["id"].asLong() to it["managedCenterId"].asLong() })
+		assertEquals(listOf(deskId to centerId), listed.values().map { it["id"].uuid() to it["managedCenterId"].uuid() })
 
 		api.createUser("CENTER", token = admin).expect(400, "CENTER_ROLE_FIXED")
 		api.call("PUT", "/api/users/$userId/roles", mapOf("roles" to listOf("USER", "CENTER")), admin).expect(400, "CENTER_ROLE_FIXED")
 		api.call("PUT", "/api/users/$deskId/roles", mapOf("roles" to listOf("USER")), admin).expect(400, "CENTER_ROLE_FIXED")
 		api.createCenterAccount(centerId, null, admin).expect(400, "IDENTIFIER_REQUIRED")
-		api.createCenterAccount(999999, Unique.email(), admin).expect(404, "CENTER_NOT_FOUND")
+		api.createCenterAccount(UNKNOWN, Unique.email(), admin).expect(404, "CENTER_NOT_FOUND")
 
 		// A refused deletion leaves the account working.
 		change("PUT", "users/$userId/centers/$centerId").expect(200)
@@ -185,7 +186,7 @@ class MembershipTests {
 		val email = Unique.email()
 		val deskId = api.createCenterAccount(centerId, email, admin).expect(201).userId
 		fun login(password: String) = api.call("POST", "/api/auth/login", mapOf("identifier" to email, "password" to password))
-		fun reset(center: Long, account: Long, password: String = "new-password-2", token: String = admin) =
+		fun reset(center: UUID, account: UUID, password: String = "new-password-2", token: String = admin) =
 			api.call("PUT", "/api/centers/$center/accounts/$account/password", mapOf("password" to password), token)
 		val before = login(ApiClient.PASSWORD).expect(200)
 
@@ -218,9 +219,9 @@ class MembershipTests {
 
 		val student = change("GET", "me/center/students/CHILD/$childId", desk).expect(200).body!!
 		assertEquals(listOf("Omar Hassan", "PREP_3", "ARABIC", "Test User"), listOf("fullName", "grade", "schoolType", "managedBy").map { student[it].asString() })
-		assertEquals(listOf(teacherId), student["teachers"].values().map { it["id"].asLong() })
+		assertEquals(listOf(teacherId), student["teachers"].values().map { it["id"].uuid() })
 		val found = change("GET", "me/center/teachers/$teacherId", desk).expect(200).body!!
-		assertEquals(teacherId, found["id"].asLong())
+		assertEquals(teacherId, found["id"].uuid())
 		assertEquals(listOf(childId), ids("/api/me/center/teachers/$teacherId/students", desk))
 		for (seen in listOf(student, found)) assertFalse(Regex("phone|email|address|@test").containsMatchIn(seen.toString()), "$seen")
 
@@ -279,8 +280,8 @@ class MembershipTests {
 			org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
 				.file(org.springframework.mock.web.MockMultipartFile("file", image)).header("Authorization", "Bearer $token"),
 		).andReturn().response
-		val own = json.readTree(upload("/api/me/center/media", desk).also { assertEquals(201, it.status) }.contentAsString)["data"]["id"].asLong()
-		val foreign = json.readTree(upload("/api/centers/$otherId/media", admin).contentAsString)["data"]["id"].asLong()
+		val own = json.readTree(upload("/api/me/center/media", desk).also { assertEquals(201, it.status) }.contentAsString)["data"]["id"].uuid()
+		val foreign = json.readTree(upload("/api/centers/$otherId/media", admin).contentAsString)["data"]["id"].uuid()
 		change("DELETE", "me/center/media/$foreign", desk).expect(404, "FILE_NOT_FOUND")
 		change("DELETE", "me/center/media/$own", desk).expect(200)
 		assertEquals(403, upload("/api/me/center/media", admin).status)
@@ -308,7 +309,7 @@ class MembershipTests {
 		add(email, " ").expect(400, "VALIDATION_FAILED")
 		assertEquals(emptyList(), ids("/api/me/students", desk))
 
-		assertEquals(childId, add(" ${email.uppercase()} ", " omar  HASSAN ").expect(200).body!!["id"].asLong())
+		assertEquals(childId, add(" ${email.uppercase()} ", " omar  HASSAN ").expect(200).body!!["id"].uuid())
 		add(email, "Omar").expect(200)
 		assertEquals(listOf(childId), ids("/api/me/students", desk))
 		add(email, "Test").expect(200)

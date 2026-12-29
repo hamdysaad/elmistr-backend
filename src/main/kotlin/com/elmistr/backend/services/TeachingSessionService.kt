@@ -12,6 +12,8 @@ import com.elmistr.backend.repositories.TeachingSessionRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.CreateSessionRequest
 import com.elmistr.backend.requests.UpdateSessionRequest
+import com.elmistr.backend.repositories.getId
+import com.elmistr.backend.repositories.getIdOrNull
 import com.elmistr.backend.responses.GroupOption
 import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.responses.SessionDetailsResponse
@@ -24,6 +26,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
+import java.util.UUID
 
 /** A teacher's own sessions. Another teacher's are "not found". */
 @Service
@@ -36,28 +39,28 @@ class TeachingSessionService(
 ) : BaseService() {
 
 	@Transactional(readOnly = true)
-	fun list(teacherId: Long): List<SessionResponse> = sessions.findByTeacherIdOrderByStartDateDesc(teacherId).map { it.toResponse() }
+	fun list(teacherId: UUID): List<SessionResponse> = sessions.findByTeacherIdOrderByStartDateDesc(teacherId).map { it.toResponse() }
 
 	@Transactional(readOnly = true)
-	fun listForAdmin(teacherId: Long): List<SessionResponse> {
+	fun listForAdmin(teacherId: UUID): List<SessionResponse> {
 		if (!users.existsById(teacherId)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
 		return list(teacherId)
 	}
 
 	@Transactional(readOnly = true)
-	fun get(teacherId: Long, id: Long): SessionDetailsResponse {
+	fun get(teacherId: UUID, id: UUID): SessionDetailsResponse {
 		val session = find(teacherId, id)
 		val prices = prices.findByUserId(teacherId).associateBy { it.grade to it.place }
 		return SessionDetailsResponse(session.toResponse(), session.groups.map { it.toResponse(prices[it.grade to it.place]) })
 	}
 
-	fun create(teacherId: Long, request: CreateSessionRequest): SessionResponse {
+	fun create(teacherId: UUID, request: CreateSessionRequest): SessionResponse {
 		lock(teacherId)
 		requireFree(teacherId, null, request.startDate, request.endDate)
 		return sessions.saveAndFlush(TeachingSession(teacherId, request.startDate, request.endDate)).toResponse()
 	}
 
-	fun update(teacherId: Long, id: Long, request: UpdateSessionRequest): SessionResponse {
+	fun update(teacherId: UUID, id: UUID, request: UpdateSessionRequest): SessionResponse {
 		val session = findOpen(teacherId, id)
 		val start = request.startDate ?: session.startDate
 		val end = request.endDate ?: session.endDate
@@ -70,7 +73,7 @@ class TeachingSessionService(
 		return session.toResponse()
 	}
 
-	fun delete(teacherId: Long, id: Long) {
+	fun delete(teacherId: UUID, id: UUID) {
 		val session = findOpen(teacherId, id)
 		if (session.groups.isNotEmpty()) throw ConflictException(ErrorCode.SESSION_HAS_GROUPS)
 		session.markDeleted()
@@ -80,12 +83,12 @@ class TeachingSessionService(
 	 * For changing a session or anything in it. Locks the teacher, so two changes at once cannot both take the last seat
 	 * or the same time. It must be the first thing a transaction reads, or it may not see what the other one changed.
 	 */
-	fun findOpen(teacherId: Long, id: Long): TeachingSession {
+	fun findOpen(teacherId: UUID, id: UUID): TeachingSession {
 		lock(teacherId)
 		return find(teacherId, id).also(::requireOpen)
 	}
 
-	fun lock(teacherId: Long) = users.findLockedById(teacherId).orNotFound(ErrorCode.USER_NOT_FOUND)
+	fun lock(teacherId: UUID) = users.findLockedById(teacherId).orNotFound(ErrorCode.USER_NOT_FOUND)
 
 	fun requireOpen(session: TeachingSession) {
 		if (session.status() == SessionStatus.SAVED) throw ConflictException(ErrorCode.SESSION_ENDED)
@@ -97,7 +100,7 @@ class TeachingSessionService(
 	 */
 	@Transactional(readOnly = true)
 	fun students(
-		teacherId: Long, id: Long, search: String?, grade: String?, inGroup: Boolean?, page: Int, size: Int,
+		teacherId: UUID, id: UUID, search: String?, grade: String?, inGroup: Boolean?, page: Int, size: Int,
 	): PageResponse<SessionStudentResponse> {
 		find(teacherId, id)
 		val pageable = pageOf(page, size, null, emptyMap(), Sort.unsorted())
@@ -121,23 +124,23 @@ class TeachingSessionService(
 				from child_teachers m join children c on c.id = m.child_id and c.deleted_at is null ${groupOf("child_id")} where m.teacher_id = :teacher
 			) found where $conditions
 		"""
-		val params = mapOf("teacher" to teacherId, "session" to id, "search" to search.orEmpty().trim().lowercase()) +
+		val params = mapOf("teacher" to teacherId.toString(), "session" to id.toString(), "search" to search.orEmpty().trim().lowercase()) +
 			(grade?.let { mapOf("grade" to it) } ?: emptyMap())
 		val total = jdbc.sql("select count(*) $matching").params(params).query(Long::class.java).single()
 		val found = jdbc.sql("select * $matching order by name, kind, id limit :size offset :offset")
 			.params(params).param("size", size).param("offset", pageable.offset).query { row, _ ->
-				val groupId = row.getLong("group_id").takeUnless { row.wasNull() }
+				val groupId = row.getIdOrNull("group_id")
 				SessionStudentResponse(
-					StudentKind.valueOf(row.getString("kind")), row.getLong("id"), row.getString("name"), row.getString("grade"),
+					StudentKind.valueOf(row.getString("kind")), row.getId("id"), row.getString("name"), row.getString("grade"),
 					groupId?.let { GroupOption(it, row.getString("group_name")) },
 				)
 			}.list()
 		return PageImpl(found, pageable, total).toResponse()
 	}
 
-	private fun find(teacherId: Long, id: Long): TeachingSession = sessions.findByIdAndTeacherId(id, teacherId).orNotFound(ErrorCode.SESSION_NOT_FOUND)
+	private fun find(teacherId: UUID, id: UUID): TeachingSession = sessions.findByIdAndTeacherId(id, teacherId).orNotFound(ErrorCode.SESSION_NOT_FOUND)
 
-	private fun requireFree(teacherId: Long, id: Long?, start: LocalDate, end: LocalDate) {
+	private fun requireFree(teacherId: UUID, id: UUID?, start: LocalDate, end: LocalDate) {
 		if (end <= start) throw BadRequestException(ErrorCode.INVALID_SESSION_DATES)
 		if (end < TeachingSession.today()) throw BadRequestException(ErrorCode.SESSION_IN_PAST)
 		val others = sessions.findByTeacherIdOrderByStartDateDesc(teacherId).filter { it.id != id }

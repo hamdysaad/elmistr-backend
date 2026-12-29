@@ -4,6 +4,7 @@ import com.elmistr.backend.entities.CatalogEntry
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.repository.NoRepositoryBean
+import java.util.UUID
 
 @NoRepositoryBean
 interface CatalogRepository<Entry : CatalogEntry> : BaseRepository<Entry> {
@@ -19,7 +20,7 @@ interface CatalogRepository<Entry : CatalogEntry> : BaseRepository<Entry> {
 	fun findSharedByCode(code: String): Entry?
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	fun findLockedById(id: Long): Entry?
+	fun findLockedById(id: UUID): Entry?
 
 	/** How many records refer to it, without deleted ones. */
 	fun countUses(code: String): Long

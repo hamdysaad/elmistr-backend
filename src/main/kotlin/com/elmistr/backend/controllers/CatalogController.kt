@@ -11,6 +11,7 @@ import com.elmistr.backend.services.CatalogService
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
+import java.util.UUID
 
 const val CATALOG_SORT = "Sort by `code`, `nameEn`, `nameAr`, `sortOrder` (the default) or `createdAt`."
 
@@ -21,5 +22,5 @@ abstract class CatalogController(private val catalog: CatalogService<*>) :
 	@Operation(summary = "Delete", description = "Only while nobody uses it. Otherwise set `active` to false. Adding the same code again brings it back.")
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority(this.access.delete)")
-	open fun delete(@PathVariable id: Long): BaseResponse<Void> = done { catalog.delete(id) }
+	open fun delete(@PathVariable id: UUID): BaseResponse<Void> = done { catalog.delete(id) }
 }

@@ -25,6 +25,7 @@ import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
 import java.util.Base64
+import java.util.UUID
 
 /** Forgotten passwords: a code by WhatsApp, then a short-lived token that allows one password change. */
 @Service
@@ -82,7 +83,7 @@ class PasswordResetService(
 	}
 
 	/** Returns the phone to send to, or null when no code may be sent. */
-	private fun saveCode(userId: Long, code: String): String? {
+	private fun saveCode(userId: UUID, code: String): String? {
 		// Locked, so requests at the same moment cannot get around the limits.
 		val user = users.findLockedById(userId) ?: return null
 		val phone = user.phone ?: return null
@@ -102,7 +103,7 @@ class PasswordResetService(
 		if ('@' in identifier) users.findByEmail(Identifiers.email(identifier))
 		else Identifiers.phoneOrNull(identifier)?.let(users::findByPhone)
 
-	private fun codeKey(userId: Long, code: String) = "$userId:$code"
+	private fun codeKey(userId: UUID, code: String) = "$userId:$code"
 
 	private fun hash(value: String) = oneTime.hash("password-reset:$value")
 

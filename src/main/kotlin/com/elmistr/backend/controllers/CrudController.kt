@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
+import java.util.UUID
 
 const val PAGING = "`page` starts at 0 and `size` is at most 100. `sort` is a field name, optionally followed by " +
 	"`,asc` or `,desc`, such as `createdAt,desc`."
@@ -57,7 +58,7 @@ abstract class CrudController<Filter : Any, Create : Any, Update : Any, Response
 	@Operation(summary = "Get one")
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority(this.access.read)")
-	open fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<Response> = ok(service.get(jwt.userId, id))
+	open fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<Response> = ok(service.get(jwt.userId, id))
 
 	@Operation(summary = "Create")
 	@PostMapping
@@ -69,6 +70,6 @@ abstract class CrudController<Filter : Any, Create : Any, Update : Any, Response
 	@Operation(summary = "Update", description = "Fields left out are not changed.")
 	@PatchMapping("/{id}")
 	@PreAuthorize("hasAuthority(this.access.update)")
-	open fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: Update): BaseResponse<Response> =
+	open fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: Update): BaseResponse<Response> =
 		ok(service.update(jwt.userId, id, request))
 }

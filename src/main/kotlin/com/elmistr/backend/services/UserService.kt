@@ -27,6 +27,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 @Service
 @Transactional
@@ -78,7 +79,7 @@ class UserService(
 	}
 
 	@Transactional(readOnly = true)
-	fun get(id: Long): UserResponse = find(id).toResponse()
+	fun get(id: UUID): UserResponse = find(id).toResponse()
 
 	@Transactional(readOnly = true)
 	fun search(
@@ -88,7 +89,7 @@ class UserService(
 		return users.search(search.orEmpty().trim().lowercase(), role, status, awaitingReview, pageable).map { it.toResponse() }.toResponse()
 	}
 
-	fun createByAdmin(actorId: Long, request: CreateUserRequest): UserResponse {
+	fun createByAdmin(actorId: UUID, request: CreateUserRequest): UserResponse {
 		requireMayGrant(find(actorId), request.roles)
 		if (RoleName.CENTER in request.roles) throw BadRequestException(ErrorCode.CENTER_ROLE_FIXED)
 		if (request.email == null && request.phone == null) {
@@ -99,18 +100,18 @@ class UserService(
 		).toResponse()
 	}
 
-	fun updateByAdmin(actorId: Long, userId: Long, request: UpdateUserRequest): UserResponse {
+	fun updateByAdmin(actorId: UUID, userId: UUID, request: UpdateUserRequest): UserResponse {
 		val target = find(userId)
 		requireMayEdit(actorId, target)
 		return applyUpdate(target, request)
 	}
 
 	/** Everyone may edit themselves, but only a super admin may edit admins. */
-	fun requireMayEdit(actorId: Long, target: User) {
+	fun requireMayEdit(actorId: UUID, target: User) {
 		if (actorId != target.requireId()) requireMayManage(find(actorId), target)
 	}
 
-	fun updateStatus(actorId: Long, userId: Long, status: UserStatus): UserResponse {
+	fun updateStatus(actorId: UUID, userId: UUID, status: UserStatus): UserResponse {
 		requireNotSelf(actorId, userId)
 		val target = find(userId)
 		requireMayManage(find(actorId), target)
@@ -124,7 +125,7 @@ class UserService(
 	}
 
 	/** The teacher stays pending, sees the reason and can send their photo and ID again. */
-	fun rejectTeacher(actorId: Long, userId: Long, reason: String): UserResponse {
+	fun rejectTeacher(actorId: UUID, userId: UUID, reason: String): UserResponse {
 		// Locked, so it cannot cross with the teacher changing their documents.
 		val target = users.findLockedById(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
 		requireMayManage(find(actorId), target)
@@ -136,7 +137,7 @@ class UserService(
 		return target.toResponse()
 	}
 
-	fun updateRoles(actorId: Long, userId: Long, roleNames: Set<RoleName>): UserResponse {
+	fun updateRoles(actorId: UUID, userId: UUID, roleNames: Set<RoleName>): UserResponse {
 		requireNotSelf(actorId, userId)
 		val actor = find(actorId)
 		val target = find(userId)
@@ -148,7 +149,7 @@ class UserService(
 		return target.toResponse()
 	}
 
-	fun updateOwnProfile(userId: Long, request: UpdateProfileRequest): UserResponse {
+	fun updateOwnProfile(userId: UUID, request: UpdateProfileRequest): UserResponse {
 		val user = find(userId)
 		// Without a code, anyone could take a number that is not theirs.
 		if (request.phone != null && !user.isPrivileged()) throw ForbiddenException(ErrorCode.ACCESS_DENIED)
@@ -170,7 +171,7 @@ class UserService(
 		return applyUpdate(user, UpdateUserRequest(request.firstName, request.lastName, email, request.phone))
 	}
 
-	fun updateSubjects(userId: Long, subjects: Set<String>): UserResponse {
+	fun updateSubjects(userId: UUID, subjects: Set<String>): UserResponse {
 		val user = find(userId)
 		subjectService.requireActive(subjects - user.subjects)
 		user.subjects.retainAll(subjects)
@@ -180,7 +181,7 @@ class UserService(
 	}
 
 	/** This device stays signed in, and the user chooses whether the others do. */
-	fun changePassword(userId: Long, sessionId: String, request: ChangePasswordRequest) {
+	fun changePassword(userId: UUID, sessionId: String, request: ChangePasswordRequest) {
 		replacePassword(userId, request.currentPassword, request.newPassword)
 		if (request.logOutOtherDevices) refreshTokens.revokeOthers(userId, sessionId)
 	}
@@ -192,7 +193,7 @@ class UserService(
 	}
 
 	/** For a number its owner has just confirmed with a code. */
-	fun setVerifiedPhone(userId: Long, phone: String): UserResponse {
+	fun setVerifiedPhone(userId: UUID, phone: String): UserResponse {
 		val user = find(userId)
 		users.findByPhone(phone)?.takeIf { it.invitedAt != null }?.let { mergeInvited(it.requireId(), user) }
 		changePhone(user, phone)
@@ -204,7 +205,7 @@ class UserService(
 	 * Moves the children that teachers added to [user], with their groups, and deletes the account made for the number.
 	 * One that an admin has changed since is left alone, and then the number stays in use.
 	 */
-	private fun mergeInvited(invitedId: Long, user: User) {
+	private fun mergeInvited(invitedId: UUID, user: User) {
 		val invited = users.findLockedById(invitedId) ?: return
 		val names = user.roleNames()
 		val mayHaveChildren = !user.isPrivileged() && (RoleName.USER in names || RoleName.TEACHER in names)
@@ -221,7 +222,7 @@ class UserService(
 		users.flush()
 	}
 
-	private fun replacePassword(userId: Long, currentPassword: String?, newPassword: String) {
+	private fun replacePassword(userId: UUID, currentPassword: String?, newPassword: String) {
 		val user = find(userId)
 		val currentHash = user.passwordHash
 		if (currentHash != null && !passwordEncoder.matches(currentPassword.orEmpty(), currentHash)) {
@@ -254,7 +255,7 @@ class UserService(
 		user.phoneVerified = false
 	}
 
-	private fun find(id: Long): User = users.findByIdOrNull(id).orNotFound(ErrorCode.USER_NOT_FOUND)
+	private fun find(id: UUID): User = users.findByIdOrNull(id).orNotFound(ErrorCode.USER_NOT_FOUND)
 
 	private fun loadRoles(names: Set<RoleName>): MutableSet<Role> {
 		val found = roles.findByNameIn(names).toMutableSet()
@@ -263,7 +264,7 @@ class UserService(
 	}
 
 	/** This also means the last super admin cannot be removed: nobody can demote or suspend themselves. */
-	private fun requireNotSelf(actorId: Long, userId: Long) {
+	private fun requireNotSelf(actorId: UUID, userId: UUID) {
 		if (actorId == userId) throw ForbiddenException(ErrorCode.CANNOT_CHANGE_SELF)
 	}
 

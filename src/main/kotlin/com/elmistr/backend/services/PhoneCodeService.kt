@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 /** Codes that prove someone holds a phone number: to sign up, sign in or change number. */
 @Service
@@ -53,21 +54,20 @@ class PhoneCodeService(
 	 * Checks a code and returns its id for [use]. Call it outside a transaction: a wrong guess
 	 * must stay counted even though the request fails.
 	 */
-	fun check(phone: String, purpose: CodePurpose, code: String): Long {
+	fun check(phone: String, purpose: CodePurpose, code: String): UUID {
 		val id = inTransaction {
 			val sent = codes.findFirstByPhoneAndPurposeOrderByIdDesc(phone, purpose)
-			if (sent == null || sent.expiresAt <= Instant.now()) return@inTransaction NONE
+			if (sent == null || sent.expiresAt <= Instant.now()) return@inTransaction null
 			val id = sent.requireId()
-			if (codes.countAttempt(id, MAX_ATTEMPTS) == 0) return@inTransaction NONE
-			if (oneTime.sameHash(sent.codeHash, hash(phone, purpose, oneTime.latinDigits(code)))) id else NONE
+			if (codes.countAttempt(id, MAX_ATTEMPTS) == 0) return@inTransaction null
+			if (oneTime.sameHash(sent.codeHash, hash(phone, purpose, oneTime.latinDigits(code)))) id else null
 		}
-		if (id == NONE) throw invalid()
-		return id
+		return id ?: throw invalid()
 	}
 
 	/** Uses up a checked code together with the change it allows. If that change fails, the code still works. */
 	@Transactional(propagation = Propagation.MANDATORY)
-	fun use(id: Long) {
+	fun use(id: UUID) {
 		if (codes.markUsed(id, Instant.now()) == 0) throw invalid()
 	}
 
@@ -80,6 +80,5 @@ class PhoneCodeService(
 		private val RESEND_DELAY: Duration = Duration.ofMinutes(1)
 		private const val MAX_ATTEMPTS = 5
 		private const val MAX_PER_HOUR = 5
-		private const val NONE = -1L
 	}
 }

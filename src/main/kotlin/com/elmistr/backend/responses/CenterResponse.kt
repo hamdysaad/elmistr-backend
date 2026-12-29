@@ -4,9 +4,10 @@ import com.elmistr.backend.entities.Center
 import java.time.Instant
 import com.elmistr.backend.entities.CenterMedia
 import com.elmistr.backend.enums.CenterMediaKind
+import java.util.UUID
 
 data class CenterResponse(
-	val id: Long,
+	val id: UUID,
 	val name: String,
 	val address: String?,
 	val lat: Double?,
@@ -22,7 +23,7 @@ data class CenterResponse(
 
 /** A center as teachers and users see it. */
 data class CenterOption(
-	val id: Long,
+	val id: UUID,
 	val name: String,
 	val address: String?,
 	val lat: Double?,
@@ -32,7 +33,7 @@ data class CenterOption(
 )
 
 /** The file itself is at `/api/centers/{centerId}/media/{id}`. */
-data class CenterMediaResponse(val id: Long, val kind: CenterMediaKind, val contentType: String, val sizeBytes: Long, val uploadedAt: Instant)
+data class CenterMediaResponse(val id: UUID, val kind: CenterMediaKind, val contentType: String, val sizeBytes: Long, val uploadedAt: Instant)
 
 fun CenterMedia.toResponse() = CenterMediaResponse(requireId(), kind, contentType, sizeBytes, uploadedAt)
 

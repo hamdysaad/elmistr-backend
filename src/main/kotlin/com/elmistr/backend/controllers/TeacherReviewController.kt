@@ -18,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.multipart.MultipartFile
+import java.util.UUID
 
 @Tag(name = "Teacher photo and ID")
 @RestController
@@ -47,13 +48,13 @@ class TeacherReviewController(private val reviews: TeacherReviewService) : BaseC
 	@Operation(summary = "Download one of my files")
 	@GetMapping("/files/{id}")
 	@PreAuthorize("hasAuthority('MY_DOCUMENTS_READ')")
-	fun read(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): ResponseEntity<ByteArray> =
+	fun read(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): ResponseEntity<ByteArray> =
 		file(reviews.read(jwt.userId, id))
 
 	@Operation(summary = "Remove a certificate", description = "The photo and ID can only be replaced.")
 	@DeleteMapping("/files/{id}")
 	@PreAuthorize("hasAuthority('MY_DOCUMENTS_UPDATE')")
-	fun remove(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<Void> = done { reviews.removeCertificate(jwt.userId, id) }
+	fun remove(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<Void> = done { reviews.removeCertificate(jwt.userId, id) }
 
 	@Operation(
 		summary = "Send my account for review",

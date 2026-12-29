@@ -65,6 +65,7 @@ import com.elmistr.backend.services.CenterService
 import com.elmistr.backend.services.CenterMediaService
 import com.elmistr.backend.services.MembershipService
 import org.springframework.core.io.ByteArrayResource
+import java.util.UUID
 
 @ConfigurationProperties("app.test-data")
 data class TestDataProperties(val password: String = "")
@@ -303,7 +304,7 @@ class TestDataInitializer(
 		SessionPlan(id, sessions.create(id, CreateSessionRequest(start, end)).id).groups()
 	}
 
-	private inner class SessionPlan(val teacherId: Long, val sessionId: Long) {
+	private inner class SessionPlan(val teacherId: UUID, val sessionId: UUID) {
 		/** Skipped when it is already there, or the teacher no longer teaches this grade or at this place. Slots that no longer fit are left out. */
 		fun group(name: String, grade: String, place: TeachingPlace, center: Center?, seats: Int, vararg slots: SlotRequest, students: GroupPlan.() -> Unit) {
 			val teacher = users.findById(teacherId).orElseThrow()
@@ -321,7 +322,7 @@ class TestDataInitializer(
 		}
 	}
 
-	private inner class GroupPlan(val teacherId: Long, val groupId: Long, val grade: String) {
+	private inner class GroupPlan(val teacherId: UUID, val groupId: UUID, val grade: String) {
 		private val chosen = mutableListOf<StudentReference>()
 
 		/** The child with this name, or the user when it is null. Skipped unless they learn with the teacher in this grade. */
@@ -367,21 +368,21 @@ class TestDataInitializer(
 	}
 
 	/** [number] is the one in their email address. */
-	private fun activeTeacher(number: Int): Long? =
+	private fun activeTeacher(number: Int): UUID? =
 		users.findByEmail("teacher$number@example.com")?.takeIf { it.status == UserStatus.ACTIVE && RoleName.TEACHER in it.roleNames() }?.requireId()
 
-	private fun childJoins(mailbox: String, firstName: String, teachers: List<Int>, centers: List<Long>) {
+	private fun childJoins(mailbox: String, firstName: String, teachers: List<Int>, centers: List<UUID>) {
 		val user = users.findByEmail("$mailbox@example.com") ?: return
 		val child = findChild(user, firstName) ?: return
 		user.join(StudentKind.CHILD, child.requireId(), teachers, centers)
 	}
 
-	private fun User.join(kind: StudentKind, id: Long, teachers: List<Int>, centers: List<Long>) {
+	private fun User.join(kind: StudentKind, id: UUID, teachers: List<Int>, centers: List<UUID>) {
 		for (teacher in teachers.mapNotNull(::activeTeacher)) memberships.addTeacher(requireId(), kind, id, teacher)
 		for (center in centers) memberships.addCenter(requireId(), kind, id, center)
 	}
 
-	private fun center(name: String, address: String, lat: Double, lng: Double): Long {
+	private fun center(name: String, address: String, lat: Double, lng: Double): UUID {
 		val center = centers.findAll().find { it.name == name } ?: Center(name, address)
 		if (center.lat == null) {
 			center.lat = lat
@@ -390,12 +391,15 @@ class TestDataInitializer(
 		center.active = true
 		val id = centers.saveAndFlush(center).requireId()
 		if (centerPictures.countByCenterIdAndKind(id, CenterMediaKind.IMAGE) == 0L) {
-			for (view in 0..1) building(id * 2 + view).let { centerMedia.upload(id, ByteArrayResource(it), it.size.toLong()) }
+			for (view in 0..1) building(seedOf(id) + view).let { centerMedia.upload(id, ByteArrayResource(it), it.size.toLong()) }
 		}
 		return id
 	}
 
-	private fun building(seed: Long): ByteArray {
+	/** Small, because it chooses a color. */
+	private fun seedOf(id: UUID) = Math.floorMod(id.hashCode(), 1000)
+
+	private fun building(seed: Int): ByteArray {
 		val image = BufferedImage(960, 600, BufferedImage.TYPE_INT_RGB)
 		image.createGraphics().apply {
 			color = Color(0xDCEBFA)
@@ -431,14 +435,14 @@ class TestDataInitializer(
 				PriceRequest(grade, it.place, one, one - 10, one - 20, one - 30)
 			}
 		}))
-		for (kind in TeacherFileKind.entries) reviews.upload(id, kind, picture(kind, user.requireId()))
+		for (kind in TeacherFileKind.entries) reviews.upload(id, kind, picture(kind, seedOf(id)))
 		reviews.requestReview(id, TeacherReviewRequest(places.map { it.place }.toSet()))
 
 		when (stage) {
 			Stage.APPROVED, Stage.NEW_CERTIFICATE, Stage.SUSPENDED -> {
 				user.status = if (stage == Stage.SUSPENDED) UserStatus.SUSPENDED else UserStatus.ACTIVE
 				reviews.list(id).forEach { reviews.markChecked(id, it.id) }
-				if (stage == Stage.NEW_CERTIFICATE) reviews.upload(id, TeacherFileKind.CERTIFICATE, picture(TeacherFileKind.CERTIFICATE, id + 1))
+				if (stage == Stage.NEW_CERTIFICATE) reviews.upload(id, TeacherFileKind.CERTIFICATE, picture(TeacherFileKind.CERTIFICATE, seedOf(id) + 1))
 			}
 			Stage.REJECTED -> {
 				user.reviewRequestedAt = null
@@ -467,7 +471,7 @@ class TestDataInitializer(
 	}
 
 	/** A simple drawing of each kind of document. It has no text, because servers may have no fonts. */
-	private fun picture(kind: TeacherFileKind, seed: Long): ByteArray {
+	private fun picture(kind: TeacherFileKind, seed: Int): ByteArray {
 		val tint = Color.getHSBColor((seed * 0.17f) % 1f, 0.45f, 0.75f)
 		val (width, height) = if (kind == TeacherFileKind.PHOTO) 600 to 600 else 860 to 540
 		val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)

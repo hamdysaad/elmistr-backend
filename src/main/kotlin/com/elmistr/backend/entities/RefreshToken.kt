@@ -2,12 +2,13 @@ package com.elmistr.backend.entities
 
 import jakarta.persistence.*
 import java.time.Instant
+import java.util.UUID
 
 @Entity
 @Table(name = "refresh_tokens")
 class RefreshToken(
 	@Column(nullable = false)
-	var userId: Long,
+	var userId: UUID,
 	@Column(nullable = false)
 	var tokenHash: String,
 	@Column(nullable = false)

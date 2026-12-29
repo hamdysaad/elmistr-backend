@@ -4,16 +4,17 @@ import com.elmistr.backend.entities.Center
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
+import java.util.UUID
 
 interface CenterRepository : BaseRepository<Center> {
-	fun existsByIdAndActiveFalse(id: Long): Boolean
+	fun existsByIdAndActiveFalse(id: UUID): Boolean
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	fun findLockedById(id: Long): Center?
+	fun findLockedById(id: UUID): Center?
 
 	/** For adding someone or something to them. Locked against being deleted until the transaction ends. */
 	@Lock(LockModeType.PESSIMISTIC_READ)
-	fun findSharedByIdIn(ids: Collection<Long>): List<Center>
+	fun findSharedByIdIn(ids: Collection<UUID>): List<Center>
 
 	/** How many teachers, students and groups belong to it, without deleted ones. */
 	@Query(
@@ -27,5 +28,5 @@ interface CenterRepository : BaseRepository<Center> {
 		""",
 		nativeQuery = true,
 	)
-	fun countUses(id: Long): Long
+	fun countUses(id: UUID): Long
 }

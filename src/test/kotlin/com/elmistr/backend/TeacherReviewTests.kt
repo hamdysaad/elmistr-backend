@@ -30,6 +30,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import java.util.UUID
 
 /** Uses a real port as well, because MockMvc does not apply the upload limits. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -89,10 +90,10 @@ class TeacherReviewTests {
 		mvc.perform(get(path).header("Authorization", "Bearer $token")).andReturn().response
 	private fun review(token: String, places: List<String> = listOf("CENTER", "STUDENT_HOME")) =
 		api.call("POST", "/api/me/teacher/review", mapOf("places" to places), token)
-	private fun approve(id: Long) = api.call("PUT", "/api/users/$id/status", mapOf("status" to "ACTIVE"), api.root()).expect(200)
-	private fun id(reply: Reply) = reply.expect(201).body!!["id"].asLong()
-	private fun storedFile(id: Long): Path =
-		Path.of("target/test-files", db.queryForObject("select storage_key from teacher_files where id = ?", String::class.java, id)!!)
+	private fun approve(id: UUID) = api.call("PUT", "/api/users/$id/status", mapOf("status" to "ACTIVE"), api.root()).expect(200)
+	private fun id(reply: Reply) = reply.expect(201).body!!["id"].uuid()
+	private fun storedFile(id: UUID): Path =
+		Path.of("target/test-files", db.queryForObject("select storage_key from teacher_files where id = ?", String::class.java, "$id")!!)
 
 	@Test
 	fun `sends the photo and ID for review and an admin checks them`() {
@@ -113,7 +114,7 @@ class TeacherReviewTests {
 		val path = "/api/users/${teacher.userId}/files"
 		val root = api.root()
 		fun waiting() = api.call("GET", "/api/users?awaitingReview=true&sort=reviewRequestedAt&size=100", token = root).expect(200)
-			.body!!["items"].values().map { it["id"].asLong() }
+			.body!!["items"].values().map { it["id"].uuid() }
 		assertTrue(teacher.userId in waiting())
 		assertFalse(teacher().userId in waiting(), "has not sent anything yet")
 		assertEquals(3, api.call("GET", path, token = root).expect(200).body!!.size())
@@ -122,7 +123,7 @@ class TeacherReviewTests {
 		assertEquals("nosniff", file.getHeader("X-Content-Type-Options"))
 		assertTrue(file.getHeader("Cache-Control").orEmpty().contains("no-store"))
 		assertContentEquals(back, file.contentAsByteArray)
-		api.call("GET", "/api/users/999999/files", token = root).expect(404, "USER_NOT_FOUND")
+		api.call("GET", "/api/users/$UNKNOWN/files", token = root).expect(404, "USER_NOT_FOUND")
 
 		approve(teacher.userId)
 		assertFalse(teacher.userId in waiting())
@@ -162,7 +163,7 @@ class TeacherReviewTests {
 		approve(teacher.userId)
 		assertTrue(me()["rejectionReason"].isNull)
 		reject().expect(409, "NOT_UNDER_REVIEW")
-		api.call("POST", "/api/users/999999/reject", mapOf("reason" to "x"), root).expect(404, "USER_NOT_FOUND")
+		api.call("POST", "/api/users/$UNKNOWN/reject", mapOf("reason" to "x"), root).expect(404, "USER_NOT_FOUND")
 	}
 
 	private fun price(grade: String, place: String, one: Any = 180) =
@@ -171,7 +172,7 @@ class TeacherReviewTests {
 		id(api.call("POST", "/api/centers", mapOf("name" to " El Nour Center ", "address" to "Nasr City", "lat" to 30.05, "lng" to 31.33), api.root()))
 	}
 	private val center by lazy { mapOf("place" to "CENTER", "centerIds" to listOf(centerId), "address" to "ignored", "maxDistanceKm" to 9) }
-	private val students = mapOf("place" to "STUDENT_HOME", "maxDistanceKm" to 5, "centerIds" to listOf(999999), "address" to "ignored")
+	private val students = mapOf("place" to "STUDENT_HOME", "maxDistanceKm" to 5, "centerIds" to listOf(UNKNOWN), "address" to "ignored")
 	private fun save(token: String, places: List<Any>, prices: List<Any>) =
 		api.call("PUT", PRICES, mapOf("places" to places, "prices" to prices), token)
 
@@ -185,7 +186,7 @@ class TeacherReviewTests {
 		save(token, listOf(students, center), listOf(price("PREP_3", "STUDENT_HOME", 260), price("PREP_3", "CENTER"), price("PREP_1", "CENTER"))).expect(200)
 		val saved = api.call("GET", PRICES, token = token).expect(200).body!!
 		assertEquals(
-			"""[{"place":"CENTER","centers":[{"id":$centerId,"name":"El Nour Center","address":"Nasr City","lat":30.05,"lng":31.33,"active":true,"media":[]}],"address":null,"maxDistanceKm":null},""" +
+			"""[{"place":"CENTER","centers":[{"id":"$centerId","name":"El Nour Center","address":"Nasr City","lat":30.05,"lng":31.33,"active":true,"media":[]}],"address":null,"maxDistanceKm":null},""" +
 				"""{"place":"STUDENT_HOME","centers":[],"address":null,"maxDistanceKm":5}]""", saved["places"].toString(),
 		)
 		assertEquals(listOf("PREP_1 CENTER 180", "PREP_3 CENTER 180", "PREP_3 STUDENT_HOME 260"),
@@ -310,7 +311,7 @@ class TeacherReviewTests {
 		assertEquals(saved, api.call("GET", PROFILE, token = token).body)
 		teach(listOf("MATH"), emptyList(), by = token).expect(403)
 		teach(listOf("MATH"), emptyList(), id = signUp("user").userId).expect(409, "NOT_A_TEACHER")
-		teach(listOf("MATH"), emptyList(), id = 999999).expect(404, "USER_NOT_FOUND")
+		teach(listOf("MATH"), emptyList(), id = UNKNOWN).expect(404, "USER_NOT_FOUND")
 	}
 
 	@Test
@@ -318,7 +319,7 @@ class TeacherReviewTests {
 		val teacher = teacher()
 		val token = teacher.access
 		val root = api.root()
-		fun unchecked() = api.call("GET", FILES, token = token).body!!.values().filter { it["checkedAt"].isNull }.map { it["id"].asLong() }
+		fun unchecked() = api.call("GET", FILES, token = token).body!!.values().filter { it["checkedAt"].isNull }.map { it["id"].uuid() }
 		listOf("PHOTO", "ID_FRONT", "ID_BACK").forEach { upload(token, it, image()).expect(201) }
 		assertEquals(3, unchecked().size)
 		approve(teacher.userId)
@@ -335,7 +336,7 @@ class TeacherReviewTests {
 		api.call("POST", check, token = token).expect(403)
 		assertFalse(api.call("POST", check, token = root).expect(200).body!!["checkedAt"].isNull)
 		assertTrue(unchecked().isEmpty())
-		api.call("POST", "/api/users/${teacher.userId + 1}/files/$certificate/check", token = root).expect(404, "FILE_NOT_FOUND")
+		api.call("POST", "/api/users/$UNKNOWN/files/$certificate/check", token = root).expect(404, "FILE_NOT_FOUND")
 		api.call("DELETE", "$FILES/$certificate", token = token).expect(200)
 	}
 
@@ -358,7 +359,7 @@ class TeacherReviewTests {
 		assertEquals(200, download(teacher.access, "$FILES/$file").status)
 		assertEquals(404, download(other, "$FILES/$file").status)
 		assertEquals(403, download(other, "/api/users/${teacher.userId}/files/$file").status)
-		assertEquals(404, download(api.root(), "/api/users/${teacher.userId + 1}/files/$file").status)
+		assertEquals(404, download(api.root(), "/api/users/$UNKNOWN/files/$file").status)
 		val parent = signUp("user").access
 		assertEquals(403, download(parent, FILES).status)
 		upload(parent, "PHOTO", image()).expect(403)
@@ -371,7 +372,7 @@ class TeacherReviewTests {
 		listOf("PHOTO", "ID_FRONT", "ID_BACK").forEach { upload(token, it, image()).expect(201) }
 		review(token).expect(200)
 		val files = api.call("GET", FILES, token = token).body!!.values()
-		val front = files.single { it["kind"].asString() == "ID_FRONT" }["id"].asLong()
+		val front = files.single { it["kind"].asString() == "ID_FRONT" }["id"].uuid()
 		val old = storedFile(front)
 		assertTrue(Files.exists(old))
 		upload(token, "PHOTO", image()).expect(201)
@@ -388,7 +389,7 @@ class TeacherReviewTests {
 		val removed = storedFile(certificates[0])
 		api.call("DELETE", "$FILES/${certificates[0]}", token = token).expect(200)
 		assertFalse(Files.exists(removed))
-		val photo = api.call("GET", FILES, token = token).body!!.values().single { it["kind"].asString() == "PHOTO" }["id"].asLong()
+		val photo = api.call("GET", FILES, token = token).body!!.values().single { it["kind"].asString() == "PHOTO" }["id"].uuid()
 		api.call("DELETE", "$FILES/$photo", token = token).expect(404, "FILE_NOT_FOUND")
 	}
 

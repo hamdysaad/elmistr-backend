@@ -14,10 +14,11 @@ import io.swagger.v3.oas.annotations.media.Schema
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.UUID
 
 /** The apps name a session after its dates. */
 data class SessionResponse(
-	val id: Long,
+	val id: UUID,
 	val startDate: LocalDate,
 	val endDate: LocalDate,
 	val status: SessionStatus,
@@ -28,8 +29,8 @@ data class SessionResponse(
 data class SessionDetailsResponse(val session: SessionResponse, val groups: List<GroupResponse>)
 
 data class GroupResponse(
-	val id: Long,
-	val sessionId: Long,
+	val id: UUID,
+	val sessionId: UUID,
 	val name: String,
 	val grade: String,
 	val place: TeachingPlace,
@@ -43,7 +44,7 @@ data class GroupResponse(
 	val price: PriceResponse?,
 )
 
-data class GroupCenter(val id: Long, val name: String)
+data class GroupCenter(val id: UUID, val name: String)
 
 /** `date` is null when it repeats every week. */
 data class SlotResponse(
@@ -59,7 +60,7 @@ data class GroupDetailsResponse(val group: GroupResponse, val students: List<Gro
 data class GroupStudentResponse(
 	val kind: StudentKind,
 	/** Of the user or of the child, depending on [kind]. */
-	val id: Long,
+	val id: UUID,
 	val fullName: String,
 	val grade: String?,
 	val paysFor: BookingLength,
@@ -78,7 +79,7 @@ data class NewStudentResponse(
 /** One of the teacher's students, and the group they are in. */
 data class SessionStudentResponse(
 	val kind: StudentKind,
-	val id: Long,
+	val id: UUID,
 	val fullName: String,
 	/** Null for a user who has not said what they study. */
 	val grade: String?,
@@ -97,9 +98,9 @@ data class StudyGroupResponse(
 	val pricePerSession: Int?,
 )
 
-data class SessionOption(val id: Long, val startDate: LocalDate, val endDate: LocalDate, val status: SessionStatus)
+data class SessionOption(val id: UUID, val startDate: LocalDate, val endDate: LocalDate, val status: SessionStatus)
 
-data class GroupOption(val id: Long, val name: String)
+data class GroupOption(val id: UUID, val name: String)
 
 /** Counts only these [groups]. */
 fun TeachingSession.toResponse(groups: Collection<TeachingGroup> = this.groups) =

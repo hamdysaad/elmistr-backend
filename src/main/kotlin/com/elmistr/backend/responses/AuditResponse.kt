@@ -2,6 +2,7 @@ package com.elmistr.backend.responses
 
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
+import java.util.UUID
 
 data class AuditResponse(
 	val createdAt: Instant?,
@@ -12,4 +13,4 @@ data class AuditResponse(
 	val updatedBy: AuditPerson?,
 )
 
-data class AuditPerson(val id: Long, val fullName: String)
+data class AuditPerson(val id: UUID, val fullName: String)

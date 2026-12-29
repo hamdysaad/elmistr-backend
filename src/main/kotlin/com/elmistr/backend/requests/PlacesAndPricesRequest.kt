@@ -5,6 +5,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.Size
 import org.hibernate.validator.constraints.Range
+import java.util.UUID
 
 /** The whole screen: a place or price left out is removed. */
 data class PlacesAndPricesRequest(
@@ -18,7 +19,7 @@ data class PlacesAndPricesRequest(
 data class PlaceRequest(
 	val place: TeachingPlace,
 	/** Only for `CENTER`: all the centers the teacher belongs to, from `GET /api/centers/options`. */
-	val centerIds: Set<Long>?,
+	val centerIds: Set<UUID>?,
 	/** For `TEACHER_HOME`, and for `OTHER`, where it is required and describes the place, such as "Online". */
 	@field:Size(max = 300, message = "{validation.max}")
 	val address: String?,

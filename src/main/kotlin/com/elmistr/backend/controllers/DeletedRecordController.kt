@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.Locale
+import java.util.UUID
 
 @Tag(name = "Deleted records")
 @RestController
@@ -40,5 +41,5 @@ class DeletedRecordController(private val records: DeletedRecordService) : BaseC
 	)
 	@PostMapping("/{kind}/{id}/restore")
 	@PreAuthorize("hasAuthority('RECORD_RESTORE')")
-	fun restore(@PathVariable kind: DeletedKind, @PathVariable id: Long): BaseResponse<Void> = done { records.restore(kind, id) }
+	fun restore(@PathVariable kind: DeletedKind, @PathVariable id: UUID): BaseResponse<Void> = done { records.restore(kind, id) }
 }

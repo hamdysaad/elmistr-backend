@@ -16,6 +16,7 @@ import com.elmistr.backend.responses.toResponse
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 /** Where a teacher gives sessions, and what one costs for each grade there. */
 @Service
@@ -28,10 +29,10 @@ class PlacesAndPricesService(
 ) : BaseService() {
 
 	@Transactional(readOnly = true)
-	fun get(userId: Long): PlacesAndPricesResponse =
+	fun get(userId: UUID): PlacesAndPricesResponse =
 		respond(users.findByIdOrNull(userId).orNotFound(ErrorCode.USER_NOT_FOUND), prices.findByUserId(userId))
 
-	fun replace(userId: Long, request: PlacesAndPricesRequest): PlacesAndPricesResponse {
+	fun replace(userId: UUID, request: PlacesAndPricesRequest): PlacesAndPricesResponse {
 		val places = request.places.associateBy { it.place }
 		if (places.size != request.places.size) throw BadRequestException(ErrorCode.DUPLICATE_PLACE)
 		if (places[TeachingPlace.OTHER]?.let { it.address.clean() == null } == true) throw BadRequestException(ErrorCode.PLACE_NOT_DESCRIBED)
@@ -66,7 +67,7 @@ class PlacesAndPricesService(
 		prices.deleteAll(prices.findByUserId(user.requireId()).filter { it.place !in places })
 	}
 
-	fun removeOtherGrades(userId: Long, grades: Set<String>) =
+	fun removeOtherGrades(userId: UUID, grades: Set<String>) =
 		prices.deleteAll(prices.findByUserId(userId).filter { it.grade !in grades })
 
 	private fun change(price: TeacherPrice, to: PriceRequest) {
@@ -76,7 +77,7 @@ class PlacesAndPricesService(
 		price.fullYear = to.fullYear
 	}
 
-	private fun newPrice(userId: Long, from: PriceRequest) =
+	private fun newPrice(userId: UUID, from: PriceRequest) =
 		TeacherPrice(userId, from.grade, from.place, from.oneSession, from.severalSessions, from.term, from.fullYear)
 
 	private fun respond(user: User, prices: List<TeacherPrice>): PlacesAndPricesResponse {

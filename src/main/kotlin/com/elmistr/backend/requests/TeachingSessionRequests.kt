@@ -12,6 +12,7 @@ import org.hibernate.validator.constraints.Range
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.UUID
 
 data class CreateSessionRequest(val startDate: LocalDate, val endDate: LocalDate)
 
@@ -24,7 +25,7 @@ data class CreateGroupRequest(
 	val grade: String,
 	val place: TeachingPlace,
 	/** Only for `CENTER`: one of the teacher's centers. Can be left out by a teacher who has only one. */
-	val centerId: Long?,
+	val centerId: UUID?,
 	/** 1 for a private student. */
 	@field:Range(min = 1, max = 500, message = "{validation.range}")
 	val seats: Int,
@@ -38,7 +39,7 @@ data class UpdateGroupRequest(
 	val name: String?,
 	val grade: String?,
 	val place: TeachingPlace?,
-	val centerId: Long?,
+	val centerId: UUID?,
 	@field:Range(min = 1, max = 500, message = "{validation.range}")
 	val seats: Int?,
 	@field:Valid @field:Size(min = 1, max = 50, message = "{validation.invalid}")
@@ -62,7 +63,7 @@ data class GroupStudentsRequest(
 	val students: List<StudentReference>,
 )
 
-data class StudentReference(val kind: StudentKind, val id: Long)
+data class StudentReference(val kind: StudentKind, val id: UUID)
 
 /** For a student who joined the teacher outside the app. */
 data class NewStudentRequest(

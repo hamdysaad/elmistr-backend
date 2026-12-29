@@ -35,15 +35,15 @@ class TestDataTests {
 		assertEquals(2, total("/api/children?search=hassan"))
 		val found = get("/api/children?grade=SEC_3&sort=name").expect(200).body!!["items"]
 		assertEquals(listOf("Adam"), found.values().map { it["firstName"].asString() })
-		val child = get("/api/children/${found[0]["id"].asLong()}").expect(200).body!!
+		val child = get("/api/children/${found[0]["id"].uuid()}").expect(200).body!!
 		assertEquals(found[0], child)
 		assertEquals("Mervat Selim", child["user"]["fullName"].asString())
 		assertEquals("GUARDIAN" to false, child["user"]["relation"].asString() to child["user"]["invited"].asBoolean())
 		assertEquals(true, get("/api/children?search=yed").expect(200).body!!["items"][0]["user"]["invited"].asBoolean())
-		assertEquals(2 to 1, get("/api/children/${child["id"].asLong()}/memberships").expect(200).body!!.let { it["teachers"].size() to it["centers"].size() })
+		assertEquals(2 to 1, get("/api/children/${child["id"].uuid()}/memberships").expect(200).body!!.let { it["teachers"].size() to it["centers"].size() })
 		val nile = get("/api/centers?search=nile").expect(200).body!!["items"][0]
 		assertEquals(listOf(2, 3), listOf(nile["media"].size(), nile["studentCount"].asInt()))
-		fun teacher(number: Int) = get("/api/users?search=teacher$number@example.com").expect(200).body!!["items"][0]["id"].asLong()
+		fun teacher(number: Int) = get("/api/users?search=teacher$number@example.com").expect(200).body!!["items"][0]["id"].uuid()
 		fun sessions(number: Int) = get("/api/users/${teacher(number)}/sessions").expect(200).body!!.values()
 			.map { listOf(it["status"].asString(), it["groupCount"].asInt(), it["studentCount"].asInt()) }
 		assertEquals(listOf(listOf("OPEN", 6, 6), listOf("SAVED", 1, 1)), sessions(1))
@@ -51,7 +51,7 @@ class TestDataTests {
 		assertEquals(listOf(listOf("OPEN", 3, 2)), sessions(3))
 		assertEquals(listOf(listOf("OPEN", 0, 0), listOf("OPEN", 3, 2)), sessions(9))
 		val hala = teacher(1)
-		val current = get("/api/users/$hala/sessions").body!![0]["id"].asLong()
+		val current = get("/api/users/$hala/sessions").body!![0]["id"].uuid()
 		val slots = get("/api/users/$hala/sessions/$current").expect(200).body!!["groups"].values().associate { it["name"].asString() to it["slots"].size() }
 		assertEquals(listOf(14, 4, 8), listOf("Prep 3 Intensive", "Prep 1 A", "Prep 2 Exam revision").map { slots[it] })
 
@@ -64,11 +64,11 @@ class TestDataTests {
 		val second = api.call("POST", "/api/auth/login", mapOf("identifier" to "center2@example.com", "password" to "test-data-pass-1")).expect(200).access
 		assertEquals("سنتر النور", get("/api/me/center", second).expect(200).body!!["name"].asString())
 		assertEquals(3, get("/api/me/students", second).expect(200).body!!["totalItems"].asInt())
-		get("/api/children/999999").expect(404, "CHILD_NOT_FOUND")
+		get("/api/children/$UNKNOWN").expect(404, "CHILD_NOT_FOUND")
 		get("/api/children?sort=userId").expect(400, "INVALID_SORT")
 
 		val parent = api.call("POST", "/api/auth/login", mapOf("identifier" to "parent3@example.com", "password" to "test-data-pass-1")).expect(200)
 		get("/api/children", parent.access).expect(403)
-		get("/api/children/${child["id"].asLong()}", parent.access).expect(403)
+		get("/api/children/${child["id"].uuid()}", parent.access).expect(403)
 	}
 }

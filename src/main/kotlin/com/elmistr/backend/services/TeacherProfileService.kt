@@ -12,6 +12,7 @@ import com.elmistr.backend.responses.toTeacherProfile
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 /** What a teacher tells users about themselves. */
 @Service
@@ -24,10 +25,10 @@ class TeacherProfileService(
 ) : BaseService() {
 
 	@Transactional(readOnly = true)
-	fun get(userId: Long): TeacherProfileResponse =
+	fun get(userId: UUID): TeacherProfileResponse =
 		users.findByIdOrNull(userId).orNotFound(ErrorCode.USER_NOT_FOUND).toTeacherProfile(gradeService.positions())
 
-	fun update(userId: Long, request: UpdateTeacherProfileRequest): TeacherProfileResponse {
+	fun update(userId: UUID, request: UpdateTeacherProfileRequest): TeacherProfileResponse {
 		// Locked, so a price cannot be saved for a grade that is being removed.
 		val user = users.findLockedById(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
 		request.about?.let { user.about = it.trim().ifEmpty { null } }
@@ -37,7 +38,7 @@ class TeacherProfileService(
 		return user.toTeacherProfile(gradeService.positions())
 	}
 
-	fun updateTeachingByAdmin(actorId: Long, userId: Long, request: UpdateTeachingRequest): TeacherProfileResponse {
+	fun updateTeachingByAdmin(actorId: UUID, userId: UUID, request: UpdateTeachingRequest): TeacherProfileResponse {
 		val user = users.findLockedById(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
 		userService.requireMayEdit(actorId, user)
 		if (RoleName.TEACHER !in user.roleNames()) throw ConflictException(ErrorCode.NOT_A_TEACHER)

@@ -42,6 +42,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.multipart.MultipartFile
 import java.time.Duration
+import java.util.UUID
 
 @Tag(name = "Centers", description = "Sort by `name` (the default), `teacherCount` or `createdAt`.")
 @RestController
@@ -69,20 +70,20 @@ class CenterController(
 	)
 	@PutMapping("/{id}/status")
 	@PreAuthorize("hasAuthority('CENTER_STATUS_UPDATE')")
-	fun updateStatus(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: UpdateCenterStatusRequest): BaseResponse<CenterResponse> =
+	fun updateStatus(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: UpdateCenterStatusRequest): BaseResponse<CenterResponse> =
 		ok(centers.updateStatus(jwt.userId, id, request.active))
 
 	@Operation(summary = "Delete", description = "Only while no teacher, student or group belongs to it. Also suspends its accounts. Its images and videos can no longer be seen. Otherwise deactivate it.")
 	@DeleteMapping("/{id}")
 	@PreAuthorize("hasAuthority('CENTER_DELETE')")
-	fun delete(@PathVariable id: Long): BaseResponse<Void> = done { centers.delete(id) }
+	fun delete(@PathVariable id: UUID): BaseResponse<Void> = done { centers.delete(id) }
 
 	@Operation(summary = "List the teachers of a center", description = "In order of name.")
 	@GetMapping("/{id}/teachers")
 	@PreAuthorize("hasAuthority('CENTER_READ') and hasAuthority('USER_READ')")
 	fun teachers(
 		@AuthenticationPrincipal jwt: Jwt,
-		@PathVariable id: Long,
+		@PathVariable id: UUID,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
 	): BaseResponse<PageResponse<UserResponse>> = ok(centers.teachers(jwt.userId, id, page, size))
@@ -90,20 +91,20 @@ class CenterController(
 	@Operation(summary = "Add a teacher to a center", description = "A teacher can belong to many centers. Adding one twice changes nothing.")
 	@PutMapping("/{id}/teachers/{teacherId}")
 	@PreAuthorize("hasAuthority('CENTER_TEACHER_UPDATE')")
-	fun addTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable teacherId: Long): BaseResponse<Void> =
+	fun addTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable teacherId: UUID): BaseResponse<Void> =
 		done { centers.addTeacher(jwt.userId, id, teacherId) }
 
 	@Operation(summary = "Remove a teacher from a center", description = "The teacher's prices are kept.")
 	@DeleteMapping("/{id}/teachers/{teacherId}")
 	@PreAuthorize("hasAuthority('CENTER_TEACHER_UPDATE')")
-	fun removeTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable teacherId: Long): BaseResponse<Void> =
+	fun removeTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable teacherId: UUID): BaseResponse<Void> =
 		done { centers.removeTeacher(jwt.userId, id, teacherId) }
 
 	@Operation(summary = "List the students of a center", description = "Users and children, in order of name.")
 	@GetMapping("/{id}/students")
 	@PreAuthorize("hasAuthority('CENTER_READ') and hasAuthority('MEMBERSHIP_READ')")
 	fun students(
-		@PathVariable id: Long,
+		@PathVariable id: UUID,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
 	): BaseResponse<PageResponse<StudentResponse>> = ok(memberships.studentsOfCenter(id, page, size))
@@ -111,7 +112,7 @@ class CenterController(
 	@Operation(summary = "List the accounts of a center", description = "The people who sign in for it.")
 	@GetMapping("/{id}/accounts")
 	@PreAuthorize("hasAuthority('CENTER_ACCOUNT_READ')")
-	fun accounts(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<List<UserResponse>> = ok(centers.accounts(jwt.userId, id))
+	fun accounts(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<List<UserResponse>> = ok(centers.accounts(jwt.userId, id))
 
 	@Operation(
 		summary = "Add an account to a center",
@@ -121,7 +122,7 @@ class CenterController(
 	@PostMapping("/{id}/accounts")
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasAuthority('CENTER_ACCOUNT_CREATE')")
-	fun addAccount(@PathVariable id: Long, @Valid @RequestBody request: CreateCenterAccountRequest): BaseResponse<UserResponse> =
+	fun addAccount(@PathVariable id: UUID, @Valid @RequestBody request: CreateCenterAccountRequest): BaseResponse<UserResponse> =
 		ok(centers.addAccount(id, request))
 
 	@Operation(
@@ -131,7 +132,7 @@ class CenterController(
 	@PutMapping("/{id}/accounts/{accountId}/password")
 	@PreAuthorize("hasAuthority('CENTER_ACCOUNT_PASSWORD')")
 	fun resetAccountPassword(
-		@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable accountId: Long, @Valid @RequestBody request: SetPasswordRequest,
+		@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable accountId: UUID, @Valid @RequestBody request: SetPasswordRequest,
 	): BaseResponse<Void> = done { centers.resetAccountPassword(jwt.userId, id, accountId, request.password) }
 
 	@Operation(
@@ -141,12 +142,12 @@ class CenterController(
 	@PostMapping("/{id}/media", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasAuthority('CENTER_MEDIA_UPDATE')")
-	fun addMedia(@PathVariable id: Long, @RequestPart file: MultipartFile): BaseResponse<CenterMediaResponse> = ok(media.upload(id, file, file.size))
+	fun addMedia(@PathVariable id: UUID, @RequestPart file: MultipartFile): BaseResponse<CenterMediaResponse> = ok(media.upload(id, file, file.size))
 
 	@Operation(summary = "Download an image or video of a center", description = "For anyone signed in. Supports `Range`, so players can skip through a video.")
 	@GetMapping("/{id}/media/{mediaId}")
 	@PreAuthorize("isAuthenticated()")
-	fun readMedia(@PathVariable id: Long, @PathVariable mediaId: Long): ResponseEntity<Resource> {
+	fun readMedia(@PathVariable id: UUID, @PathVariable mediaId: UUID): ResponseEntity<Resource> {
 		val content = media.read(id, mediaId)
 		return ResponseEntity.ok()
 			.contentType(MediaType.parseMediaType(content.type))
@@ -158,5 +159,5 @@ class CenterController(
 	@Operation(summary = "Delete an image or video of a center")
 	@DeleteMapping("/{id}/media/{mediaId}")
 	@PreAuthorize("hasAuthority('CENTER_MEDIA_UPDATE')")
-	fun removeMedia(@PathVariable id: Long, @PathVariable mediaId: Long): BaseResponse<Void> = done { media.remove(id, mediaId) }
+	fun removeMedia(@PathVariable id: UUID, @PathVariable mediaId: UUID): BaseResponse<Void> = done { media.remove(id, mediaId) }
 }

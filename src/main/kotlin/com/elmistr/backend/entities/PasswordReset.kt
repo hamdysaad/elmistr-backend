@@ -2,13 +2,14 @@ package com.elmistr.backend.entities
 
 import jakarta.persistence.*
 import java.time.Instant
+import java.util.UUID
 
 /** A code sent to [phone]. Once the code is entered, [tokenHash] is set and that token can set a new password. */
 @Entity
 @Table(name = "password_resets")
 class PasswordReset(
 	@Column(nullable = false)
-	var userId: Long,
+	var userId: UUID,
 	@Column(nullable = false)
 	var phone: String,
 	@Column(nullable = false)

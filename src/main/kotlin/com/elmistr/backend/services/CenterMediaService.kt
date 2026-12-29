@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
+import java.util.UUID
 
 class MediaContent(val type: String, val resource: Resource)
 
@@ -37,7 +38,7 @@ class CenterMediaService(
 ) : TransactionalService(transaction) {
 
 	/** The content decides whether it is an image or a video. */
-	fun upload(centerId: Long, file: InputStreamSource, size: Long): CenterMediaResponse {
+	fun upload(centerId: UUID, file: InputStreamSource, size: Long): CenterMediaResponse {
 		val video = isMp4(file.inputStream.use { it.readNBytes(12) })
 		if (!video && size > MAX_FILE_BYTES) throw FileTooLargeException()
 		val image = if (video) null else cleanImage(file.inputStream.use { it.readAllBytes() })
@@ -56,10 +57,10 @@ class CenterMediaService(
 		}
 	}
 
-	fun read(centerId: Long, id: Long): MediaContent = find(centerId, id).let { MediaContent(it.contentType, storage.open(it.storageKey)) }
+	fun read(centerId: UUID, id: UUID): MediaContent = find(centerId, id).let { MediaContent(it.contentType, storage.open(it.storageKey)) }
 
 	@Transactional
-	fun remove(centerId: Long, id: Long) {
+	fun remove(centerId: UUID, id: UUID) {
 		val found = find(centerId, id)
 		media.delete(found)
 		storage.deleteAfterCommit(listOf(found.storageKey))
@@ -71,7 +72,7 @@ class CenterMediaService(
 		return Photos.clean(bytes, maxSide = 1600) ?: throw BadRequestException(ErrorCode.INVALID_MEDIA)
 	}
 
-	private fun find(centerId: Long, id: Long): CenterMedia = media.findByIdAndCenterId(id, centerId)?.takeIf { centers.existsById(centerId) }.orNotFound(ErrorCode.FILE_NOT_FOUND)
+	private fun find(centerId: UUID, id: UUID): CenterMedia = media.findByIdAndCenterId(id, centerId)?.takeIf { centers.existsById(centerId) }.orNotFound(ErrorCode.FILE_NOT_FOUND)
 
 	private companion object {
 		val MAX = mapOf(CenterMediaKind.IMAGE to 20L, CenterMediaKind.VIDEO to 5L)

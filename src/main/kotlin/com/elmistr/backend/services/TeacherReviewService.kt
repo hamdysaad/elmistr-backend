@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import com.elmistr.backend.exceptions.FileTooLargeException
 import com.elmistr.backend.services.files.MAX_FILE_BYTES
+import java.util.UUID
 
 /** The photo, ID and certificates a teacher sends before an admin approves them. */
 @Service
@@ -36,18 +37,18 @@ class TeacherReviewService(
 	private val placesAndPrices: PlacesAndPricesService,
 	transaction: TransactionTemplate,
 ) : TransactionalService(transaction) {
-	fun list(userId: Long): List<TeacherFileResponse> = files.findByUserIdOrderById(userId).map { it.toResponse() }
+	fun list(userId: UUID): List<TeacherFileResponse> = files.findByUserIdOrderById(userId).map { it.toResponse() }
 
-	fun listForAdmin(userId: Long): List<TeacherFileResponse> {
+	fun listForAdmin(userId: UUID): List<TeacherFileResponse> {
 		if (!users.existsById(userId)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
 		return list(userId)
 	}
 
 	/** Another teacher's file is "not found", so ids reveal nothing. */
-	fun read(userId: Long, id: Long): FileContent = find(userId, id).let { FileContent(it.contentType, storage.read(it.storageKey)) }
+	fun read(userId: UUID, id: UUID): FileContent = find(userId, id).let { FileContent(it.contentType, storage.read(it.storageKey)) }
 
 	/** Replaces the file of that kind. Certificates are added instead. */
-	fun upload(userId: Long, kind: TeacherFileKind, bytes: ByteArray): TeacherFileResponse {
+	fun upload(userId: UUID, kind: TeacherFileKind, bytes: ByteArray): TeacherFileResponse {
 		val content = check(kind, bytes)
 		val key = storage.save(content.bytes)
 		val replaced = mutableListOf<TeacherFile>()
@@ -74,7 +75,7 @@ class TeacherReviewService(
 	}
 
 	/** Only certificates: the photo and ID are required, so they can be replaced but not removed. */
-	fun removeCertificate(userId: Long, id: Long) {
+	fun removeCertificate(userId: UUID, id: UUID) {
 		val key = inTransaction {
 			val user = lock(userId)
 			val file = find(userId, id)
@@ -87,7 +88,7 @@ class TeacherReviewService(
 	}
 
 	@Transactional
-	fun requestReview(userId: Long, request: TeacherReviewRequest): UserResponse {
+	fun requestReview(userId: UUID, request: TeacherReviewRequest): UserResponse {
 		val user = lock(userId)
 		if (user.status != UserStatus.PENDING_APPROVAL) throw ConflictException(ErrorCode.ALREADY_APPROVED)
 		val sent = files.findByUserIdOrderById(userId).map { it.kind }
@@ -116,7 +117,7 @@ class TeacherReviewService(
 
 	/** For files added after the teacher was approved. Approving a teacher checks the others. */
 	@Transactional
-	fun markChecked(userId: Long, id: Long): TeacherFileResponse {
+	fun markChecked(userId: UUID, id: UUID): TeacherFileResponse {
 		val file = find(userId, id)
 		if (file.checkedAt == null) file.checkedAt = Instant.now()
 		return file.toResponse()
@@ -127,9 +128,9 @@ class TeacherReviewService(
 		if (kind != TeacherFileKind.PHOTO) user.reviewRequestedAt = null
 	}
 
-	private fun lock(userId: Long): User = users.findLockedById(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
+	private fun lock(userId: UUID): User = users.findLockedById(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
 
-	private fun find(userId: Long, id: Long): TeacherFile =
+	private fun find(userId: UUID, id: UUID): TeacherFile =
 		files.findByIdAndUserId(id, userId).orNotFound(ErrorCode.FILE_NOT_FOUND)
 
 	private companion object {

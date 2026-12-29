@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
 
 @Tag(name = "Audit")
 @RestController
@@ -26,7 +27,7 @@ class AuditController(private val audit: AuditService) : BaseController() {
 	)
 	@GetMapping("/{kind}/{id}")
 	@PreAuthorize("hasAuthority('AUDIT_READ')")
-	fun get(@PathVariable kind: AuditedKind, @PathVariable id: Long): BaseResponse<AuditResponse> = ok(audit.of(kind, id))
+	fun get(@PathVariable kind: AuditedKind, @PathVariable id: UUID): BaseResponse<AuditResponse> = ok(audit.of(kind, id))
 
 	@Operation(
 		summary = "Get the log of a user, child or center",
@@ -37,7 +38,7 @@ class AuditController(private val audit: AuditService) : BaseController() {
 	@PreAuthorize("hasAuthority('AUDIT_READ')")
 	fun log(
 		@PathVariable kind: AuditedKind,
-		@PathVariable id: Long,
+		@PathVariable id: UUID,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
 	): BaseResponse<PageResponse<AuditLogEntry>> = ok(audit.log(kind, id, page, size))

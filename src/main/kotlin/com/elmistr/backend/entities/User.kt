@@ -8,6 +8,7 @@ import jakarta.persistence.*
 import java.time.Instant
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import java.util.UUID
 
 @Entity
 @Table(name = "users")
@@ -92,7 +93,7 @@ class User(
 	override var studyCenters: MutableSet<Center> = mutableSetOf()
 
 	/** The center that someone with the CENTER role signs in for. Kept when that center is deleted, so restoring it brings its accounts back. */
-	var managedCenterId: Long? = null
+	var managedCenterId: UUID? = null
 
 	/** When a teacher sent their photo and ID to be checked. */
 	var reviewRequestedAt: Instant? = null

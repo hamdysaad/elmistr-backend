@@ -3,11 +3,12 @@ package com.elmistr.backend.responses
 import com.elmistr.backend.enums.Relation
 import com.elmistr.backend.enums.SchoolType
 import com.elmistr.backend.enums.StudentKind
+import java.util.UUID
 
 /** A student as their center sees them, so without phone numbers, emails or the other places they learn at. */
 data class CenterStudentResponse(
 	val kind: StudentKind,
-	val id: Long,
+	val id: UUID,
 	val fullName: String,
 	val grade: String?,
 	/** Only for a child, like the three below. */
@@ -23,4 +24,4 @@ data class CenterStudentResponse(
 )
 
 /** A teacher as their center sees them, so without contact details, documents or what they charge elsewhere. */
-data class CenterTeacherResponse(val id: Long, val fullName: String, val profile: TeacherProfileResponse, val prices: List<PriceResponse>)
+data class CenterTeacherResponse(val id: UUID, val fullName: String, val profile: TeacherProfileResponse, val prices: List<PriceResponse>)

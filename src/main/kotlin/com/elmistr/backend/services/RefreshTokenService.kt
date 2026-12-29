@@ -23,7 +23,7 @@ class RefreshTokenService(private val tokens: RefreshTokenRepository, private va
 	private val random = SecureRandom()
 
 	/** [replaced] is the token this one replaces, or null for a new sign-in. */
-	fun issue(userId: Long, deviceName: String?, replaced: RefreshToken? = null): Issued {
+	fun issue(userId: UUID, deviceName: String?, replaced: RefreshToken? = null): Issued {
 		val value = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
 		val now = Instant.now()
 		val sessionId = replaced?.sessionId ?: UUID.randomUUID().toString()
@@ -58,20 +58,20 @@ class RefreshTokenService(private val tokens: RefreshTokenRepository, private va
 		tokens.findByTokenHash(hash(value))?.let { tokens.revoke(it.requireId(), Instant.now()) }
 	}
 
-	fun revokeAll(userId: Long) {
+	fun revokeAll(userId: UUID) {
 		tokens.revokeAll(userId, Instant.now())
 	}
 
-	fun revokeOthers(userId: Long, sessionId: String) {
+	fun revokeOthers(userId: UUID, sessionId: String) {
 		tokens.revokeOthers(userId, sessionId, Instant.now())
 	}
 
-	fun devices(userId: Long, currentSessionId: String): List<DeviceResponse> =
+	fun devices(userId: UUID, currentSessionId: String): List<DeviceResponse> =
 		tokens.findByUserIdAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(userId, Instant.now()).map {
 			DeviceResponse(it.sessionId, it.deviceName, it.signedInAt, it.createdAt, current = it.sessionId == currentSessionId)
 		}
 
-	fun signOutDevice(userId: Long, sessionId: String) {
+	fun signOutDevice(userId: UUID, sessionId: String) {
 		if (tokens.revokeSession(userId, sessionId, Instant.now()) == 0) throw NotFoundException(ErrorCode.DEVICE_NOT_FOUND)
 	}
 

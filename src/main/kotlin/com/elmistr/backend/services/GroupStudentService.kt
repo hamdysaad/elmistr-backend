@@ -28,6 +28,7 @@ import org.springframework.core.task.TaskExecutor
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.UUID
 
 /** Who is in a teacher's groups. A student is in at most one group of a session. */
 @Service
@@ -44,7 +45,7 @@ class GroupStudentService(
 ) : TransactionalService(transaction) {
 
 	/** Someone who is in another group of the session moves here, and keeps how they pay. */
-	fun replace(teacherId: Long, groupId: Long, request: GroupStudentsRequest): GroupDetailsResponse = inTransaction {
+	fun replace(teacherId: UUID, groupId: UUID, request: GroupStudentsRequest): GroupDetailsResponse = inTransaction {
 		val group = groupService.findOpen(teacherId, groupId)
 		val wanted = request.students.toSet()
 		group.students.removeIf { seat -> wanted.none { seat.isFor(it.kind, it.id) } }
@@ -62,7 +63,7 @@ class GroupStudentService(
 	 *
 	 * The answer is the same whether or not the number had an account, because a teacher must not find out who uses the app.
 	 */
-	fun add(teacherId: Long, groupId: Long, request: NewStudentRequest, language: String): NewStudentResponse {
+	fun add(teacherId: UUID, groupId: UUID, request: NewStudentRequest, language: String): NewStudentResponse {
 		val phone = Identifiers.phone(request.parentPhone)
 		var teacherName = ""
 		val response = inTransaction {
@@ -91,7 +92,7 @@ class GroupStudentService(
 		return response
 	}
 
-	fun update(teacherId: Long, groupId: Long, kind: StudentKind, id: Long, request: UpdateGroupStudentRequest): GroupStudentResponse = inTransaction {
+	fun update(teacherId: UUID, groupId: UUID, kind: StudentKind, id: UUID, request: UpdateGroupStudentRequest): GroupStudentResponse = inTransaction {
 		val group = groupService.findOpen(teacherId, groupId)
 		val seat = group.students.find { it.isFor(kind, id) }.orNotFound(ErrorCode.NOT_YOUR_STUDENT)
 		request.paysFor?.let { seat.paysFor = it }
@@ -100,14 +101,14 @@ class GroupStudentService(
 	}
 
 	/** They only leave the group, and stay a student of the teacher. */
-	fun remove(teacherId: Long, groupId: Long, kind: StudentKind, id: Long) {
+	fun remove(teacherId: UUID, groupId: UUID, kind: StudentKind, id: UUID) {
 		inTransaction {
 			val group = groupService.findOpen(teacherId, groupId)
 			if (!group.students.removeIf { it.isFor(kind, id) }) throw NotFoundException(ErrorCode.NOT_YOUR_STUDENT)
 		}
 	}
 
-	private fun findOwn(teacherId: Long, kind: StudentKind, id: Long): Student {
+	private fun findOwn(teacherId: UUID, kind: StudentKind, id: UUID): Student {
 		val student: Student? = if (kind == StudentKind.CHILD) children.findSharedById(id) else users.findByIdOrNull(id)
 		return student?.takeIf { found -> found.teachers.any { it.id == teacherId } }.orNotFound(ErrorCode.NOT_YOUR_STUDENT)
 	}

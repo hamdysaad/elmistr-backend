@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import java.util.UUID
 
 /** Receives the WhatsApp codes and invitations in tests. */
 class FakeSender : CodeSender, InvitationSender {
@@ -50,6 +51,11 @@ object Unique {
 	fun phone() = "+20109%07d".format(counter.incrementAndGet())
 }
 
+/** An id that nothing has. */
+val UNKNOWN: UUID = UUID.fromString("00000000-0000-7000-8000-000000000000")
+
+fun JsonNode.uuid(): UUID = UUID.fromString(asString())
+
 /**
  * Checks that an answer has the shape of `BaseResponse`, and returns what was asked for: null when there is nothing.
  * An error, or an answer that is only a message, is returned whole.
@@ -70,7 +76,7 @@ class Reply(val status: Int, val body: JsonNode?) {
 	val code get() = body?.get("code")?.asString()
 	val access get() = body!!["tokens"]["accessToken"].asString()
 	val refresh get() = body!!["tokens"]["refreshToken"].asString()
-	val userId get() = (body!!["user"] ?: body)["id"].asLong()
+	val userId get() = (body!!["user"] ?: body)["id"].uuid()
 
 	fun expect(status: Int, code: String? = null): Reply {
 		assertEquals(status, this.status, "body: $body")
@@ -97,11 +103,11 @@ class ApiClient(private val mvc: MockMvc, private val json: JsonMapper) {
 		mapOf("firstName" to "Test", "lastName" to "User", "email" to email, "phone" to phone, "password" to password, "roles" to listOf(role)), token,
 	)
 
-	fun createCenter(name: String, token: String = root()): Long = call(
+	fun createCenter(name: String, token: String = root()): UUID = call(
 		"POST", "/api/centers", mapOf("name" to name, "address" to "1 Test Street", "lat" to 30, "lng" to 31), token,
-	).expect(201).body!!["id"].asLong()
+	).expect(201).body!!["id"].uuid()
 
-	fun createCenterAccount(centerId: Long, email: String?, token: String = root()) = call(
+	fun createCenterAccount(centerId: UUID, email: String?, token: String = root()) = call(
 		"POST", "/api/centers/$centerId/accounts",
 		mapOf("firstName" to "Center", "lastName" to "Desk", "email" to email, "password" to PASSWORD), token,
 	)

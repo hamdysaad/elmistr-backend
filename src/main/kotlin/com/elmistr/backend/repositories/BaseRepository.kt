@@ -5,10 +5,11 @@ import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor
 import org.springframework.data.repository.NoRepositoryBean
+import java.util.UUID
 
 /** For entities with a filtered list, see CrudService. */
 @NoRepositoryBean
-interface BaseRepository<Entity : BaseEntity> : JpaRepository<Entity, Long>, JpaSpecificationExecutor<Entity>
+interface BaseRepository<Entity : BaseEntity> : JpaRepository<Entity, UUID>, JpaSpecificationExecutor<Entity>
 
 /** Matches everything when [value] is null, which is how a filter is left out. */
 fun <Entity : Any> hasValue(field: String, value: Any?) = Specification<Entity> { root, _, cb ->

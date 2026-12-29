@@ -2,9 +2,10 @@ package com.elmistr.backend.responses
 
 import com.elmistr.backend.entities.Child
 import com.elmistr.backend.enums.SchoolType
+import java.util.UUID
 
 data class ChildResponse(
-	val id: Long,
+	val id: UUID,
 	val firstName: String,
 	val lastName: String,
 	val grade: String,

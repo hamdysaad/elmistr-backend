@@ -19,6 +19,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | `Authorization` | `Bearer <accessToken>` on every call that is not public |
 | `Accept-Language` | `ar` or `en`. Changes `message`, and the names of grades and subjects |
 | Dates | `2028-09-16`. Lesson times are Egypt time, and other times are UTC |
+| Ids | UUIDs, sent as text. Treat them as unknown text: do not count with them or read a time from them |
 | Phone numbers | `01012345678` or with the country code. Answers have the country code |
 
 **Base response.** Every answer has the same five fields, except a file download.
@@ -52,9 +53,9 @@ An error in the fields:
   "message": "Some fields are not valid",
   "data": null,
   "errors": {
+    "acceptTerms": "must be accepted to create an account",
     "firstName": "is required",
-    "password": "must be at least 8 characters with a number, and not too long",
-    "acceptTerms": "must be accepted to create an account"
+    "password": "must be at least 8 characters with a number, and not too long"
   }
 }
 ```
@@ -480,7 +481,7 @@ Content-Type: application/json
   "firstName": "Mariam",
   "lastName": "Adel",
   "phone": "+201090000001",
-  "code": "986617",
+  "code": "848855",
   "subjects": [
     "MATH"
   ],
@@ -501,7 +502,7 @@ Status 201: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": 25,
+      "id": "01a2c414-59b5-74b4-b0a0-124f0ebc4d30",
       "firstName": "Mariam",
       "lastName": "Adel",
       "fullName": "Mariam Adel",
@@ -528,8 +529,8 @@ Status 201: `data` is [AuthResponse](#authresponse).
       "managedCenterId": null,
       "reviewRequestedAt": null,
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-29T22:55:31.582171Z",
-      "createdAt": "2026-12-29T22:55:31.583400Z"
+      "passwordChangedAt": "2026-12-29T23:13:17.748112Z",
+      "createdAt": "2026-12-29T23:13:17.749318Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -604,7 +605,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": 2,
+      "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
       "firstName": "Hala",
       "lastName": "Mostafa",
       "fullName": "Hala Mostafa",
@@ -633,10 +634,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "STUDENT_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-29T22:55:29.551829Z",
+      "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-29T22:55:29.412823Z",
-      "createdAt": "2026-12-29T22:55:29.415061Z"
+      "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
+      "createdAt": "2026-12-29T23:13:15.454852Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -693,7 +694,7 @@ Content-Type: application/json
 
 {
   "phone": "+447700900101",
-  "code": "831713",
+  "code": "009191",
   "deviceName": "iPhone 17"
 }
 ```
@@ -709,7 +710,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": 3,
+      "id": "01a2c414-5183-7343-8bcc-8b6aa56138e3",
       "firstName": "طارق",
       "lastName": "فؤاد",
       "fullName": "طارق فؤاد",
@@ -737,10 +738,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "TEACHER_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-29T22:55:29.677074Z",
+      "reviewRequestedAt": "2026-12-29T23:13:15.717046Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-29T22:55:29.612368Z",
-      "createdAt": "2026-12-29T22:55:29.614606Z"
+      "passwordChangedAt": "2026-12-29T23:13:15.648635Z",
+      "createdAt": "2026-12-29T23:13:15.651222Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -810,7 +811,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": 2,
+      "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
       "firstName": "Hala",
       "lastName": "Mostafa",
       "fullName": "Hala Mostafa",
@@ -839,10 +840,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "STUDENT_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-29T22:55:29.551829Z",
+      "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-29T22:55:29.412823Z",
-      "createdAt": "2026-12-29T22:55:29.415061Z"
+      "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
+      "createdAt": "2026-12-29T23:13:15.454852Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -1000,7 +1001,7 @@ Content-Type: application/json
 
 {
   "identifier": "+201090000001",
-  "code": "184970"
+  "code": "388854"
 }
 ```
 
@@ -1222,7 +1223,7 @@ Status 200: `data` is a [page](#page) of [CenterOption](#centeroption).
   "data": {
     "items": [
       {
-        "id": 1,
+        "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
         "name": "Nile Learning Center",
         "address": "12 Tahrir Street, Dokki, Giza",
         "lat": 30.0385,
@@ -1230,18 +1231,18 @@ Status 200: `data` is a [page](#page) of [CenterOption](#centeroption).
         "active": true,
         "media": [
           {
-            "id": 1,
+            "id": "01a2c414-5055-7c00-9db6-2c1742b9f6aa",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 22204,
-            "uploadedAt": "2026-12-29T22:55:29.313708Z"
+            "sizeBytes": 21753,
+            "uploadedAt": "2026-12-29T23:13:15.349457Z"
           },
           {
-            "id": 2,
+            "id": "01a2c414-507c-72cc-b3e3-1fab400b4fcb",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 22075,
-            "uploadedAt": "2026-12-29T22:55:29.354079Z"
+            "sizeBytes": 21701,
+            "uploadedAt": "2026-12-29T23:13:15.388096Z"
           }
         ]
       }
@@ -1299,7 +1300,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 2,
+    "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1328,10 +1329,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T22:55:29.551829Z",
+    "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T22:55:29.412823Z",
-    "createdAt": "2026-12-29T22:55:29.415061Z"
+    "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
+    "createdAt": "2026-12-29T23:13:15.454852Z"
   },
   "errors": {}
 }
@@ -1384,7 +1385,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 2,
+    "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1413,10 +1414,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T22:55:29.551829Z",
+    "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T22:55:29.412823Z",
-    "createdAt": "2026-12-29T22:55:29.415061Z"
+    "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
+    "createdAt": "2026-12-29T23:13:15.454852Z"
   },
   "errors": {}
 }
@@ -1526,7 +1527,7 @@ Content-Type: application/json
 
 {
   "phone": "+201090000009",
-  "code": "777727"
+  "code": "383308"
 }
 ```
 
@@ -1540,7 +1541,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 2,
+    "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1569,10 +1570,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T22:55:29.551829Z",
+    "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T22:55:29.412823Z",
-    "createdAt": "2026-12-29T22:55:29.415061Z"
+    "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
+    "createdAt": "2026-12-29T23:13:15.454852Z"
   },
   "errors": {}
 }
@@ -1688,10 +1689,10 @@ Status 200: `data` is a list of [DeviceResponse](#deviceresponse).
   "message": null,
   "data": [
     {
-      "id": "8a165cb2-3c30-4fd3-b345-cb95d266ae6d",
+      "id": "2c4b058f-1141-43d3-9e70-d4e765b45e17",
       "name": "iPhone 17",
-      "signedInAt": "2026-12-29T22:55:31.901400Z",
-      "lastUsedAt": "2026-12-29T22:55:31.909102Z",
+      "signedInAt": "2026-12-29T23:13:18.070817Z",
+      "lastUsedAt": "2026-12-29T23:13:18.077935Z",
       "current": true
     }
   ],
@@ -1718,7 +1719,7 @@ Any signed-in account. It loses access within 15 minutes, when its access token 
 | `id` | path | text | yes |  |
 
 ```http
-DELETE /api/me/devices/8f82e7c1-e140-4501-b0d6-ffe2a36c99d8
+DELETE /api/me/devices/ed394b77-cf89-4225-adad-5fac2a89945f
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -1795,7 +1796,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 2,
+    "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1824,10 +1825,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T22:55:29.551829Z",
+    "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T22:55:29.412823Z",
-    "createdAt": "2026-12-29T22:55:29.415061Z"
+    "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
+    "createdAt": "2026-12-29T23:13:15.454852Z"
   },
   "errors": {}
 }
@@ -2008,7 +2009,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": 1,
+            "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -2016,23 +2017,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": 1,
+                "id": "01a2c414-5055-7c00-9db6-2c1742b9f6aa",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22204,
-                "uploadedAt": "2026-12-29T22:55:29.313708Z"
+                "sizeBytes": 21753,
+                "uploadedAt": "2026-12-29T23:13:15.349457Z"
               },
               {
-                "id": 2,
+                "id": "01a2c414-507c-72cc-b3e3-1fab400b4fcb",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22075,
-                "uploadedAt": "2026-12-29T22:55:29.354079Z"
+                "sizeBytes": 21701,
+                "uploadedAt": "2026-12-29T23:13:15.388096Z"
               }
             ]
           },
           {
-            "id": 2,
+            "id": "01a2c414-559d-70d9-a0ab-02b1cad6f1b3",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -2040,18 +2041,18 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": 3,
+                "id": "01a2c414-55b1-72b4-8b2d-5ffac4811458",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22433,
-                "uploadedAt": "2026-12-29T22:55:30.693077Z"
+                "sizeBytes": 22624,
+                "uploadedAt": "2026-12-29T23:13:16.721110Z"
               },
               {
-                "id": 4,
+                "id": "01a2c414-55c5-7a8f-a292-3f7de08de2ae",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22837,
-                "uploadedAt": "2026-12-29T22:55:30.715920Z"
+                "sizeBytes": 22872,
+                "uploadedAt": "2026-12-29T23:13:16.741601Z"
               }
             ]
           }
@@ -2115,7 +2116,7 @@ Body:
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | yes |  |
-| `centerIds` | list of number | no | only for `CENTER` |
+| `centerIds` | list of UUID | no | only for `CENTER` |
 | `address` | text | no | up to 300 characters; only for `TEACHER_HOME` and `OTHER`; required for `OTHER` |
 | `maxDistanceKm` | number | no | 1 to 100; only for `STUDENT_HOME` |
 
@@ -2141,8 +2142,8 @@ Content-Type: application/json
     {
       "place": "CENTER",
       "centerIds": [
-        1,
-        2
+        "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+        "01a2c414-559d-70d9-a0ab-02b1cad6f1b3"
       ]
     },
     {
@@ -2186,7 +2187,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": 1,
+            "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -2194,23 +2195,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": 1,
+                "id": "01a2c414-5055-7c00-9db6-2c1742b9f6aa",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22204,
-                "uploadedAt": "2026-12-29T22:55:29.313708Z"
+                "sizeBytes": 21753,
+                "uploadedAt": "2026-12-29T23:13:15.349457Z"
               },
               {
-                "id": 2,
+                "id": "01a2c414-507c-72cc-b3e3-1fab400b4fcb",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22075,
-                "uploadedAt": "2026-12-29T22:55:29.354079Z"
+                "sizeBytes": 21701,
+                "uploadedAt": "2026-12-29T23:13:15.388096Z"
               }
             ]
           },
           {
-            "id": 2,
+            "id": "01a2c414-559d-70d9-a0ab-02b1cad6f1b3",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -2218,18 +2219,18 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": 3,
+                "id": "01a2c414-55b1-72b4-8b2d-5ffac4811458",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22433,
-                "uploadedAt": "2026-12-29T22:55:30.693077Z"
+                "sizeBytes": 22624,
+                "uploadedAt": "2026-12-29T23:13:16.721110Z"
               },
               {
-                "id": 4,
+                "id": "01a2c414-55c5-7a8f-a292-3f7de08de2ae",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22837,
-                "uploadedAt": "2026-12-29T22:55:30.715920Z"
+                "sizeBytes": 22872,
+                "uploadedAt": "2026-12-29T23:13:16.741601Z"
               }
             ]
           }
@@ -2317,19 +2318,19 @@ Status 200: `data` is a list of [TeacherFileResponse](#teacherfileresponse).
   "message": null,
   "data": [
     {
-      "id": 34,
+      "id": "01a2c414-59f1-7e5a-9a2a-cd3b78cf100f",
       "kind": "PHOTO",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-29T22:55:31.639386Z",
+      "uploadedAt": "2026-12-29T23:13:17.809849Z",
       "checkedAt": null
     },
     {
-      "id": 35,
+      "id": "01a2c414-59f9-7322-a05a-f8ca1cec157f",
       "kind": "ID_FRONT",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-29T22:55:31.648122Z",
+      "uploadedAt": "2026-12-29T23:13:17.817161Z",
       "checkedAt": null
     }
   ],
@@ -2353,10 +2354,10 @@ Needs `MY_DOCUMENTS_READ`. The only answer that is not the base response: the by
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/files/34
+GET /api/me/teacher/files/01a2c414-59f1-7e5a-9a2a-cd3b78cf100f
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2430,11 +2431,11 @@ Status 201: `data` is [TeacherFileResponse](#teacherfileresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 34,
+    "id": "01a2c414-59f1-7e5a-9a2a-cd3b78cf100f",
     "kind": "PHOTO",
     "contentType": "image/jpeg",
     "sizeBytes": 663,
-    "uploadedAt": "2026-12-29T22:55:31.639386Z",
+    "uploadedAt": "2026-12-29T23:13:17.809849Z",
     "checkedAt": null
   },
   "errors": {}
@@ -2474,10 +2475,10 @@ Needs `MY_DOCUMENTS_UPDATE`. The photo and ID can only be replaced.
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/files/37
+DELETE /api/me/teacher/files/01a2c414-59ff-7c6a-a38d-5a84a4bc9ed3
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2554,7 +2555,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 25,
+    "id": "01a2c414-59b5-74b4-b0a0-124f0ebc4d30",
     "firstName": "Mariam",
     "lastName": "Adel",
     "fullName": "Mariam Adel",
@@ -2582,10 +2583,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T22:55:31.680093Z",
+    "reviewRequestedAt": "2026-12-29T23:13:17.846403Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T22:55:31.582171Z",
-    "createdAt": "2026-12-29T22:55:31.583400Z"
+    "passwordChangedAt": "2026-12-29T23:13:17.748112Z",
+    "createdAt": "2026-12-29T23:13:17.749318Z"
   },
   "errors": {}
 }
@@ -2637,7 +2638,7 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
   "message": null,
   "data": [
     {
-      "id": 1,
+      "id": "01a2c414-5706-7fe7-810b-395da304129b",
       "startDate": "2026-09-30",
       "endDate": "2027-05-30",
       "status": "OPEN",
@@ -2645,7 +2646,7 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
       "studentCount": 6
     },
     {
-      "id": 2,
+      "id": "01a2c414-572a-7502-a3fd-1cb143c103e9",
       "startDate": "2025-09-30",
       "endDate": "2026-06-30",
       "status": "SAVED",
@@ -2700,7 +2701,7 @@ Status 201: `data` is [SessionResponse](#sessionresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 7,
+    "id": "01a2c414-5bc3-7147-9731-f10b52e3cd1e",
     "startDate": "2028-09-16",
     "endDate": "2029-06-30",
     "status": "OPEN",
@@ -2743,10 +2744,10 @@ Needs `MY_SESSIONS_READ`.
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/sessions/1
+GET /api/me/teacher/sessions/01a2c414-5706-7fe7-810b-395da304129b
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2762,7 +2763,7 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
   "message": null,
   "data": {
     "session": {
-      "id": 1,
+      "id": "01a2c414-5706-7fe7-810b-395da304129b",
       "startDate": "2026-09-30",
       "endDate": "2027-05-30",
       "status": "OPEN",
@@ -2771,13 +2772,13 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
     },
     "groups": [
       {
-        "id": 1,
-        "sessionId": 1,
+        "id": "01a2c414-570a-7431-a441-51b89cabf215",
+        "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
         "name": "Prep 3 A",
         "grade": "PREP_3",
         "place": "CENTER",
         "center": {
-          "id": 1,
+          "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
           "name": "Nile Learning Center"
         },
         "seats": 12,
@@ -2806,13 +2807,13 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
         }
       },
       {
-        "id": 2,
-        "sessionId": 1,
+        "id": "01a2c414-571f-7902-b1ce-2698b9259133",
+        "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
         "name": "Prep 2 B",
         "grade": "PREP_2",
         "place": "CENTER",
         "center": {
-          "id": 2,
+          "id": "01a2c414-559d-70d9-a0ab-02b1cad6f1b3",
           "name": "سنتر النور"
         },
         "seats": 10,
@@ -2876,7 +2877,7 @@ Needs `MY_SESSIONS_UPDATE`. Fields left out are not changed.
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 Body:
 
@@ -2886,7 +2887,7 @@ Body:
 | `endDate` | date `2028-09-16` | no |  |
 
 ```http
-PATCH /api/me/teacher/sessions/7
+PATCH /api/me/teacher/sessions/01a2c414-5bc3-7147-9731-f10b52e3cd1e
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -2907,7 +2908,7 @@ Status 200: `data` is [SessionResponse](#sessionresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 7,
+    "id": "01a2c414-5bc3-7147-9731-f10b52e3cd1e",
     "startDate": "2028-09-16",
     "endDate": "2029-06-15",
     "status": "OPEN",
@@ -2953,10 +2954,10 @@ Needs `MY_SESSIONS_UPDATE`.
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/sessions/7
+DELETE /api/me/teacher/sessions/01a2c414-5bc3-7147-9731-f10b52e3cd1e
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3007,7 +3008,7 @@ Needs `MY_SESSIONS_READ` and `MY_STUDENTS_READ`. To choose who goes in a group, 
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 | `search` | query | text | no |  |
 | `grade` | query | text | no |  |
 | `inGroup` | query | true or false | no |  |
@@ -3015,7 +3016,7 @@ Needs `MY_SESSIONS_READ` and `MY_STUDENTS_READ`. To choose who goes in a group, 
 | `size` | query | number | no | 20 |
 
 ```http
-GET /api/me/teacher/sessions/1/students?grade=PREP_3&page=0&size=50
+GET /api/me/teacher/sessions/01a2c414-5706-7fe7-810b-395da304129b/students?grade=PREP_3&page=0&size=50
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3033,21 +3034,21 @@ Status 200: `data` is a [page](#page) of [SessionStudentResponse](#sessionstuden
     "items": [
       {
         "kind": "CHILD",
-        "id": 10,
+        "id": "01a2c414-571c-71f3-8970-84d78e9e37f8",
         "fullName": "Habiba Nasser",
         "grade": "PREP_3",
         "group": {
-          "id": 1,
+          "id": "01a2c414-570a-7431-a441-51b89cabf215",
           "name": "Prep 3 A"
         }
       },
       {
         "kind": "CHILD",
-        "id": 13,
+        "id": "01a2c414-57af-72d9-86e3-af1ee4587e44",
         "fullName": "Laila Hazem",
         "grade": "PREP_3",
         "group": {
-          "id": 10,
+          "id": "01a2c414-57ab-793b-8d95-3ddf6600c167",
           "name": "Prep 3 Intensive"
         }
       }
@@ -3092,7 +3093,7 @@ Needs `MY_SESSIONS_UPDATE`. Its grade and place must be in the teacher's profile
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 Body:
 
@@ -3101,7 +3102,7 @@ Body:
 | `name` | text | yes | up to 100 characters |
 | `grade` | text | yes |  |
 | `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | yes |  |
-| `centerId` | number | no | only for `CENTER`; may be left out when the teacher has one center |
+| `centerId` | UUID | no | only for `CENTER`; may be left out when the teacher has one center |
 | `seats` | number | yes | 1 to 500 |
 | `slots` | list of `SlotRequest` | yes | at least one; at most 50 |
 
@@ -3115,7 +3116,7 @@ Body:
 | `minutes` | number | yes | 15 to 480 |
 
 ```http
-POST /api/me/teacher/sessions/1/groups
+POST /api/me/teacher/sessions/01a2c414-5706-7fe7-810b-395da304129b/groups
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3124,7 +3125,7 @@ Content-Type: application/json
   "name": "Prep 3 B",
   "grade": "PREP_3",
   "place": "CENTER",
-  "centerId": 1,
+  "centerId": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
   "seats": 12,
   "slots": [
     {
@@ -3146,13 +3147,13 @@ Status 201: `data` is [GroupResponse](#groupresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 17,
-    "sessionId": 1,
+    "id": "01a2c414-5bab-77ca-8c42-ce78a7d8a2c3",
+    "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
     "name": "Prep 3 B",
     "grade": "PREP_3",
     "place": "CENTER",
     "center": {
-      "id": 1,
+      "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
       "name": "Nile Learning Center"
     },
     "seats": 12,
@@ -3214,10 +3215,10 @@ Needs `MY_SESSIONS_READ`.
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/groups/1
+GET /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3233,13 +3234,13 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
   "message": null,
   "data": {
     "group": {
-      "id": 1,
-      "sessionId": 1,
+      "id": "01a2c414-570a-7431-a441-51b89cabf215",
+      "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
       "name": "Prep 3 A",
       "grade": "PREP_3",
       "place": "CENTER",
       "center": {
-        "id": 1,
+        "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
         "name": "Nile Learning Center"
       },
       "seats": 12,
@@ -3270,7 +3271,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
     "students": [
       {
         "kind": "CHILD",
-        "id": 10,
+        "id": "01a2c414-571c-71f3-8970-84d78e9e37f8",
         "fullName": "Habiba Nasser",
         "grade": "PREP_3",
         "paysFor": "FULL_YEAR",
@@ -3279,7 +3280,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
       },
       {
         "kind": "CHILD",
-        "id": 9,
+        "id": "01a2c414-5716-7604-9b93-b67806857caa",
         "fullName": "Omar Sayed",
         "grade": "PREP_3",
         "paysFor": "ONE_SESSION",
@@ -3322,7 +3323,7 @@ Needs `MY_SESSIONS_UPDATE`. Fields left out are not changed. When `slots` is sen
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 Body:
 
@@ -3331,7 +3332,7 @@ Body:
 | `name` | text | no | up to 100 characters |
 | `grade` | text | no |  |
 | `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
-| `centerId` | number | no | only for `CENTER` |
+| `centerId` | UUID | no | only for `CENTER` |
 | `seats` | number | no | 1 to 500 |
 | `slots` | list of `SlotRequest` | no | at least one; at most 50 |
 
@@ -3345,7 +3346,7 @@ Body:
 | `minutes` | number | yes | 15 to 480 |
 
 ```http
-PATCH /api/me/teacher/groups/17
+PATCH /api/me/teacher/groups/01a2c414-5bab-77ca-8c42-ce78a7d8a2c3
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3354,7 +3355,7 @@ Content-Type: application/json
   "name": "Prep 3 B",
   "grade": "PREP_3",
   "place": "CENTER",
-  "centerId": 1,
+  "centerId": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
   "seats": 10,
   "slots": [
     {
@@ -3376,13 +3377,13 @@ Status 200: `data` is [GroupResponse](#groupresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": 17,
-    "sessionId": 1,
+    "id": "01a2c414-5bab-77ca-8c42-ce78a7d8a2c3",
+    "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
     "name": "Prep 3 B",
     "grade": "PREP_3",
     "place": "CENTER",
     "center": {
-      "id": 1,
+      "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
       "name": "Nile Learning Center"
     },
     "seats": 10,
@@ -3446,10 +3447,10 @@ Needs `MY_SESSIONS_UPDATE`.
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/groups/17
+DELETE /api/me/teacher/groups/01a2c414-5bab-77ca-8c42-ce78a7d8a2c3
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3500,7 +3501,7 @@ Needs `MY_SESSIONS_UPDATE`. Send everyone: a student left out leaves the group. 
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 Body:
 
@@ -3513,10 +3514,10 @@ Body:
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `kind` | `USER` \| `CHILD` | yes |  |
-| `id` | number | yes |  |
+| `id` | UUID | yes |  |
 
 ```http
-PUT /api/me/teacher/groups/1/students
+PUT /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215/students
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3525,11 +3526,11 @@ Content-Type: application/json
   "students": [
     {
       "kind": "CHILD",
-      "id": 10
+      "id": "01a2c414-571c-71f3-8970-84d78e9e37f8"
     },
     {
       "kind": "CHILD",
-      "id": 9
+      "id": "01a2c414-5716-7604-9b93-b67806857caa"
     }
   ]
 }
@@ -3546,13 +3547,13 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
   "message": null,
   "data": {
     "group": {
-      "id": 1,
-      "sessionId": 1,
+      "id": "01a2c414-570a-7431-a441-51b89cabf215",
+      "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
       "name": "Prep 3 A",
       "grade": "PREP_3",
       "place": "CENTER",
       "center": {
-        "id": 1,
+        "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
         "name": "Nile Learning Center"
       },
       "seats": 12,
@@ -3583,7 +3584,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
     "students": [
       {
         "kind": "CHILD",
-        "id": 10,
+        "id": "01a2c414-571c-71f3-8970-84d78e9e37f8",
         "fullName": "Habiba Nasser",
         "grade": "PREP_3",
         "paysFor": "FULL_YEAR",
@@ -3592,7 +3593,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
       },
       {
         "kind": "CHILD",
-        "id": 9,
+        "id": "01a2c414-5716-7604-9b93-b67806857caa",
         "fullName": "Omar Sayed",
         "grade": "PREP_3",
         "paysFor": "ONE_SESSION",
@@ -3639,7 +3640,7 @@ Needs `MY_SESSIONS_UPDATE`. For a student who joined the teacher outside the app
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 
 Body:
 
@@ -3652,7 +3653,7 @@ Body:
 | `paidInCash` | true or false | no | left out means `false` |
 
 ```http
-POST /api/me/teacher/groups/1/students
+POST /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215/students
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3678,7 +3679,7 @@ Status 201: `data` is [NewStudentResponse](#newstudentresponse).
   "data": {
     "student": {
       "kind": "CHILD",
-      "id": 15,
+      "id": "01a2c414-5b96-7a97-a273-e1b35d771f94",
       "fullName": "Yara Hisham",
       "grade": "PREP_3",
       "paysFor": "ONE_SESSION",
@@ -3687,13 +3688,13 @@ Status 201: `data` is [NewStudentResponse](#newstudentresponse).
     },
     "invitationSent": true,
     "group": {
-      "id": 1,
-      "sessionId": 1,
+      "id": "01a2c414-570a-7431-a441-51b89cabf215",
+      "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
       "name": "Prep 3 A",
       "grade": "PREP_3",
       "place": "CENTER",
       "center": {
-        "id": 1,
+        "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
         "name": "Nile Learning Center"
       },
       "seats": 12,
@@ -3762,9 +3763,9 @@ Needs `MY_SESSIONS_UPDATE`. Fields left out are not changed.
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 | `kind` | path | `USER` \| `CHILD` | yes |  |
-| `studentId` | path | number | yes |  |
+| `studentId` | path | UUID | yes |  |
 
 Body:
 
@@ -3774,7 +3775,7 @@ Body:
 | `paidInCash` | true or false | no |  |
 
 ```http
-PATCH /api/me/teacher/groups/1/students/CHILD/10
+PATCH /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215/students/CHILD/01a2c414-571c-71f3-8970-84d78e9e37f8
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3796,7 +3797,7 @@ Status 200: `data` is [GroupStudentResponse](#groupstudentresponse).
   "message": null,
   "data": {
     "kind": "CHILD",
-    "id": 10,
+    "id": "01a2c414-571c-71f3-8970-84d78e9e37f8",
     "fullName": "Habiba Nasser",
     "grade": "PREP_3",
     "paysFor": "TERM",
@@ -3839,12 +3840,12 @@ Needs `MY_SESSIONS_UPDATE`. They stay a student of the teacher.
 
 | Parameter | In | Type | Required | Default |
 |---|---|---|---|---|
-| `id` | path | number | yes |  |
+| `id` | path | UUID | yes |  |
 | `kind` | path | `USER` \| `CHILD` | yes |  |
-| `studentId` | path | number | yes |  |
+| `studentId` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/groups/1/students/CHILD/10
+DELETE /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215/students/CHILD/01a2c414-571c-71f3-8970-84d78e9e37f8
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3921,7 +3922,7 @@ For example, status 404:
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `id` | number | no |  |
+| `id` | UUID | no |  |
 | `name` | text | no |  |
 | `address` | text | yes |  |
 | `lat` | number | yes |  |
@@ -3933,7 +3934,7 @@ For example, status 404:
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `id` | number | no |  |
+| `id` | UUID | no |  |
 | `firstName` | text | no |  |
 | `lastName` | text | no |  |
 | `fullName` | text | no |  |
@@ -3950,7 +3951,7 @@ For example, status 404:
 | `grade` | text | yes | The code of the grade a user studies in. Null if they do not study |
 | `subjects` | list of text | no | Only for teachers |
 | `teachingPlaces` | list of `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no | Only for teachers |
-| `managedCenterId` | number | yes | Only for center accounts: the center they sign in for |
+| `managedCenterId` | UUID | yes | Only for center accounts: the center they sign in for |
 | `reviewRequestedAt` | time in UTC | yes | null: not sent for review, or the documents changed since |
 | `rejectionReason` | text | yes | why an admin sent it back |
 | `passwordChangedAt` | time in UTC | yes |  |
@@ -3987,7 +3988,7 @@ For example, status 404:
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `id` | number | no |  |
+| `id` | UUID | no |  |
 | `kind` | `PHOTO` \| `ID_FRONT` \| `ID_BACK` \| `CERTIFICATE` | no |  |
 | `contentType` | text | no |  |
 | `sizeBytes` | number | no |  |
@@ -3998,7 +3999,7 @@ For example, status 404:
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `id` | number | no |  |
+| `id` | UUID | no |  |
 | `startDate` | date `2028-09-16` | no |  |
 | `endDate` | date `2028-09-16` | no |  |
 | `status` | `OPEN` \| `SAVED` | no | `SAVED` after its last day: read only |
@@ -4017,7 +4018,7 @@ For example, status 404:
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `kind` | `USER` \| `CHILD` | no |  |
-| `id` | number | no |  |
+| `id` | UUID | no |  |
 | `fullName` | text | no |  |
 | `grade` | text | yes | null when they have not said what they study |
 | `group` | [GroupOption](#groupoption) | yes | their group in this session, or null |
@@ -4026,8 +4027,8 @@ For example, status 404:
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `id` | number | no |  |
-| `sessionId` | number | no |  |
+| `id` | UUID | no |  |
+| `sessionId` | UUID | no |  |
 | `name` | text | no |  |
 | `grade` | text | no |  |
 | `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
@@ -4057,7 +4058,7 @@ For example, status 404:
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `kind` | `USER` \| `CHILD` | no |  |
-| `id` | number | no |  |
+| `id` | UUID | no |  |
 | `fullName` | text | no |  |
 | `grade` | text | yes |  |
 | `paysFor` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | no |  |
@@ -4077,7 +4078,7 @@ For example, status 404:
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `id` | number | no |  |
+| `id` | UUID | no |  |
 | `kind` | `IMAGE` \| `VIDEO` | no |  |
 | `contentType` | text | no |  |
 | `sizeBytes` | number | no |  |
@@ -4107,14 +4108,14 @@ For example, status 404:
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `id` | number | no |  |
+| `id` | UUID | no |  |
 | `name` | text | no |  |
 
 ### GroupCenter
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `id` | number | no |  |
+| `id` | UUID | no |  |
 | `name` | text | no |  |
 
 ### SlotResponse

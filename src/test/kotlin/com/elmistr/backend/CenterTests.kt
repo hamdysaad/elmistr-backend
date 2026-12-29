@@ -19,6 +19,7 @@ import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.test.assertContentEquals
 import kotlin.test.assertTrue
+import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -31,13 +32,13 @@ class CenterTests {
 	private val place = mapOf("lat" to 30.0444, "lng" to 31.2357)
 	private val admin by lazy { signIn("ADMIN").second }
 
-	private fun signIn(role: String): Pair<Long, String> {
+	private fun signIn(role: String): Pair<UUID, String> {
 		val email = Unique.email()
 		val id = api.createUser(role, email).expect(201).userId
 		return id to api.call("POST", "/api/auth/login", mapOf("identifier" to email, "password" to ApiClient.PASSWORD)).expect(200).access
 	}
-	private fun create(name: String, address: String = "1 Test Street"): Long =
-		api.call("POST", "/api/centers", mapOf("name" to name, "address" to address) + place, admin).expect(201).body!!["id"].asLong()
+	private fun create(name: String, address: String = "1 Test Street"): UUID =
+		api.call("POST", "/api/centers", mapOf("name" to name, "address" to address) + place, admin).expect(201).body!!["id"].uuid()
 	private fun names(path: String, token: String) = api.call("GET", path, token = token).expect(200).body!!["items"].values().map { it["name"].asString() }
 
 	@Test
@@ -72,7 +73,7 @@ class CenterTests {
 		assertEquals(setOf("lat", "lng"), errors.propertyNames().toSet())
 		api.call("PATCH", "/api/centers/$id", mapOf("lng" to -180.5), admin).expect(400, "VALIDATION_FAILED")
 
-		db.update("update centers set lat = null, lng = null where id = ?", id) // As before locations were added.
+		db.update("update centers set lat = null, lng = null where id = ?", "$id") // As before locations were added.
 		api.call("PATCH", "/api/centers/$id", mapOf("lat" to 30), admin).expect(400, "INVALID_LOCATION")
 		api.call("PATCH", "/api/centers/$id", mapOf("name" to "Still Located"), admin).expect(200)
 	}
@@ -96,12 +97,12 @@ class CenterTests {
 		assertEquals("VIDEO video/mp4 5012", "${clip["kind"].asString()} ${clip["contentType"].asString()} ${clip["sizeBytes"].asInt()}")
 		for (bad in listOf(video("qt  "), "<script>".toByteArray(), "%PDF-1.4".toByteArray(), ByteArray(0))) upload(id, bad).expect(400, "INVALID_MEDIA")
 		upload(id, image.copyOf(10 * 1024 * 1024 + 1)).expect(413, "FILE_TOO_LARGE")
-		upload(999999, image).expect(404, "CENTER_NOT_FOUND")
+		upload(UNKNOWN, image).expect(404, "CENTER_NOT_FOUND")
 		assertEquals(2, api.call("GET", "/api/centers/$id", token = admin).expect(200).body!!["media"].size())
 
 		// Anyone signed in can look, but only admins change them.
 		val user = signIn("USER").second
-		fun path(media: tools.jackson.databind.JsonNode, center: Long = id) = "/api/centers/$center/media/${media["id"].asLong()}"
+		fun path(media: tools.jackson.databind.JsonNode, center: UUID = id) = "/api/centers/$center/media/${media["id"].uuid()}"
 		fun read(path: String, range: String? = null) = mvc.perform(
 			get(path).header("Authorization", "Bearer $user").apply { range?.let { header("Range", it) } },
 		).andReturn().response
@@ -115,7 +116,7 @@ class CenterTests {
 		upload(id, image, user).expect(403)
 		api.call("DELETE", path(clip), token = user).expect(403)
 
-		fun files() = db.queryForList("select storage_key from center_media where center_id = ? order by id", String::class.java, id).map { Path.of("target/test-files", it!!) }
+		fun files() = db.queryForList("select storage_key from center_media where center_id = ? order by id", String::class.java, "$id").map { Path.of("target/test-files", it!!) }
 		val (pictureFile, clipFile) = files()
 		api.call("DELETE", path(clip), token = admin).expect(200)
 		assertTrue(Files.exists(pictureFile) && Files.notExists(clipFile))
@@ -142,7 +143,7 @@ class CenterTests {
 		fun member(method: String, center: Any, user: Any = teacherId, token: String = admin) = api.call(method, "/api/centers/$center/teachers/$user", token = token)
 		fun mine() = api.call("GET", places, token = teacher).expect(200).body!!["places"].values()
 			.flatMap { it["centers"].values() }.map { it["name"].asString() }
-		fun choose(vararg ids: Long) = api.call("PUT", places, mapOf("places" to listOf(mapOf("place" to "CENTER", "centerIds" to ids.toList())), "prices" to emptyList<Any>()), teacher)
+		fun choose(vararg ids: UUID) = api.call("PUT", places, mapOf("places" to listOf(mapOf("place" to "CENTER", "centerIds" to ids.toList())), "prices" to emptyList<Any>()), teacher)
 
 		member("PUT", second).expect(200)
 		member("PUT", first).expect(200)
@@ -150,7 +151,7 @@ class CenterTests {
 		assertEquals(listOf("Many A", "Many B"), mine())
 		assertEquals(1, api.call("GET", "/api/centers/$first", token = admin).body!!["teacherCount"].asInt())
 		val listed = api.call("GET", "/api/centers/$first/teachers", token = admin).expect(200).body!!
-		assertEquals(listOf(teacherId), listed["items"].values().map { it["id"].asLong() })
+		assertEquals(listOf(teacherId), listed["items"].values().map { it["id"].uuid() })
 		api.call("DELETE", "/api/centers/$first", token = admin).expect(409, "CENTER_IN_USE")
 
 		// The teacher chooses in the app. One that is switched off can be kept, but not newly chosen.
@@ -158,7 +159,7 @@ class CenterTests {
 		choose(first).expect(200)
 		assertEquals(listOf("Many A"), mine())
 		choose(first, third).expect(400, "INVALID_CENTER")
-		choose(first, 999999).expect(400, "INVALID_CENTER")
+		choose(first, UNKNOWN).expect(400, "INVALID_CENTER")
 		member("PUT", third).expect(400, "INVALID_CENTER")
 		assertEquals(listOf("Many A"), mine())
 
@@ -169,8 +170,8 @@ class CenterTests {
 		api.call("PUT", places, mapOf("places" to listOf(mapOf("place" to "TEACHER_HOME")), "prices" to emptyList<Any>()), teacher).expect(200)
 		assertEquals(0, api.call("GET", "/api/centers/$second", token = admin).body!!["teacherCount"].asInt())
 
-		member("PUT", 999999).expect(404, "CENTER_NOT_FOUND")
-		member("PUT", second, 999999).expect(404, "USER_NOT_FOUND")
+		member("PUT", UNKNOWN).expect(404, "CENTER_NOT_FOUND")
+		member("PUT", second, UNKNOWN).expect(404, "USER_NOT_FOUND")
 		member("PUT", second, signIn("USER").first).expect(409, "NOT_A_TEACHER")
 	}
 

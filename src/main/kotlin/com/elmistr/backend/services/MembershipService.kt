@@ -13,6 +13,7 @@ import com.elmistr.backend.repositories.CenterRepository
 import com.elmistr.backend.repositories.ChildRepository
 import com.elmistr.backend.repositories.GroupStudentRepository
 import com.elmistr.backend.repositories.UserRepository
+import com.elmistr.backend.repositories.getId
 import com.elmistr.backend.responses.MembershipsResponse
 import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.responses.StudentResponse
@@ -24,6 +25,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 /**
  * Which teachers and centers users and their children learn with. Each can have many.
@@ -42,18 +44,18 @@ class MembershipService(
 ) : BaseService() {
 
 	@Transactional(readOnly = true)
-	fun ofUser(id: Long): MembershipsResponse = users.findByIdOrNull(id).orNotFound(ErrorCode.USER_NOT_FOUND).toMemberships()
+	fun ofUser(id: UUID): MembershipsResponse = users.findByIdOrNull(id).orNotFound(ErrorCode.USER_NOT_FOUND).toMemberships()
 
 	@Transactional(readOnly = true)
-	fun ofChild(id: Long): MembershipsResponse = children.findByIdOrNull(id).orNotFound(ErrorCode.CHILD_NOT_FOUND).toMemberships()
+	fun ofChild(id: UUID): MembershipsResponse = children.findByIdOrNull(id).orNotFound(ErrorCode.CHILD_NOT_FOUND).toMemberships()
 
 	/** Another user's child is "not found". */
 	@Transactional(readOnly = true)
-	fun ofOwnChild(userId: Long, id: Long): MembershipsResponse =
+	fun ofOwnChild(userId: UUID, id: UUID): MembershipsResponse =
 		children.findByIdAndUserId(id, userId).orNotFound(ErrorCode.CHILD_NOT_FOUND).toMemberships()
 
 	/** Adding one twice changes nothing, even if the teacher has been suspended since. */
-	fun addTeacher(actorId: Long, kind: StudentKind, studentId: Long, teacherId: Long) {
+	fun addTeacher(actorId: UUID, kind: StudentKind, studentId: UUID, teacherId: UUID) {
 		val student = lock(actorId, kind, studentId)
 		val teacher = users.findByIdOrNull(teacherId).orNotFound(ErrorCode.USER_NOT_FOUND)
 		if (teacher in student.teachers) return
@@ -64,7 +66,7 @@ class MembershipService(
 	}
 
 	/** Also takes them out of the groups of that teacher, except in sessions that have ended. The records of the groups stay. */
-	fun removeTeacher(actorId: Long, kind: StudentKind, studentId: Long, teacherId: Long) {
+	fun removeTeacher(actorId: UUID, kind: StudentKind, studentId: UUID, teacherId: UUID) {
 		val student = lock(actorId, kind, studentId)
 		if (!student.teachers.removeIf { it.id == teacherId }) return
 		student.touch()
@@ -74,7 +76,7 @@ class MembershipService(
 		)
 	}
 
-	fun addCenter(actorId: Long, kind: StudentKind, studentId: Long, centerId: Long) {
+	fun addCenter(actorId: UUID, kind: StudentKind, studentId: UUID, centerId: UUID) {
 		val student = lock(actorId, kind, studentId)
 		val center = centers.findSharedByIdIn(setOf(centerId)).singleOrNull().orNotFound(ErrorCode.CENTER_NOT_FOUND)
 		if (center in student.studyCenters) return
@@ -83,34 +85,34 @@ class MembershipService(
 		student.touch()
 	}
 
-	fun removeCenter(actorId: Long, kind: StudentKind, studentId: Long, centerId: Long) {
+	fun removeCenter(actorId: UUID, kind: StudentKind, studentId: UUID, centerId: UUID) {
 		val student = lock(actorId, kind, studentId)
 		if (student.studyCenters.removeIf { it.id == centerId }) student.touch()
 	}
 
 	@Transactional(readOnly = true)
-	fun studentsOfTeacher(id: Long, page: Int, size: Int): PageResponse<StudentResponse> {
+	fun studentsOfTeacher(id: UUID, page: Int, size: Int): PageResponse<StudentResponse> {
 		if (!users.existsById(id)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
 		return students("teachers", "teacher_id", id, page, size)
 	}
 
 	@Transactional(readOnly = true)
-	fun studentsOfCenter(id: Long, page: Int, size: Int): PageResponse<StudentResponse> {
+	fun studentsOfCenter(id: UUID, page: Int, size: Int): PageResponse<StudentResponse> {
 		if (!centers.existsById(id)) throw NotFoundException(ErrorCode.CENTER_NOT_FOUND)
 		return students("centers", "center_id", id, page, size)
 	}
 
 	/** Its own, and those in groups that meet there until their session ends. With [teacherId], only the ones of that teacher. */
 	@Transactional(readOnly = true)
-	fun studentsAtCenter(id: Long, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: Long? = null): PageResponse<StudentResponse> =
+	fun studentsAtCenter(id: UUID, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: UUID? = null): PageResponse<StudentResponse> =
 		students("centers", "center_id", id, page, size, search, sort, teacherId, withGroups = true)
 
 	/** How many [studentsAtCenter] lists. */
 	@Transactional(readOnly = true)
-	fun countAtCenter(id: Long): Long = studentsAtCenter(id, 0, 1).totalItems
+	fun countAtCenter(id: UUID): Long = studentsAtCenter(id, 0, 1).totalItems
 
 	/** Locks the user, also for their child, so the same change made twice at once cannot fail. */
-	private fun lock(actorId: Long, kind: StudentKind, id: Long): Student {
+	private fun lock(actorId: UUID, kind: StudentKind, id: UUID): Student {
 		val child = if (kind == StudentKind.CHILD) children.findByIdOrNull(id).orNotFound(ErrorCode.CHILD_NOT_FOUND) else null
 		val user = users.findLockedById(child?.userId ?: id).orNotFound(ErrorCode.USER_NOT_FOUND)
 		userService.requireMayEdit(actorId, user)
@@ -121,7 +123,7 @@ class MembershipService(
 
 	/** Those of the teacher or center that this person signs in for. */
 	@Transactional(readOnly = true)
-	fun ownStudents(userId: Long, search: String?, page: Int, size: Int, sort: String?): PageResponse<StudentResponse> {
+	fun ownStudents(userId: UUID, search: String?, page: Int, size: Int, sort: String?): PageResponse<StudentResponse> {
 		val user = users.findByIdOrNull(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
 		if (RoleName.CENTER !in user.roleNames()) return students("teachers", "teacher_id", userId, page, size, search, sort, showManager = false)
 		return studentsAtCenter(user.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND), page, size, search, sort)
@@ -132,7 +134,7 @@ class MembershipService(
 	 * [withGroups] is only for a center, and those it adds come without the name of who manages them.
 	 */
 	private fun students(
-		target: String, column: String, id: Long, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: Long? = null,
+		target: String, column: String, id: UUID, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: UUID? = null,
 		withGroups: Boolean = false, showManager: Boolean = true,
 	): PageResponse<StudentResponse> {
 		val pageable = pageOf(page, size, sort, listOf("name", "grade").associateWith { listOf(it) }, Sort.by("name", "kind"))
@@ -162,12 +164,12 @@ class MembershipService(
 			) s where locate(:search, lower(name)) > 0
 		"""
 		val text = search.orEmpty().trim().lowercase()
-		val params = mapOf("id" to id, "search" to text, "today" to TeachingSession.today()) + (teacherId?.let { mapOf("teacher" to it) } ?: emptyMap())
+		val params = mapOf("id" to id.toString(), "search" to text, "today" to TeachingSession.today()) + (teacherId?.let { mapOf("teacher" to it.toString()) } ?: emptyMap())
 		val total = jdbc.sql("select count(*) $matching").params(params).query(Long::class.java).single()
 		val found = jdbc.sql("select * $matching order by $order limit :size offset :offset")
 			.params(params).param("size", size).param("offset", pageable.offset).query { row, _ ->
 				val managedBy = row.getString("managed_by")?.takeIf { it.isNotEmpty() && showManager && row.getInt("is_own") == 1 }
-				StudentResponse(StudentKind.valueOf(row.getString("kind")), row.getLong("id"), row.getString("name"), row.getString("grade"), managedBy)
+				StudentResponse(StudentKind.valueOf(row.getString("kind")), row.getId("id"), row.getString("name"), row.getString("grade"), managedBy)
 			}.list()
 		return PageImpl(found, pageable, total).toResponse()
 	}

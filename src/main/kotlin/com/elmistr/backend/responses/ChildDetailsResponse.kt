@@ -6,10 +6,11 @@ import com.elmistr.backend.enums.Relation
 import com.elmistr.backend.enums.SchoolType
 import com.elmistr.backend.enums.UserStatus
 import java.time.Instant
+import java.util.UUID
 
 /** A child as admins see it, with the user who manages it. */
 data class ChildDetailsResponse(
-	val id: Long,
+	val id: UUID,
 	val firstName: String,
 	val lastName: String,
 	val grade: String,
@@ -21,7 +22,7 @@ data class ChildDetailsResponse(
 )
 
 data class ChildUserResponse(
-	val id: Long,
+	val id: UUID,
 	val fullName: String,
 	val email: String?,
 	val phone: String?,

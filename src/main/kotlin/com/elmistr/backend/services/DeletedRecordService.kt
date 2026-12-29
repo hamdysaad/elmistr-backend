@@ -14,6 +14,8 @@ import com.elmistr.backend.exceptions.NotFoundException
 import com.elmistr.backend.repositories.CenterRepository
 import com.elmistr.backend.repositories.GradeRepository
 import com.elmistr.backend.repositories.TeachingSessionRepository
+import com.elmistr.backend.repositories.getId
+import com.elmistr.backend.repositories.getIdOrNull
 import com.elmistr.backend.responses.AuditPerson
 import com.elmistr.backend.responses.DeletedRecordResponse
 import com.elmistr.backend.responses.PageResponse
@@ -29,6 +31,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlin.reflect.KClass
+import java.util.UUID
 
 /** Lists and restores deleted records. It uses SQL, because entities never show them. See [KeptEntity]. */
 @Service
@@ -53,7 +56,7 @@ class DeletedRecordService(
 		val found = jdbc.sql("select d.*, ${fullName("b")} as deleted_by $matching order by d.deleted_at desc, d.id desc limit :size offset :offset")
 			.param("search", text).param("size", size).param("offset", pageable.offset).query { row, _ ->
 				DeletedRecordResponse(
-					row.getLong("id"), row.getString("name"), row.person("owner_id", "owner"),
+					row.getId("id"), row.getString("name"), row.person("owner_id", "owner"),
 					row.getObject("start_date", LocalDate::class.java), row.getObject("end_date", LocalDate::class.java),
 					row.getObject("deleted_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC), row.person("updated_by", "deleted_by"),
 				)
@@ -61,7 +64,7 @@ class DeletedRecordService(
 		PageImpl(found, pageable, total).toResponse()
 	}
 
-	fun restore(kind: DeletedKind, id: Long) {
+	fun restore(kind: DeletedKind, id: UUID) {
 		when (kind) {
 			DeletedKind.CHILD -> restoreChild(id)
 			DeletedKind.SESSION -> restoreSession(id)
@@ -72,7 +75,7 @@ class DeletedRecordService(
 		}
 	}
 
-	private fun restoreChild(id: Long) = inTransaction {
+	private fun restoreChild(id: UUID) = inTransaction {
 		val child = bringBack("children", Child::class, id, ErrorCode.CHILD_NOT_FOUND)
 		// Loaded first, so the logs of these teachers and centers show that the child is back.
 		child.teachers.size
@@ -80,9 +83,9 @@ class DeletedRecordService(
 		requireGrade(child.grade)
 	}
 
-	private fun restoreSession(id: Long) {
+	private fun restoreSession(id: UUID) {
 		// Read before the transaction, where locking the teacher must come first.
-		val teacherId = numberOf("select teacher_id from teaching_sessions where id = ?", id).orNotFound(ErrorCode.SESSION_NOT_FOUND)
+		val teacherId = idOf("teacher_id", "teaching_sessions", id).orNotFound(ErrorCode.SESSION_NOT_FOUND)
 		inTransaction {
 			sessionService.lock(teacherId)
 			val session = bringBack("teaching_sessions", TeachingSession::class, id, ErrorCode.SESSION_NOT_FOUND)
@@ -91,14 +94,14 @@ class DeletedRecordService(
 		}
 	}
 
-	private fun restoreGroup(id: Long) {
-		val sessionId = numberOf("select session_id from teaching_groups where id = ?", id).orNotFound(ErrorCode.GROUP_NOT_FOUND)
-		val teacherId = numberOf("select teacher_id from teaching_sessions where id = ?", sessionId).orNotFound(ErrorCode.SESSION_NOT_FOUND)
+	private fun restoreGroup(id: UUID) {
+		val sessionId = idOf("session_id", "teaching_groups", id).orNotFound(ErrorCode.GROUP_NOT_FOUND)
+		val teacherId = idOf("teacher_id", "teaching_sessions", sessionId).orNotFound(ErrorCode.SESSION_NOT_FOUND)
 		inTransaction {
 			sessionService.lock(teacherId)
 			if (!sessions.existsById(sessionId)) throw ConflictException(ErrorCode.RESTORE_SESSION_FIRST)
 			// Before the group is loaded, because its center would be missing.
-			numberOf("select center_id from teaching_groups where id = ?", id)?.let {
+			idOf("center_id", "teaching_groups", id)?.let {
 				if (centers.findSharedByIdIn(setOf(it)).isEmpty()) throw ConflictException(ErrorCode.RESTORE_CENTER_FIRST)
 			}
 			val group = bringBack("teaching_groups", TeachingGroup::class, id, ErrorCode.GROUP_NOT_FOUND)
@@ -113,13 +116,14 @@ class DeletedRecordService(
 	}
 
 	/** [table] is never sent by a caller. */
-	private fun <Entity : KeptEntity> bringBack(table: String, type: KClass<Entity>, id: Long, notFound: ErrorCode): Entity {
-		val restored = jdbc.sql("update $table set deleted_at = null where id = ? and deleted_at is not null").param(id).update()
+	private fun <Entity : KeptEntity> bringBack(table: String, type: KClass<Entity>, id: UUID, notFound: ErrorCode): Entity {
+		val restored = jdbc.sql("update $table set deleted_at = null where id = ? and deleted_at is not null").param(id.toString()).update()
 		if (restored == 0) throw NotFoundException(notFound)
 		return entities.find(type.java, id).orNotFound(notFound).also { it.markRestored() }
 	}
 
-	private fun numberOf(sql: String, id: Long): Long? = jdbc.sql(sql).param(id).query { row, _ -> row.getLong(1).takeUnless { row.wasNull() } }.list().firstOrNull()
+	private fun idOf(column: String, table: String, id: UUID): UUID? =
+		jdbc.sql("select $column from $table where id = ?").param(id.toString()).query { row, _ -> row.getIdOrNull(column) }.list().firstOrNull()
 
 	private fun fullName(user: String) = "trim(concat($user.first_name, ' ', $user.last_name))"
 
@@ -141,5 +145,5 @@ class DeletedRecordService(
 		} + " where r.deleted_at is not null"
 	}
 
-	private fun ResultSet.person(id: String, name: String): AuditPerson? = getString(name)?.let { AuditPerson(getLong(id), it) }
+	private fun ResultSet.person(id: String, name: String): AuditPerson? = getIdOrNull(id)?.let { AuditPerson(it, getString(name).orEmpty()) }
 }

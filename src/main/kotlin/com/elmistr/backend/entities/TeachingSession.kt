@@ -5,6 +5,7 @@ import jakarta.persistence.*
 import org.hibernate.annotations.SQLRestriction
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.UUID
 
 /** A period a teacher teaches in, such as a school year, with its groups. Those of one teacher never overlap. */
 @Entity
@@ -12,7 +13,7 @@ import java.time.ZoneId
 @SQLRestriction(NOT_DELETED)
 class TeachingSession(
 	@Column(nullable = false, updatable = false)
-	var teacherId: Long,
+	var teacherId: UUID,
 	@Column(nullable = false)
 	var startDate: LocalDate,
 	/** The last day, which still belongs to the session. */

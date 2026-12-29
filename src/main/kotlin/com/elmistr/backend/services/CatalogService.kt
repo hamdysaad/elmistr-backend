@@ -17,6 +17,7 @@ import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 /** Lists that admins manage, such as grades. They belong to nobody, so everyone allowed to use one sees all of it. */
 @Transactional
@@ -32,15 +33,15 @@ abstract class CatalogService<Entry : CatalogEntry>(
 
 	override val sortable get() = listOf("code", "nameEn", "nameAr", "sortOrder", "createdAt").associateWith { listOf(it) }
 
-	override fun visibleTo(userId: Long): Specification<Entry> = Specification.unrestricted()
+	override fun visibleTo(userId: UUID): Specification<Entry> = Specification.unrestricted()
 	override fun matching(filter: CatalogFilter): Specification<Entry> =
 		containsText<Entry>(filter.search, "code", "nameEn", "nameAr").and(hasValue("active", filter.active))
 
-	override fun findOne(userId: Long, id: Long): Entry? = entries.findByIdOrNull(id)
+	override fun findOne(userId: UUID, id: UUID): Entry? = entries.findByIdOrNull(id)
 	override fun respond(entity: Entry): CatalogEntryResponse = entity.toResponse()
 	override fun defaultSort(): Sort = Sort.by("sortOrder", "id")
 
-	override fun newEntity(userId: Long, request: CreateCatalogEntryRequest): Entry {
+	override fun newEntity(userId: UUID, request: CreateCatalogEntryRequest): Entry {
 		if (entries.existsByCode(request.code)) throw ConflictException(codeInUse)
 		if (entries.restore(request.code) == 0) return newEntry(request.code, request.nameEn.trim(), request.nameAr.trim(), request.sortOrder)
 		// Deleted records may still refer to the code, so the same entry comes back.
@@ -58,7 +59,7 @@ abstract class CatalogService<Entry : CatalogEntry>(
 	}
 
 	/** Only while nothing refers to the entry. Locked first, so nobody can choose it at this moment. */
-	fun delete(id: Long) {
+	fun delete(id: UUID) {
 		val entry = entries.findLockedById(id).orNotFound(notFound)
 		if (entries.countUses(entry.code) > 0) throw ConflictException(inUse)
 		entry.markDeleted()

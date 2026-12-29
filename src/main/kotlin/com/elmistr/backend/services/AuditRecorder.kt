@@ -12,6 +12,7 @@ import com.elmistr.backend.entities.TeacherPrice
 import com.elmistr.backend.entities.User
 import com.elmistr.backend.enums.AuditAction
 import com.elmistr.backend.enums.AuditedKind
+import com.elmistr.backend.repositories.getId
 import com.elmistr.backend.responses.AuditChange
 import com.elmistr.backend.security.currentUserId
 import jakarta.annotation.PostConstruct
@@ -43,6 +44,7 @@ import org.hibernate.persister.entity.EntityPersister
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
+import java.util.UUID
 
 /**
  * Writes the audit log of users, children and centers. It listens to the database layer, so services do not have to
@@ -108,14 +110,14 @@ class AuditRecorder(
 				fields(AuditedKind.USER, USER_FIELDS)
 				if (changed("passwordHash")) changes.of(AuditedKind.USER, entity.requireId()).passwordChanged = true
 				if (changed("managedCenterId")) {
-					(before["managedCenterId"] as Long?)?.let { changes.of(AuditedKind.CENTER, it).remove("logins", entity.fullName) }
-					(after["managedCenterId"] as Long?)?.let { changes.of(AuditedKind.CENTER, it).add("logins", entity.fullName) }
+					(before["managedCenterId"] as UUID?)?.let { changes.of(AuditedKind.CENTER, it).remove("logins", entity.fullName) }
+					(after["managedCenterId"] as UUID?)?.let { changes.of(AuditedKind.CENTER, it).add("logins", entity.fullName) }
 				}
 			}
 			is Child -> {
 				fields(AuditedKind.CHILD, CHILD_FIELDS)
 				if (changed("userId")) {
-					changes.of(AuditedKind.USER, before["userId"] as Long).remove("children", entity.name())
+					changes.of(AuditedKind.USER, before["userId"] as UUID).remove("children", entity.name())
 					changes.of(AuditedKind.USER, entity.userId).add("children", entity.name())
 				}
 			}
@@ -141,7 +143,7 @@ class AuditRecorder(
 	/** Their rows stay, so the database layer sees a change. The lists of a child stay too, and must have been loaded. */
 	private fun deletedOrRestored(entity: KeptEntity, changes: Changes) {
 		val action = if (entity.restored) AuditAction.RESTORED else AuditAction.DELETED
-		fun list(kind: AuditedKind, id: Long, field: String, name: String) =
+		fun list(kind: AuditedKind, id: UUID, field: String, name: String) =
 			changes.of(kind, id).let { if (entity.restored) it.add(field, name) else it.remove(field, name) }
 		when (entity) {
 			is Center -> changes.of(AuditedKind.CENTER, entity.requireId()).action = action
@@ -184,7 +186,7 @@ class AuditRecorder(
 		changes.lists.forEach { (key, list) -> list(changes, key.first, key.second, list) }
 		for ((id, texts) in changes.places) {
 			// Only the table knows whose place it is. A place that is already gone needs no details.
-			val userId = jdbc.sql("select user_id from teaching_places where id = ?").param(id).query(Long::class.java).optional().orElse(null) ?: continue
+			val userId = jdbc.sql("select user_id from teaching_places where id = ?").param(id.toString()).query { row, _ -> row.getId("user_id") }.optional().orElse(null) ?: continue
 			changes.of(AuditedKind.USER, userId).replace("placeDetails", texts.first, texts.second)
 		}
 		val now = LocalDateTime.now(ZoneOffset.UTC)
@@ -192,8 +194,8 @@ class AuditRecorder(
 			val found = if (record.action == AuditAction.UPDATED) record.result() else emptyList()
 			if (record.action == AuditAction.UPDATED && found.isEmpty()) continue
 			jdbc.sql("insert into audit_log (kind, record_id, action, actor_id, happened_at, changes) values (:kind, :id, :action, :actor, :now, :changes)")
-				.param("kind", key.first.name).param("id", key.second).param("action", record.action.name)
-				.param("actor", changes.actorId).param("now", now).param("changes", json.writeValueAsString(found)).update()
+				.param("kind", key.first.name).param("id", key.second.toString()).param("action", record.action.name)
+				.param("actor", changes.actorId?.toString()).param("now", now).param("changes", json.writeValueAsString(found)).update()
 		}
 	}
 
@@ -244,14 +246,14 @@ class AuditRecorder(
 		var after: Set<Any> = before
 	}
 
-	private class Changes(val actorId: Long?) {
-		val records = LinkedHashMap<Pair<AuditedKind, Long>, Record>()
+	private class Changes(val actorId: UUID?) {
+		val records = LinkedHashMap<Pair<AuditedKind, UUID>, Record>()
 		val lists = LinkedHashMap<Pair<Any, String>, TrackedList>()
-		val places = LinkedHashMap<Long, Pair<String?, String?>>()
+		val places = LinkedHashMap<UUID, Pair<String?, String?>>()
 
-		fun of(kind: AuditedKind, id: Long): Record = records.getOrPut(kind to id) { Record() }
+		fun of(kind: AuditedKind, id: UUID): Record = records.getOrPut(kind to id) { Record() }
 
-		fun place(id: Long, before: String?, after: String?) {
+		fun place(id: UUID, before: String?, after: String?) {
 			places[id] = (if (id in places) places.getValue(id).first else before) to after
 		}
 	}

@@ -160,7 +160,7 @@ class UserManagementTests {
 		}
 		expect(403, call("PUT", "/api/users/$adminId/roles", mapOf("roles" to listOf("SUPER_ADMIN")), admin), "CANNOT_CHANGE_SELF")
 		expect(403, call("PUT", "/api/users/$rootId/status", mapOf("status" to "SUSPENDED"), rootToken), "CANNOT_CHANGE_SELF")
-		expect(404, call("GET", "/api/users/999999", token = admin), "USER_NOT_FOUND")
+		expect(404, call("GET", "/api/users/$UNKNOWN", token = admin), "USER_NOT_FOUND")
 	}
 
 	@Test

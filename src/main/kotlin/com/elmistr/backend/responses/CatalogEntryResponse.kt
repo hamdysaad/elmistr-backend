@@ -3,9 +3,10 @@ package com.elmistr.backend.responses
 import com.elmistr.backend.entities.CatalogEntry
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
+import java.util.UUID
 
 data class CatalogEntryResponse(
-	val id: Long,
+	val id: UUID,
 	val code: String,
 	val nameEn: String,
 	val nameAr: String,

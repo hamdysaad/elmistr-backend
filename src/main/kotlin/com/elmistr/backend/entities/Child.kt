@@ -5,6 +5,7 @@ import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.annotations.SQLRestriction
 import org.hibernate.type.SqlTypes
+import java.util.UUID
 
 /** Someone a user manages. Children have no login. */
 @Entity
@@ -12,7 +13,7 @@ import org.hibernate.type.SqlTypes
 @SQLRestriction(NOT_DELETED)
 class Child(
 	@Column(nullable = false)
-	var userId: Long,
+	var userId: UUID,
 	@Column(nullable = false)
 	var firstName: String,
 	@Column(nullable = false)

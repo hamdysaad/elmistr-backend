@@ -26,6 +26,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PutMapping
+import java.util.UUID
 
 /** Users manage their children in the app. Admins only change which teachers and centers they learn with. */
 @Tag(name = "Children")
@@ -46,39 +47,39 @@ class ChildrenController(private val children: ChildService, private val members
 	@Operation(summary = "Get a child and the user who manages them")
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority('CHILD_READ')")
-	fun get(@PathVariable id: Long): BaseResponse<ChildDetailsResponse> = ok(children.getForAdmin(id))
+	fun get(@PathVariable id: UUID): BaseResponse<ChildDetailsResponse> = ok(children.getForAdmin(id))
 
 	@Operation(summary = "List the groups a child is in", description = "With the teacher and session of each. The latest first, also in sessions that have ended.")
 	@GetMapping("/{id}/study-groups")
 	@PreAuthorize("hasAuthority('CHILD_READ') and hasAuthority('MEMBERSHIP_READ')")
-	fun studyGroups(@PathVariable id: Long): BaseResponse<List<StudyGroupResponse>> = ok(groups.ofStudent(StudentKind.CHILD, id))
+	fun studyGroups(@PathVariable id: UUID): BaseResponse<List<StudyGroupResponse>> = ok(groups.ofStudent(StudentKind.CHILD, id))
 
 	@Operation(summary = "List the teachers and centers a child learns with")
 	@GetMapping("/{id}/memberships")
 	@PreAuthorize("hasAuthority('MEMBERSHIP_READ')")
-	fun memberships(@PathVariable id: Long): BaseResponse<MembershipsResponse> = ok(memberships.ofChild(id))
+	fun memberships(@PathVariable id: UUID): BaseResponse<MembershipsResponse> = ok(memberships.ofChild(id))
 
 	@Operation(summary = "Add a teacher to a child", description = "A child can have many. A teacher must be approved. Adding one twice changes nothing.")
 	@PutMapping("/{id}/teachers/{teacherId}")
 	@PreAuthorize("hasAuthority('MEMBERSHIP_UPDATE')")
-	fun addTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable teacherId: Long): BaseResponse<Void> =
+	fun addTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable teacherId: UUID): BaseResponse<Void> =
 		done { memberships.addTeacher(jwt.userId, StudentKind.CHILD, id, teacherId) }
 
 	@Operation(summary = "Add a center to a child", description = "A child can have many. A center must be switched on. Adding one twice changes nothing.")
 	@PutMapping("/{id}/centers/{centerId}")
 	@PreAuthorize("hasAuthority('MEMBERSHIP_UPDATE')")
-	fun addCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable centerId: Long): BaseResponse<Void> =
+	fun addCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable centerId: UUID): BaseResponse<Void> =
 		done { memberships.addCenter(jwt.userId, StudentKind.CHILD, id, centerId) }
 
 	@Operation(summary = "Remove a teacher from a child")
 	@DeleteMapping("/{id}/teachers/{teacherId}")
 	@PreAuthorize("hasAuthority('MEMBERSHIP_UPDATE')")
-	fun removeTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable teacherId: Long): BaseResponse<Void> =
+	fun removeTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable teacherId: UUID): BaseResponse<Void> =
 		done { memberships.removeTeacher(jwt.userId, StudentKind.CHILD, id, teacherId) }
 
 	@Operation(summary = "Remove a center from a child")
 	@DeleteMapping("/{id}/centers/{centerId}")
 	@PreAuthorize("hasAuthority('MEMBERSHIP_UPDATE')")
-	fun removeCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable centerId: Long): BaseResponse<Void> =
+	fun removeCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable centerId: UUID): BaseResponse<Void> =
 		done { memberships.removeCenter(jwt.userId, StudentKind.CHILD, id, centerId) }
 }

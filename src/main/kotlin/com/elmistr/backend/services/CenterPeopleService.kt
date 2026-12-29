@@ -32,6 +32,7 @@ import com.elmistr.backend.responses.toTeacherProfile
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 /** What a center account may see about the people of its center. Anyone else is "not found". */
 @Service
@@ -48,7 +49,7 @@ class CenterPeopleService(
 ) : BaseService() {
 
 	/** One of its own, or someone in a group that meets there. */
-	fun student(userId: Long, kind: StudentKind, id: Long): CenterStudentResponse {
+	fun student(userId: UUID, kind: StudentKind, id: UUID): CenterStudentResponse {
 		val centerId = centerOf(userId)
 		if (kind == StudentKind.USER) {
 			val user = users.findByIdOrNull(id)?.takeIf { it.learnsAt(centerId) || comesTo(centerId, kind, id) }.orNotFound(ErrorCode.USER_NOT_FOUND)
@@ -68,7 +69,7 @@ class CenterPeopleService(
 	 * searched for, because a center must not find out who else uses the app.
 	 */
 	@Transactional
-	fun addStudent(userId: Long, request: AddOwnStudentRequest): CenterStudentResponse {
+	fun addStudent(userId: UUID, request: AddOwnStudentRequest): CenterStudentResponse {
 		val centerId = centerOf(userId)
 		val user = findByIdentifier(request.identifier)
 			?.takeIf { it.status == UserStatus.ACTIVE && RoleName.USER in it.roleNames() && !it.isPrivileged() }
@@ -85,18 +86,18 @@ class CenterPeopleService(
 
 	/** They only leave this center: their account and teachers stay. */
 	@Transactional
-	fun removeStudent(userId: Long, kind: StudentKind, id: Long) {
+	fun removeStudent(userId: UUID, kind: StudentKind, id: UUID) {
 		if (!student(userId, kind, id).ownStudent) throw NotFoundException(ErrorCode.STUDENT_NOT_FOUND)
 		memberships.removeCenter(userId, kind, id, centerOf(userId))
 	}
 
-	private class Candidate(val kind: StudentKind, val id: Long, val firstName: String, val fullName: String)
+	private class Candidate(val kind: StudentKind, val id: UUID, val firstName: String, val fullName: String)
 
 	private fun findByIdentifier(identifier: String): User? =
 		if ('@' in identifier) users.findByEmail(Identifiers.email(identifier))
 		else Identifiers.phoneOrNull(identifier)?.let(users::findByPhone)
 
-	fun teacher(userId: Long, id: Long): CenterTeacherResponse {
+	fun teacher(userId: UUID, id: UUID): CenterTeacherResponse {
 		val teacher = findTeacher(centerOf(userId), id)
 		val positions = gradeService.positions()
 		return CenterTeacherResponse(
@@ -106,14 +107,14 @@ class CenterPeopleService(
 	}
 
 	/** Those who learn both with this teacher and at the center, and everyone in the teacher's groups there. */
-	fun studentsOfTeacher(userId: Long, id: Long, page: Int, size: Int): PageResponse<StudentResponse> {
+	fun studentsOfTeacher(userId: UUID, id: UUID, page: Int, size: Int): PageResponse<StudentResponse> {
 		val centerId = centerOf(userId)
 		findTeacher(centerId, id)
 		return memberships.studentsAtCenter(centerId, page, size, teacherId = id)
 	}
 
 	/** Only the sessions with groups that meet at the center, counting only those groups. */
-	fun sessionsOfTeacher(userId: Long, id: Long): List<SessionResponse> {
+	fun sessionsOfTeacher(userId: UUID, id: UUID): List<SessionResponse> {
 		val centerId = centerOf(userId)
 		findTeacher(centerId, id)
 		return sessions.findByTeacherIdOrderByStartDateDesc(id).mapNotNull { session ->
@@ -121,7 +122,7 @@ class CenterPeopleService(
 		}
 	}
 
-	fun sessionOfTeacher(userId: Long, id: Long, sessionId: Long): SessionDetailsResponse {
+	fun sessionOfTeacher(userId: UUID, id: UUID, sessionId: UUID): SessionDetailsResponse {
 		val centerId = centerOf(userId)
 		findTeacher(centerId, id)
 		val session = sessions.findByIdAndTeacherId(sessionId, id)?.takeIf { it.groupsAt(centerId).isNotEmpty() }.orNotFound(ErrorCode.SESSION_NOT_FOUND)
@@ -130,7 +131,7 @@ class CenterPeopleService(
 	}
 
 	/** With everyone in it, also those who are not students of the center: they come there for this group. */
-	fun groupOfTeacher(userId: Long, id: Long, groupId: Long): GroupDetailsResponse {
+	fun groupOfTeacher(userId: UUID, id: UUID, groupId: UUID): GroupDetailsResponse {
 		val centerId = centerOf(userId)
 		findTeacher(centerId, id)
 		val group = groups.findOwn(groupId, id)?.takeIf { it.meetsAt(centerId) }.orNotFound(ErrorCode.GROUP_NOT_FOUND)
@@ -138,22 +139,22 @@ class CenterPeopleService(
 	}
 
 	/** Only the groups that meet at the center. */
-	fun groupsOfStudent(userId: Long, kind: StudentKind, id: Long): List<StudyGroupResponse> {
+	fun groupsOfStudent(userId: UUID, kind: StudentKind, id: UUID): List<StudyGroupResponse> {
 		val centerId = centerOf(userId)
 		student(userId, kind, id)
 		return groupService.seatsOf(kind, id).filter { it.teachingGroup.meetsAt(centerId) }.map(groupService::toStudyGroup)
 	}
 
-	private fun comesTo(centerId: Long, kind: StudentKind, id: Long) = groupService.seatsOf(kind, id).any { it.teachingGroup.meetsAt(centerId) }
-	private fun TeachingSession.groupsAt(centerId: Long) = groups.filter { it.meetsAt(centerId) }
-	private fun TeachingGroup.meetsAt(centerId: Long) = center?.id == centerId
+	private fun comesTo(centerId: UUID, kind: StudentKind, id: UUID) = groupService.seatsOf(kind, id).any { it.teachingGroup.meetsAt(centerId) }
+	private fun TeachingSession.groupsAt(centerId: UUID) = groups.filter { it.meetsAt(centerId) }
+	private fun TeachingGroup.meetsAt(centerId: UUID) = center?.id == centerId
 
-	private fun centerOf(userId: Long): Long = users.findByIdOrNull(userId)?.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND)
+	private fun centerOf(userId: UUID): UUID = users.findByIdOrNull(userId)?.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND)
 
-	private fun findTeacher(centerId: Long, id: Long): User =
+	private fun findTeacher(centerId: UUID, id: UUID): User =
 		users.findByIdOrNull(id)?.takeIf { it.teachesAt(centerId) }.orNotFound(ErrorCode.USER_NOT_FOUND)
 
-	private fun User.teachesAt(centerId: Long) = centers.any { it.id == centerId }
-	private fun Student.learnsAt(centerId: Long) = studyCenters.any { it.id == centerId }
-	private fun Student.teachersAt(centerId: Long) = teachers.filter { it.teachesAt(centerId) }.sortedBy { it.fullName }.map { it.toTeacherOption() }
+	private fun User.teachesAt(centerId: UUID) = centers.any { it.id == centerId }
+	private fun Student.learnsAt(centerId: UUID) = studyCenters.any { it.id == centerId }
+	private fun Student.teachersAt(centerId: UUID) = teachers.filter { it.teachesAt(centerId) }.sortedBy { it.fullName }.map { it.toTeacherOption() }
 }

@@ -6,15 +6,17 @@ import jakarta.persistence.PrePersist
 import com.elmistr.backend.security.currentUserId
 import jakarta.persistence.*
 import java.time.Instant
+import java.util.UUID
+import org.hibernate.annotations.UuidGenerator
 
-/** Every entity has an id from the database. */
+/** Every entity has a UUID that starts with the time it was made, so ordering by id is the order in which they were added. */
 @MappedSuperclass
 abstract class BaseEntity {
 	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	var id: Long? = null
+	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+	var id: UUID? = null
 
-	fun requireId(): Long = checkNotNull(id) { "${javaClass.simpleName} has not been saved" }
+	fun requireId(): UUID = checkNotNull(id) { "${javaClass.simpleName} has not been saved" }
 }
 
 /**
@@ -30,9 +32,9 @@ abstract class AuditedEntity : BaseEntity() {
 	var updatedAt: Instant? = null
 
 	@Column(updatable = false)
-	var createdBy: Long? = null
+	var createdBy: UUID? = null
 
-	var updatedBy: Long? = null
+	var updatedBy: UUID? = null
 
 	/**
 	 * Call it after changing only a collection, such as the roles of a user, because the database layer does not see

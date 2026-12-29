@@ -250,7 +250,7 @@ class AccountTests {
 		val mona = user()
 		val other = user(Unique.phone())
 		val omar = mapOf("firstName" to "Omar", "lastName" to "Hassan", "grade" to "PREP_3", "schoolType" to "ARABIC")
-		val id = request("POST", "/me/children", omar, mona.access).expect(201).body!!["id"].asLong()
+		val id = request("POST", "/me/children", omar, mona.access).expect(201).body!!["id"].uuid()
 		request("POST", "/me/children", omar + ("grade" to "PRIMARY_1"), mona.access).expect(400, "INVALID_GRADE")
 		request("POST", "/me/children", omar - "grade", mona.access).expect(400, "VALIDATION_FAILED")
 		request("POST", "/me/children", omar + ("firstName" to ""), mona.access).expect(400, "VALIDATION_FAILED")
@@ -266,7 +266,7 @@ class AccountTests {
 
 		assertEquals(1, api.call("GET", "/api/users/${mona.userId}/children", token = api.root()).expect(200).body!!.size())
 		api.call("GET", "/api/users/${mona.userId}/children", token = mona.access).expect(403)
-		api.call("GET", "/api/users/999999/children", token = api.root()).expect(404, "USER_NOT_FOUND")
+		api.call("GET", "/api/users/$UNKNOWN/children", token = api.root()).expect(404, "USER_NOT_FOUND")
 
 		request("DELETE", "/me/children/$id", token = mona.access).expect(200)
 		request("GET", "/me/children/$id", token = mona.access).expect(404)
@@ -305,10 +305,10 @@ class AccountTests {
 		// These come from CrudController, so this also checks that its access rule covers every endpoint.
 		val child = mapOf("firstName" to "Omar", "lastName" to "Hassan", "grade" to "PREP_3", "schoolType" to "ARABIC")
 		request("GET", "/me/children", token = teacher).expect(403)
-		request("GET", "/me/children/1", token = teacher).expect(403)
+		request("GET", "/me/children/$UNKNOWN", token = teacher).expect(403)
 		request("POST", "/me/children", child, teacher).expect(403)
-		request("PATCH", "/me/children/1", mapOf("grade" to "SEC_1"), teacher).expect(403)
-		request("DELETE", "/me/children/1", token = teacher).expect(403)
+		request("PATCH", "/me/children/$UNKNOWN", mapOf("grade" to "SEC_1"), teacher).expect(403)
+		request("DELETE", "/me/children/$UNKNOWN", token = teacher).expect(403)
 		request("PATCH", "/me", mapOf("relation" to "FATHER"), teacher).expect(403)
 		val parent = user(Unique.phone()).access
 		request("PUT", "/me/subjects", mapOf("subjects" to listOf("MATH")), parent).expect(403)

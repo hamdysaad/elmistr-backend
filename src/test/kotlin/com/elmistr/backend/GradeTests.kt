@@ -41,7 +41,7 @@ class GradeTests {
 		val created = api.call("POST", "/api/grades", grade("PRIMARY_3"), admin).expect(201).body!!
 		assertEquals("Primary 3", created["nameEn"].asString())
 		assertTrue(created["active"].asBoolean())
-		val path = "/api/grades/${created["id"].asLong()}"
+		val path = "/api/grades/${created["id"].uuid()}"
 		api.call("POST", "/api/grades", grade("PRIMARY_3"), admin).expect(409, "GRADE_CODE_IN_USE")
 		for (bad in listOf(grade("primary 3"), grade(""), grade("X", -1), grade("X") + ("nameAr" to " "), grade("X") - "nameEn")) {
 			api.call("POST", "/api/grades", bad, admin).expect(400, "VALIDATION_FAILED")
@@ -75,9 +75,9 @@ class GradeTests {
 	fun `a grade in use can be turned off but not deleted`() {
 		val root = api.root()
 		val parent = signIn("USER")
-		val path = "/api/grades/${api.call("POST", "/api/grades", grade("IN_USE"), root).expect(201).body!!["id"].asLong()}"
+		val path = "/api/grades/${api.call("POST", "/api/grades", grade("IN_USE"), root).expect(201).body!!["id"].uuid()}"
 		val child = mapOf("firstName" to "Omar", "lastName" to "Hassan", "grade" to "IN_USE", "schoolType" to "ARABIC")
-		val childPath = "/api/me/children/${api.call("POST", "/api/me/children", child, parent).expect(201).body!!["id"].asLong()}"
+		val childPath = "/api/me/children/${api.call("POST", "/api/me/children", child, parent).expect(201).body!!["id"].uuid()}"
 
 		api.call("DELETE", path, token = root).expect(409, "GRADE_IN_USE")
 		api.call("PATCH", path, mapOf("active" to false), root).expect(200)
@@ -94,7 +94,7 @@ class GradeTests {
 	fun `subjects are managed the same way and listed before signing in`() {
 		val admin = signIn("ADMIN")
 		val subject = mapOf("code" to "GERMAN", "nameEn" to "German", "nameAr" to "لغة ألمانية", "sortOrder" to 85)
-		val path = "/api/subjects/${api.call("POST", "/api/subjects", subject, admin).expect(201).body!!["id"].asLong()}"
+		val path = "/api/subjects/${api.call("POST", "/api/subjects", subject, admin).expect(201).body!!["id"].uuid()}"
 		api.call("POST", "/api/subjects", subject, admin).expect(409, "SUBJECT_CODE_IN_USE")
 		val public = api.call("GET", "/api/subjects/options", language = "ar").expect(200).body!!.values().toList()
 		assertEquals(listOf("FRENCH", "GERMAN", "OTHER"), public.map { it["code"].asString() }.takeLast(3))
@@ -121,10 +121,10 @@ class GradeTests {
 		for (token in listOf(signIn("USER"), signIn("TEACHER"))) {
 			assertTrue(options(token).size >= 9)
 			api.call("GET", "/api/grades", token = token).expect(403)
-			api.call("GET", "/api/grades/1", token = token).expect(403)
+			api.call("GET", "/api/grades/$UNKNOWN", token = token).expect(403)
 			api.call("POST", "/api/grades", grade("NOPE"), token).expect(403)
-			api.call("PATCH", "/api/grades/1", mapOf("active" to false), token).expect(403)
-			api.call("DELETE", "/api/grades/1", token = token).expect(403)
+			api.call("PATCH", "/api/grades/$UNKNOWN", mapOf("active" to false), token).expect(403)
+			api.call("DELETE", "/api/grades/$UNKNOWN", token = token).expect(403)
 		}
 		api.call("GET", "/api/grades/options").expect(401)
 	}

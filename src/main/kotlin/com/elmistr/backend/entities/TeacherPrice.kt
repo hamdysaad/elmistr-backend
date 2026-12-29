@@ -4,13 +4,14 @@ import com.elmistr.backend.enums.TeachingPlace
 import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import java.util.UUID
 
 /** What one session costs for a grade at a place, in whole EGP. It is lower when more is booked at once. */
 @Entity
 @Table(name = "teacher_prices")
 class TeacherPrice(
 	@Column(nullable = false)
-	var userId: Long,
+	var userId: UUID,
 	/** The code of a [Grade]. */
 	@Column(nullable = false)
 	var grade: String,

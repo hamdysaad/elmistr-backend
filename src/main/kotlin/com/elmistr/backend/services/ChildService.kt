@@ -21,6 +21,7 @@ import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 /** A user sees only their own children. */
 @Service
@@ -35,13 +36,13 @@ class ChildService(
 
 	override val sortable get() = mapOf("name" to listOf("firstName", "lastName"), "createdAt" to listOf("createdAt"))
 
-	override fun visibleTo(userId: Long): Specification<Child> = hasValue("userId", userId)
+	override fun visibleTo(userId: UUID): Specification<Child> = hasValue("userId", userId)
 	override fun matching(filter: ChildFilter): Specification<Child> =
 		containsText<Child>(filter.search, "firstName", "lastName").and(hasValue("grade", filter.grade))
-	override fun findOne(userId: Long, id: Long): Child? = children.findByIdAndUserId(id, userId)
+	override fun findOne(userId: UUID, id: UUID): Child? = children.findByIdAndUserId(id, userId)
 	override fun respond(entity: Child): ChildResponse = entity.toResponse()
 
-	override fun newEntity(userId: Long, request: CreateChildRequest): Child {
+	override fun newEntity(userId: UUID, request: CreateChildRequest): Child {
 		gradeService.requireActive(setOf(request.grade))
 		return Child(
 			userId, request.firstName.trim(), request.lastName.trim(), request.grade, request.schoolType,
@@ -61,7 +62,7 @@ class ChildService(
 	}
 
 	/** Also takes the child out of their groups. Locked first, so nobody can add them to something at this moment. */
-	fun remove(userId: Long, id: Long) {
+	fun remove(userId: UUID, id: UUID) {
 		val child = children.findLockedByIdAndUserId(id, userId).orNotFound(ErrorCode.CHILD_NOT_FOUND)
 		// Loaded first, so the logs of these teachers and centers show that the child has left.
 		child.teachers.size
@@ -71,7 +72,7 @@ class ChildService(
 	}
 
 	@Transactional(readOnly = true)
-	fun listForAdmin(userId: Long): List<ChildResponse> {
+	fun listForAdmin(userId: UUID): List<ChildResponse> {
 		if (!users.existsById(userId)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
 		return children.findByUserIdOrderById(userId).map { it.toResponse() }
 	}
@@ -84,7 +85,7 @@ class ChildService(
 	}
 
 	@Transactional(readOnly = true)
-	fun getForAdmin(id: Long): ChildDetailsResponse {
+	fun getForAdmin(id: UUID): ChildDetailsResponse {
 		val child = children.findByIdOrNull(id).orNotFound(ErrorCode.CHILD_NOT_FOUND)
 		return child.toDetails(users.findByIdOrNull(child.userId).orNotFound(ErrorCode.USER_NOT_FOUND))
 	}
