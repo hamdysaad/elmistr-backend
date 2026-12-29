@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** Receives the WhatsApp codes and invitations in tests. */
 class FakeSender : CodeSender, InvitationSender {
@@ -49,6 +50,22 @@ object Unique {
 	fun phone() = "+20109%07d".format(counter.incrementAndGet())
 }
 
+/**
+ * Checks that an answer has the shape of `BaseResponse`, and returns what was asked for: null when there is nothing.
+ * An error, or an answer that is only a message, is returned whole.
+ */
+fun unwrap(status: Int, answer: JsonNode): JsonNode? {
+	assertEquals(setOf("success", "code", "message", "data", "errors"), answer.propertyNames().toSet(), "$answer")
+	val worked = status < 400
+	assertEquals(worked, answer["success"].asBoolean(), "$status $answer")
+	assertEquals(worked, answer["code"].isNull, "$answer")
+	if (!worked) {
+		assertTrue(answer["data"].isNull && answer["message"].asString().isNotBlank(), "$answer")
+		return answer
+	}
+	return if (!answer["data"].isNull) answer["data"] else answer.takeUnless { it["message"].isNull }
+}
+
 class Reply(val status: Int, val body: JsonNode?) {
 	val code get() = body?.get("code")?.asString()
 	val access get() = body!!["tokens"]["accessToken"].asString()
@@ -69,7 +86,7 @@ class ApiClient(private val mvc: MockMvc, private val json: JsonMapper) {
 		if (token != null) builder.header("Authorization", "Bearer $token")
 		val response = mvc.perform(builder).andReturn().response
 		val text = response.getContentAsString(Charsets.UTF_8)
-		return Reply(response.status, if (text.isBlank()) null else json.readTree(text))
+		return Reply(response.status, unwrap(response.status, json.readTree(text)))
 	}
 
 	fun root(): String =

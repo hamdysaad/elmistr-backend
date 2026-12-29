@@ -113,13 +113,13 @@ class UserManagementTests {
 	fun `logout and password change revoke refresh tokens`() {
 		val email = email()
 		val user = member(email = email)
-		expect(204, call("POST", "/api/auth/logout", mapOf("refreshToken" to user.refresh)))
+		expect(200, call("POST", "/api/auth/logout", mapOf("refreshToken" to user.refresh)))
 		expect(401, call("POST", "/api/auth/refresh", mapOf("refreshToken" to user.refresh)))
 
 		val again = login(email)
 		val wrong = mapOf("currentPassword" to "nope", "newPassword" to "new-password-2")
 		expect(400, call("PUT", "/api/me/password", wrong, again.access), "WRONG_PASSWORD")
-		expect(204, call("PUT", "/api/me/password", mapOf("currentPassword" to PASSWORD, "newPassword" to "new-password-2"), again.access))
+		expect(200, call("PUT", "/api/me/password", mapOf("currentPassword" to PASSWORD, "newPassword" to "new-password-2"), again.access))
 		expect(200, call("POST", "/api/auth/refresh", mapOf("refreshToken" to again.refresh)))
 		expect(401, login(email))
 		expect(200, login(email, "new-password-2"))
@@ -210,7 +210,7 @@ class UserManagementTests {
 		expect(401, login(email), "BAD_CREDENTIALS")
 
 		// They can add a password without having a current one.
-		expect(204, call("PUT", "/api/me/password", mapOf("newPassword" to PASSWORD), created.access))
+		expect(200, call("PUT", "/api/me/password", mapOf("newPassword" to PASSWORD), created.access))
 		expect(200, login(email))
 	}
 
@@ -222,7 +222,7 @@ class UserManagementTests {
 		expect(409, socialLogin("same-email", "USER"), "LINK_REQUIRED")
 
 		val link = mapOf("provider" to "GOOGLE", "token" to "same-email")
-		expect(204, call("POST", "/api/me/social-accounts", link, owner.access))
+		expect(200, call("POST", "/api/me/social-accounts", link, owner.access))
 		assertEquals(owner.userId, expect(200, socialLogin("same-email")).userId)
 		expect(409, call("POST", "/api/me/social-accounts", link, member().access), "SOCIAL_ACCOUNT_IN_USE")
 

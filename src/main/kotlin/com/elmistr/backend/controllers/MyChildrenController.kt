@@ -4,18 +4,17 @@ import com.elmistr.backend.enums.Permission
 import com.elmistr.backend.requests.ChildFilter
 import com.elmistr.backend.requests.CreateChildRequest
 import com.elmistr.backend.requests.UpdateChildRequest
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.ChildResponse
 import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.ChildService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
-import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import com.elmistr.backend.responses.MembershipsResponse
 import com.elmistr.backend.responses.StudyGroupResponse
@@ -38,17 +37,16 @@ class MyChildrenController(
 
 	@Operation(summary = "Remove a child")
 	@DeleteMapping("/{id}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MY_CHILDREN_DELETE')")
-	fun remove(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long) = children.remove(jwt.userId, id)
+	fun remove(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<Void> = done { children.remove(jwt.userId, id) }
 
 	@Operation(summary = "List the teachers and centers my child learns with")
 	@GetMapping("/{id}/memberships")
 	@PreAuthorize("hasAuthority('MY_MEMBERSHIPS_READ')")
-	fun memberships(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): MembershipsResponse = memberships.ofOwnChild(jwt.userId, id)
+	fun memberships(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<MembershipsResponse> = ok(memberships.ofOwnChild(jwt.userId, id))
 
 	@Operation(summary = "List the groups my child is in", description = "With the teacher, session, lesson times and price of each. The latest first, also in sessions that have ended.")
 	@GetMapping("/{id}/study-groups")
 	@PreAuthorize("hasAuthority('MY_MEMBERSHIPS_READ')")
-	fun studyGroups(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): List<StudyGroupResponse> = groups.ofOwnChild(jwt.userId, id)
+	fun studyGroups(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<List<StudyGroupResponse>> = ok(groups.ofOwnChild(jwt.userId, id))
 }

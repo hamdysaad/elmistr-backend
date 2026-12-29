@@ -57,7 +57,7 @@ class CenterTests {
 		api.call("PUT", "/api/centers/$id/status", emptyMap<String, Any>(), admin).expect(400)
 		assertEquals("Crud Main|5 Crud Street|true", listOf("name", "address", "active").joinToString("|") { changed[it].asString() })
 		assertEquals(listOf("Crud Annex"), names("/api/centers/options?search=crud", signIn("TEACHER").second))
-		api.call("DELETE", "/api/centers/$id", token = admin).expect(204)
+		api.call("DELETE", "/api/centers/$id", token = admin).expect(200)
 		api.call("GET", "/api/centers/$id", token = admin).expect(404, "CENTER_NOT_FOUND")
 	}
 
@@ -82,7 +82,7 @@ class CenterTests {
 		val response = mvc.perform(
 			multipart("/api/centers/$center/media").file(MockMultipartFile("file", "x.html", "text/html", bytes)).header("Authorization", "Bearer $token"),
 		).andReturn().response
-		return Reply(response.status, json.readTree(response.getContentAsString(Charsets.UTF_8)))
+		return Reply(response.status, unwrap(response.status, json.readTree(response.getContentAsString(Charsets.UTF_8))))
 	}
 	private val image = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(3200, 1600, BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray()
 	private fun video(brand: String = "isom") = byteArrayOf(0, 0, 0, 24) + "ftyp$brand".toByteArray() + ByteArray(5000) { it.toByte() }
@@ -117,18 +117,18 @@ class CenterTests {
 
 		fun files() = db.queryForList("select storage_key from center_media where center_id = ? order by id", String::class.java, id).map { Path.of("target/test-files", it!!) }
 		val (pictureFile, clipFile) = files()
-		api.call("DELETE", path(clip), token = admin).expect(204)
+		api.call("DELETE", path(clip), token = admin).expect(200)
 		assertTrue(Files.exists(pictureFile) && Files.notExists(clipFile))
 		repeat(5) { upload(id, video()).expect(201) }
 		upload(id, video()).expect(409, "TOO_MANY_MEDIA")
 		// Refused while someone belongs to it, and then nothing is lost.
 		val (teacherId) = signIn("TEACHER")
-		api.call("PUT", "/api/centers/$id/teachers/$teacherId", token = admin).expect(204)
+		api.call("PUT", "/api/centers/$id/teachers/$teacherId", token = admin).expect(200)
 		api.call("DELETE", "/api/centers/$id", token = admin).expect(409, "CENTER_IN_USE")
 		assertTrue(files().size == 6 && files().all(Files::exists))
-		api.call("DELETE", "/api/centers/$id/teachers/$teacherId", token = admin).expect(204)
+		api.call("DELETE", "/api/centers/$id/teachers/$teacherId", token = admin).expect(200)
 		val all = files()
-		api.call("DELETE", "/api/centers/$id", token = admin).expect(204)
+		api.call("DELETE", "/api/centers/$id", token = admin).expect(200)
 		// Hidden, but kept.
 		assertTrue(all.isNotEmpty() && all == files() && all.all(Files::exists))
 		assertEquals(404, read(path(picture)).status)
@@ -144,9 +144,9 @@ class CenterTests {
 			.flatMap { it["centers"].values() }.map { it["name"].asString() }
 		fun choose(vararg ids: Long) = api.call("PUT", places, mapOf("places" to listOf(mapOf("place" to "CENTER", "centerIds" to ids.toList())), "prices" to emptyList<Any>()), teacher)
 
-		member("PUT", second).expect(204)
-		member("PUT", first).expect(204)
-		member("PUT", first).expect(204)
+		member("PUT", second).expect(200)
+		member("PUT", first).expect(200)
+		member("PUT", first).expect(200)
 		assertEquals(listOf("Many A", "Many B"), mine())
 		assertEquals(1, api.call("GET", "/api/centers/$first", token = admin).body!!["teacherCount"].asInt())
 		val listed = api.call("GET", "/api/centers/$first/teachers", token = admin).expect(200).body!!
@@ -162,7 +162,7 @@ class CenterTests {
 		member("PUT", third).expect(400, "INVALID_CENTER")
 		assertEquals(listOf("Many A"), mine())
 
-		member("DELETE", first).expect(204)
+		member("DELETE", first).expect(200)
 		assertEquals(emptyList(), mine())
 		choose(second).expect(200)
 		// No longer teaching at centers means leaving them all.

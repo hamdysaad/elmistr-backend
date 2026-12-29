@@ -74,7 +74,7 @@ class TeachingSessionTests {
 		val user = signIn("USER")
 		val id = api.call("POST", "/api/me/children", mapOf("firstName" to firstName, "lastName" to "Hassan", "grade" to grade, "schoolType" to "ARABIC"), user.token)
 			.expect(201).body!!["id"].asLong()
-		api.call("PUT", "/api/children/$id/teachers/${this.id}", token = root).expect(204)
+		api.call("PUT", "/api/children/$id/teachers/${this.id}", token = root).expect(200)
 		return id
 	}
 	private fun Person.assign(group: Long, vararg children: Long) =
@@ -110,7 +110,7 @@ class TeachingSessionTests {
 
 		teacher.group(id, "Prep 3 A", weekly("SATURDAY"))
 		teacher.call("DELETE", "sessions/$id").expect(409, "SESSION_HAS_GROUPS")
-		teacher.call("DELETE", "sessions/$next").expect(204)
+		teacher.call("DELETE", "sessions/$next").expect(200)
 	}
 
 	@Test
@@ -151,7 +151,7 @@ class TeachingSessionTests {
 		assertEquals(listOf("WEDNESDAY", "THURSDAY"), teacher.call("GET", "groups/$id").body!!["group"]["slots"].values().map { it["day"].asString() })
 		assertEquals("El Nour", teacher.call("PATCH", "groups/$id", mapOf("place" to "CENTER")).expect(200).body!!["center"]["name"].asString())
 		assertTrue(teacher.call("PATCH", "groups/$id", mapOf("grade" to "PREP_2")).expect(200).body!!["price"].isNull)
-		teacher.call("DELETE", "groups/$id").expect(204)
+		teacher.call("DELETE", "groups/$id").expect(200)
 		teacher.call("GET", "groups/$id").expect(404, "GROUP_NOT_FOUND")
 	}
 
@@ -189,7 +189,7 @@ class TeachingSessionTests {
 		val (adam, farida, hana) = listOf("Adam", "Farida", "Hana").map { teacher.child(it) }
 		val younger = teacher.child("Younger", "PREP_2")
 		val user = signIn("USER")
-		api.call("PUT", "/api/users/${user.id}/teachers/${teacher.id}", token = root).expect(204)
+		api.call("PUT", "/api/users/${user.id}/teachers/${teacher.id}", token = root).expect(200)
 
 		val saved = teacher.assign(a, farida, adam, adam).expect(200).body!!
 		assertEquals(listOf(adam, farida), saved["students"].values().map { it["id"].asLong() })
@@ -222,10 +222,10 @@ class TeachingSessionTests {
 		teacher.call("PUT", "groups/$b/students", mapOf("students" to listOf(mapOf("kind" to "USER", "id" to user.id)))).expect(200)
 		assertEquals(listOf(user.id), teacher.inGroup(b))
 		teacher.call("DELETE", "groups/$b/students/CHILD/$farida").expect(404, "NOT_YOUR_STUDENT")
-		teacher.call("DELETE", "groups/$b/students/USER/${user.id}").expect(204)
+		teacher.call("DELETE", "groups/$b/students/USER/${user.id}").expect(200)
 		assertEquals(emptyList(), teacher.inGroup(b))
 		// Someone who stops learning with the teacher also leaves the group.
-		api.call("DELETE", "/api/children/$farida/teachers/${teacher.id}", token = root).expect(204)
+		api.call("DELETE", "/api/children/$farida/teachers/${teacher.id}", token = root).expect(200)
 		assertEquals(emptyList(), teacher.inGroup(a))
 	}
 
@@ -239,22 +239,22 @@ class TeachingSessionTests {
 		fun joined() = api.call("GET", "/api/children/$child/study-groups", token = root).expect(200).body!!.size()
 
 		teacher.assign(group, child).expect(200)
-		api.call("DELETE", "/api/children/$child/teachers/${teacher.id}", token = root).expect(204)
+		api.call("DELETE", "/api/children/$child/teachers/${teacher.id}", token = root).expect(200)
 		assertEquals(listOf(1, 0), listOf(records(), joined()))
 		assertEquals(0, teacher.call("GET", "sessions").body!![0]["studentCount"].asInt())
 
-		api.call("PUT", "/api/children/$child/teachers/${teacher.id}", token = root).expect(204)
+		api.call("PUT", "/api/children/$child/teachers/${teacher.id}", token = root).expect(200)
 		val free = teacher.call("GET", "sessions/$session/students").expect(200).body!!["items"].values().single { it["id"].asLong() == child }
 		assertTrue(free["group"].isNull)
 		repeat(2) {
 			teacher.assign(group, child).expect(200)
 			assertEquals(listOf(child), teacher.inGroup(group))
-			teacher.call("DELETE", "groups/$group/students/CHILD/$child").expect(204)
+			teacher.call("DELETE", "groups/$group/students/CHILD/$child").expect(200)
 		}
 		assertEquals(listOf(3, 0), listOf(records(), joined()))
 		// Those who left do not keep a teacher from deleting an empty group.
-		teacher.call("DELETE", "groups/$group").expect(204)
-		teacher.call("DELETE", "sessions/$session").expect(204)
+		teacher.call("DELETE", "groups/$group").expect(200)
+		teacher.call("DELETE", "sessions/$session").expect(200)
 	}
 
 	@Test
@@ -313,7 +313,7 @@ class TeachingSessionTests {
 		assertEquals(child, again["student"]["id"].asLong())
 		assertTrue(again["invitationSent"].asBoolean())
 		// Removing the child takes them out of the group.
-		api.call("DELETE", "/api/me/children/$child", token = parent.access).expect(204)
+		api.call("DELETE", "/api/me/children/$child", token = parent.access).expect(200)
 		assertEquals(emptyList(), teacher.inGroup(group))
 	}
 
@@ -381,7 +381,7 @@ class TeachingSessionTests {
 		val user = signIn("USER")
 		fun groups(by: Person) = api.call("GET", "/api/me/study-groups", token = by.token)
 		assertEquals(0, groups(user).expect(200).body!!.size())
-		api.call("PUT", "/api/users/${user.id}/teachers/${teacher.id}", token = root).expect(204)
+		api.call("PUT", "/api/users/${user.id}/teachers/${teacher.id}", token = root).expect(200)
 		teacher.call("PUT", "groups/$group/students", mapOf("students" to listOf(mapOf("kind" to "USER", "id" to user.id)))).expect(200)
 		assertEquals(group, groups(user).expect(200).body!!.values().single()["group"]["id"].asLong())
 		assertEquals(0, groups(signIn("USER")).expect(200).body!!.size())
@@ -438,7 +438,7 @@ class TeachingSessionTests {
 			teacher.call("DELETE", "groups/$group/students/CHILD/$child"),
 		)) refused.expect(409, "SESSION_ENDED")
 		// Its history stays when the student leaves the teacher.
-		api.call("DELETE", "/api/children/$child/teachers/${teacher.id}", token = root).expect(204)
+		api.call("DELETE", "/api/children/$child/teachers/${teacher.id}", token = root).expect(200)
 		assertEquals(listOf(child), teacher.inGroup(group))
 		teacher.newSession().expect(201)
 	}
@@ -506,7 +506,7 @@ class TeachingSessionTests {
 		val next = teacher.newSession(end.plusDays(1), end.plusDays(99)).expect(201).body!!["id"].asLong()
 		teacher.newGroup(next, "Next home", weekly("SUNDAY"), extra = mapOf("place" to "STUDENT_HOME")).expect(201)
 		val (ours, other, atHome) = listOf("Adam", "Farida", "Hana").map { teacher.child(it) }
-		api.call("PUT", "/api/children/$ours/centers/$center", token = root).expect(204)
+		api.call("PUT", "/api/children/$ours/centers/$center", token = root).expect(200)
 		teacher.assign(here, ours, other).expect(200)
 		teacher.assign(home, atHome).expect(200)
 

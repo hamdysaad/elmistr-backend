@@ -76,6 +76,17 @@ abstract class KeptEntity : AuditedEntity() {
 	fun markDeleted() {
 		deletedAt = now()
 	}
+
+	/** Only so the audit log knows. */
+	@Transient
+	var restored = false
+		protected set
+
+	/** Call it after SQL has cleared [deletedAt], because a deleted record cannot be loaded. */
+	fun markRestored() {
+		restored = true
+		touch()
+	}
 }
 
 const val NOT_DELETED = "deleted_at is null"

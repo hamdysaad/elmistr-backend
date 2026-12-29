@@ -46,7 +46,7 @@ abstract class CatalogService<Entry : CatalogEntry>(
 		// Deleted records may still refer to the code, so the same entry comes back.
 		return checkNotNull(entries.findByCode(request.code)).also {
 			applyUpdate(it, UpdateCatalogEntryRequest(request.nameEn, request.nameAr, request.sortOrder, active = true))
-			it.touch()
+			it.markRestored()
 		}
 	}
 

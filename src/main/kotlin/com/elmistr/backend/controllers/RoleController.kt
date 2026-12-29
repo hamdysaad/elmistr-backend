@@ -2,6 +2,7 @@ package com.elmistr.backend.controllers
 
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.requests.UpdateRolePermissionsRequest
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.RoleResponse
 import com.elmistr.backend.services.RoleService
 import io.swagger.v3.oas.annotations.Operation
@@ -23,7 +24,7 @@ class RoleController(private val roleService: RoleService) : BaseController() {
 	@Operation(summary = "List roles and their permissions")
 	@GetMapping
 	@PreAuthorize("hasAuthority('ROLE_READ')")
-	fun list(): List<RoleResponse> = roleService.list()
+	fun list(): BaseResponse<List<RoleResponse>> = ok(roleService.list())
 
 	@Operation(summary = "Replace the permissions of a role")
 	@PutMapping("/{name}/permissions")
@@ -31,5 +32,5 @@ class RoleController(private val roleService: RoleService) : BaseController() {
 	fun updatePermissions(
 		@PathVariable name: RoleName,
 		@Valid @RequestBody request: UpdateRolePermissionsRequest,
-	): RoleResponse = roleService.updatePermissions(name, request.permissions)
+	): BaseResponse<RoleResponse> = ok(roleService.updatePermissions(name, request.permissions))
 }

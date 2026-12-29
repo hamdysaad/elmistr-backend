@@ -1,5 +1,6 @@
 package com.elmistr.backend.controllers
 
+import com.elmistr.backend.responses.BaseResponse
 import org.springframework.security.access.prepost.PreAuthorize
 import com.elmistr.backend.requests.CatalogFilter
 import com.elmistr.backend.requests.CreateCatalogEntryRequest
@@ -8,10 +9,8 @@ import com.elmistr.backend.responses.CatalogEntryResponse
 import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.CatalogService
 import io.swagger.v3.oas.annotations.Operation
-import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.ResponseStatus
 
 const val CATALOG_SORT = "Sort by `code`, `nameEn`, `nameAr`, `sortOrder` (the default) or `createdAt`."
 
@@ -21,7 +20,6 @@ abstract class CatalogController(private val catalog: CatalogService<*>) :
 
 	@Operation(summary = "Delete", description = "Only while nobody uses it. Otherwise set `active` to false. Adding the same code again brings it back.")
 	@DeleteMapping("/{id}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority(this.access.delete)")
-	open fun delete(@PathVariable id: Long) = catalog.delete(id)
+	open fun delete(@PathVariable id: Long): BaseResponse<Void> = done { catalog.delete(id) }
 }

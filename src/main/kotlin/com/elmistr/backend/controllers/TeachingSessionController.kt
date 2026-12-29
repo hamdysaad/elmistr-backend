@@ -3,6 +3,7 @@ package com.elmistr.backend.controllers
 import com.elmistr.backend.requests.CreateGroupRequest
 import com.elmistr.backend.requests.CreateSessionRequest
 import com.elmistr.backend.requests.UpdateSessionRequest
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.GroupResponse
 import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.responses.SessionDetailsResponse
@@ -41,31 +42,30 @@ class TeachingSessionController(private val sessions: TeachingSessionService, pr
 	@Operation(summary = "List my sessions", description = "The latest first.")
 	@GetMapping
 	@PreAuthorize("hasAuthority('MY_SESSIONS_READ')")
-	fun list(@AuthenticationPrincipal jwt: Jwt): List<SessionResponse> = sessions.list(jwt.userId)
+	fun list(@AuthenticationPrincipal jwt: Jwt): BaseResponse<List<SessionResponse>> = ok(sessions.list(jwt.userId))
 
 	@Operation(summary = "Get a session with its groups")
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_READ')")
-	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): SessionDetailsResponse = sessions.get(jwt.userId, id)
+	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<SessionDetailsResponse> = ok(sessions.get(jwt.userId, id))
 
 	@Operation(summary = "Create a session", description = "Its dates cannot overlap another session.")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun create(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: CreateSessionRequest): SessionResponse =
-		sessions.create(jwt.userId, request)
+	fun create(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: CreateSessionRequest): BaseResponse<SessionResponse> =
+		ok(sessions.create(jwt.userId, request))
 
 	@Operation(summary = "Change the dates of a session", description = "Fields left out are not changed.")
 	@PatchMapping("/{id}")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: UpdateSessionRequest): SessionResponse =
-		sessions.update(jwt.userId, id, request)
+	fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: UpdateSessionRequest): BaseResponse<SessionResponse> =
+		ok(sessions.update(jwt.userId, id, request))
 
 	@Operation(summary = "Delete a session without groups")
 	@DeleteMapping("/{id}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long) = sessions.delete(jwt.userId, id)
+	fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<Void> = done { sessions.delete(jwt.userId, id) }
 
 	@Operation(
 		summary = "List my students with their group in a session",
@@ -82,7 +82,7 @@ class TeachingSessionController(private val sessions: TeachingSessionService, pr
 		@RequestParam(required = false) inGroup: Boolean?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): PageResponse<SessionStudentResponse> = sessions.students(jwt.userId, id, search, grade, inGroup, page, size)
+	): BaseResponse<PageResponse<SessionStudentResponse>> = ok(sessions.students(jwt.userId, id, search, grade, inGroup, page, size))
 
 	@Operation(
 		summary = "Add a group to a session",
@@ -92,6 +92,6 @@ class TeachingSessionController(private val sessions: TeachingSessionService, pr
 	@PostMapping("/{id}/groups")
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun addGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: CreateGroupRequest): GroupResponse =
-		groups.create(jwt.userId, id, request)
+	fun addGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: CreateGroupRequest): BaseResponse<GroupResponse> =
+		ok(groups.create(jwt.userId, id, request))
 }

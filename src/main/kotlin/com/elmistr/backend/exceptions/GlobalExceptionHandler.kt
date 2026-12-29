@@ -1,6 +1,6 @@
 package com.elmistr.backend.exceptions
 
-import com.elmistr.backend.responses.ErrorResponse
+import com.elmistr.backend.responses.BaseResponse
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.MessageSource
 import org.springframework.dao.DataIntegrityViolationException
@@ -23,7 +23,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import tools.jackson.databind.DatabindException
 import java.util.Locale
 
-/** Every error leaves the API as an [ErrorResponse], in the language the caller asked for. */
+/** Every error leaves the API as a [BaseResponse], in the language the caller asked for. */
 @RestControllerAdvice
 class GlobalExceptionHandler(
 	private val messages: MessageSource,
@@ -121,7 +121,7 @@ class GlobalExceptionHandler(
 		.header(HttpHeaders.CONTENT_LANGUAGE, locale(request).language)
 		// Fixed, so an unusual Accept header cannot turn an error into an empty response.
 		.contentType(MediaType.APPLICATION_JSON)
-		.body(ErrorResponse(status.value(), code, message(code.messageKey, request, args), errors))
+		.body(BaseResponse<Void>(success = false, code = code, message = message(code.messageKey, request, args), errors = errors))
 
 	/** Without [args] the text is used as it is, so only a text with `{0}` must double its apostrophes. */
 	private fun message(key: String, request: HttpServletRequest, args: Array<out Any> = emptyArray()): String =

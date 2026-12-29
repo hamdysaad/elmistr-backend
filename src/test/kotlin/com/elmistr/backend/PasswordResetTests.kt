@@ -43,7 +43,7 @@ class PasswordResetTests {
 				.header("Accept-Language", language).content(json.writeValueAsString(body)),
 		).andReturn().response
 		val text = response.getContentAsString(Charsets.UTF_8)
-		return response.status to if (text.isBlank()) null else json.readTree(text)
+		return response.status to unwrap(response.status, json.readTree(text))
 	}
 
 	private fun expect(status: Int, reply: Pair<Int, JsonNode?>, code: String? = null): JsonNode? {
@@ -85,7 +85,7 @@ class PasswordResetTests {
 		val arabicDigits = sent.code.map { '\u0660' + (it - '0') }.joinToString("")
 		val token = expect(200, verify(arabicDigits, phone))!!["resetToken"].asString()
 		expect(400, setPassword(token, "short"), "VALIDATION_FAILED")
-		expect(204, setPassword(token))
+		expect(200, setPassword(token))
 
 		expect(401, login("old-password-1"))
 		assertTrue(expect(200, login("new-password-2"))!!["user"]["phoneVerified"].asBoolean())

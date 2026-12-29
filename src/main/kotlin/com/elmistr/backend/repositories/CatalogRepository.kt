@@ -14,6 +14,10 @@ interface CatalogRepository<Entry : CatalogEntry> : BaseRepository<Entry> {
 	@Lock(LockModeType.PESSIMISTIC_READ)
 	fun findSharedByCodeInAndActiveTrue(codes: Collection<String>): List<Entry>
 
+	/** Also one that is switched off. */
+	@Lock(LockModeType.PESSIMISTIC_READ)
+	fun findSharedByCode(code: String): Entry?
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	fun findLockedById(id: Long): Entry?
 

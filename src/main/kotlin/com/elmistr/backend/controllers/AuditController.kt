@@ -3,6 +3,7 @@ package com.elmistr.backend.controllers
 import com.elmistr.backend.enums.AuditedKind
 import com.elmistr.backend.responses.AuditLogEntry
 import com.elmistr.backend.responses.AuditResponse
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.services.AuditService
 import io.swagger.v3.oas.annotations.Operation
@@ -25,7 +26,7 @@ class AuditController(private val audit: AuditService) : BaseController() {
 	)
 	@GetMapping("/{kind}/{id}")
 	@PreAuthorize("hasAuthority('AUDIT_READ')")
-	fun get(@PathVariable kind: AuditedKind, @PathVariable id: Long): AuditResponse = audit.of(kind, id)
+	fun get(@PathVariable kind: AuditedKind, @PathVariable id: Long): BaseResponse<AuditResponse> = ok(audit.of(kind, id))
 
 	@Operation(
 		summary = "Get the log of a user, child or center",
@@ -39,5 +40,5 @@ class AuditController(private val audit: AuditService) : BaseController() {
 		@PathVariable id: Long,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): PageResponse<AuditLogEntry> = audit.log(kind, id, page, size)
+	): BaseResponse<PageResponse<AuditLogEntry>> = ok(audit.log(kind, id, page, size))
 }

@@ -8,6 +8,7 @@ import com.elmistr.backend.requests.UpdateRolesRequest
 import com.elmistr.backend.requests.UpdateStatusRequest
 import com.elmistr.backend.requests.UpdateTeachingRequest
 import com.elmistr.backend.requests.UpdateUserRequest
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.ChildResponse
 import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.responses.PlacesAndPricesResponse
@@ -77,22 +78,22 @@ class UserController(
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
 		@RequestParam(required = false) sort: String?,
-	): PageResponse<UserResponse> = userService.search(search, role, status, awaitingReview, page, size, sort)
+	): BaseResponse<PageResponse<UserResponse>> = ok(userService.search(search, role, status, awaitingReview, page, size, sort))
 
 	@Operation(summary = "Get a user")
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority('USER_READ')")
-	fun get(@PathVariable id: Long): UserResponse = userService.get(id)
+	fun get(@PathVariable id: Long): BaseResponse<UserResponse> = ok(userService.get(id))
 
 	@Operation(summary = "List a user's children")
 	@GetMapping("/{id}/children")
 	@PreAuthorize("hasAuthority('CHILD_READ')")
-	fun children(@PathVariable id: Long): List<ChildResponse> = children.listForAdmin(id)
+	fun children(@PathVariable id: Long): BaseResponse<List<ChildResponse>> = ok(children.listForAdmin(id))
 
 	@Operation(summary = "Get a teacher's profile")
 	@GetMapping("/{id}/teacher-profile")
 	@PreAuthorize("hasAuthority('USER_READ')")
-	fun teacherProfile(@PathVariable id: Long): TeacherProfileResponse = teacherProfiles.get(id)
+	fun teacherProfile(@PathVariable id: Long): BaseResponse<TeacherProfileResponse> = ok(teacherProfiles.get(id))
 
 	@Operation(
 		summary = "Replace a teacher's subjects and grades",
@@ -104,37 +105,37 @@ class UserController(
 		@AuthenticationPrincipal jwt: Jwt,
 		@PathVariable id: Long,
 		@Valid @RequestBody request: UpdateTeachingRequest,
-	): TeacherProfileResponse = teacherProfiles.updateTeachingByAdmin(jwt.userId, id, request)
+	): BaseResponse<TeacherProfileResponse> = ok(teacherProfiles.updateTeachingByAdmin(jwt.userId, id, request))
 
 	@Operation(summary = "Get where a teacher teaches and their prices")
 	@GetMapping("/{id}/places-and-prices")
 	@PreAuthorize("hasAuthority('USER_READ')")
-	fun placesAndPrices(@PathVariable id: Long): PlacesAndPricesResponse = placesAndPrices.get(id)
+	fun placesAndPrices(@PathVariable id: Long): BaseResponse<PlacesAndPricesResponse> = ok(placesAndPrices.get(id))
 
 	@Operation(summary = "List a teacher's sessions", description = "The latest first. Empty for someone who is not a teacher.")
 	@GetMapping("/{id}/sessions")
 	@PreAuthorize("hasAuthority('USER_READ')")
-	fun sessions(@PathVariable id: Long): List<SessionResponse> = sessions.listForAdmin(id)
+	fun sessions(@PathVariable id: Long): BaseResponse<List<SessionResponse>> = ok(sessions.listForAdmin(id))
 
 	@Operation(summary = "Get a teacher's session with its groups")
 	@GetMapping("/{id}/sessions/{sessionId}")
 	@PreAuthorize("hasAuthority('USER_READ')")
-	fun session(@PathVariable id: Long, @PathVariable sessionId: Long): SessionDetailsResponse = sessions.get(id, sessionId)
+	fun session(@PathVariable id: Long, @PathVariable sessionId: Long): BaseResponse<SessionDetailsResponse> = ok(sessions.get(id, sessionId))
 
 	@Operation(summary = "Get a teacher's group with its students")
 	@GetMapping("/{id}/groups/{groupId}")
 	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
-	fun group(@PathVariable id: Long, @PathVariable groupId: Long): GroupDetailsResponse = groups.get(id, groupId)
+	fun group(@PathVariable id: Long, @PathVariable groupId: Long): BaseResponse<GroupDetailsResponse> = ok(groups.get(id, groupId))
 
 	@Operation(summary = "List the groups a user is in", description = "With the teacher and session of each. The latest first, also in sessions that have ended.")
 	@GetMapping("/{id}/study-groups")
 	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
-	fun studyGroups(@PathVariable id: Long): List<StudyGroupResponse> = groups.ofStudent(StudentKind.USER, id)
+	fun studyGroups(@PathVariable id: Long): BaseResponse<List<StudyGroupResponse>> = ok(groups.ofStudent(StudentKind.USER, id))
 
 	@Operation(summary = "List a teacher's photo, ID and certificates")
 	@GetMapping("/{id}/files")
 	@PreAuthorize("hasAuthority('TEACHER_REVIEW')")
-	fun files(@PathVariable id: Long): List<TeacherFileResponse> = reviews.listForAdmin(id)
+	fun files(@PathVariable id: Long): BaseResponse<List<TeacherFileResponse>> = ok(reviews.listForAdmin(id))
 
 	@Operation(summary = "Download a teacher's file")
 	@GetMapping("/{id}/files/{fileId}")
@@ -147,14 +148,14 @@ class UserController(
 	)
 	@PostMapping("/{id}/files/{fileId}/check")
 	@PreAuthorize("hasAuthority('TEACHER_REVIEW')")
-	fun checkFile(@PathVariable id: Long, @PathVariable fileId: Long): TeacherFileResponse = reviews.markChecked(id, fileId)
+	fun checkFile(@PathVariable id: Long, @PathVariable fileId: Long): BaseResponse<TeacherFileResponse> = ok(reviews.markChecked(id, fileId))
 
 	@Operation(summary = "Create a user", description = "Only a super admin can create admins.")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasAuthority('USER_CREATE')")
-	fun create(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: CreateUserRequest): UserResponse =
-		userService.createByAdmin(jwt.userId, request)
+	fun create(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: CreateUserRequest): BaseResponse<UserResponse> =
+		ok(userService.createByAdmin(jwt.userId, request))
 
 	@Operation(summary = "Update a user", description = "Fields left out are not changed.")
 	@PatchMapping("/{id}")
@@ -163,7 +164,7 @@ class UserController(
 		@AuthenticationPrincipal jwt: Jwt,
 		@PathVariable id: Long,
 		@Valid @RequestBody request: UpdateUserRequest,
-	): UserResponse = userService.updateByAdmin(jwt.userId, id, request)
+	): BaseResponse<UserResponse> = ok(userService.updateByAdmin(jwt.userId, id, request))
 
 	@Operation(summary = "Approve, suspend or reactivate a user")
 	@PutMapping("/{id}/status")
@@ -172,7 +173,7 @@ class UserController(
 		@AuthenticationPrincipal jwt: Jwt,
 		@PathVariable id: Long,
 		@Valid @RequestBody request: UpdateStatusRequest,
-	): UserResponse = userService.updateStatus(jwt.userId, id, request.status)
+	): BaseResponse<UserResponse> = ok(userService.updateStatus(jwt.userId, id, request.status))
 
 	@Operation(
 		summary = "Turn down a teacher's photo or ID",
@@ -185,7 +186,7 @@ class UserController(
 		@AuthenticationPrincipal jwt: Jwt,
 		@PathVariable id: Long,
 		@Valid @RequestBody request: RejectTeacherRequest,
-	): UserResponse = userService.rejectTeacher(jwt.userId, id, request.reason)
+	): BaseResponse<UserResponse> = ok(userService.rejectTeacher(jwt.userId, id, request.reason))
 
 	@Operation(summary = "Replace the roles of a user")
 	@PutMapping("/{id}/roles")
@@ -194,40 +195,36 @@ class UserController(
 		@AuthenticationPrincipal jwt: Jwt,
 		@PathVariable id: Long,
 		@Valid @RequestBody request: UpdateRolesRequest,
-	): UserResponse = userService.updateRoles(jwt.userId, id, request.roles)
+	): BaseResponse<UserResponse> = ok(userService.updateRoles(jwt.userId, id, request.roles))
 
 	@Operation(summary = "List the teachers and centers a user learns with")
 	@GetMapping("/{id}/memberships")
 	@PreAuthorize("hasAuthority('MEMBERSHIP_READ')")
-	fun memberships(@PathVariable id: Long): MembershipsResponse = memberships.ofUser(id)
+	fun memberships(@PathVariable id: Long): BaseResponse<MembershipsResponse> = ok(memberships.ofUser(id))
 
 	@Operation(summary = "Add a teacher to a user", description = "A user can have many. A teacher must be approved. Adding one twice changes nothing.")
 	@PutMapping("/{id}/teachers/{teacherId}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MEMBERSHIP_UPDATE')")
-	fun addTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable teacherId: Long) =
-		memberships.addTeacher(jwt.userId, StudentKind.USER, id, teacherId)
+	fun addTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable teacherId: Long): BaseResponse<Void> =
+		done { memberships.addTeacher(jwt.userId, StudentKind.USER, id, teacherId) }
 
 	@Operation(summary = "Add a center to a user", description = "A user can have many. A center must be switched on. Adding one twice changes nothing.")
 	@PutMapping("/{id}/centers/{centerId}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MEMBERSHIP_UPDATE')")
-	fun addCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable centerId: Long) =
-		memberships.addCenter(jwt.userId, StudentKind.USER, id, centerId)
+	fun addCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable centerId: Long): BaseResponse<Void> =
+		done { memberships.addCenter(jwt.userId, StudentKind.USER, id, centerId) }
 
 	@Operation(summary = "Remove a teacher from a user")
 	@DeleteMapping("/{id}/teachers/{teacherId}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MEMBERSHIP_UPDATE')")
-	fun removeTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable teacherId: Long) =
-		memberships.removeTeacher(jwt.userId, StudentKind.USER, id, teacherId)
+	fun removeTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable teacherId: Long): BaseResponse<Void> =
+		done { memberships.removeTeacher(jwt.userId, StudentKind.USER, id, teacherId) }
 
 	@Operation(summary = "Remove a center from a user")
 	@DeleteMapping("/{id}/centers/{centerId}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MEMBERSHIP_UPDATE')")
-	fun removeCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable centerId: Long) =
-		memberships.removeCenter(jwt.userId, StudentKind.USER, id, centerId)
+	fun removeCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable centerId: Long): BaseResponse<Void> =
+		done { memberships.removeCenter(jwt.userId, StudentKind.USER, id, centerId) }
 
 	@Operation(summary = "List a teacher's students", description = "Users and children, in order of name.")
 	@GetMapping("/{id}/students")
@@ -236,5 +233,5 @@ class UserController(
 		@PathVariable id: Long,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): PageResponse<StudentResponse> = memberships.studentsOfTeacher(id, page, size)
+	): BaseResponse<PageResponse<StudentResponse>> = ok(memberships.studentsOfTeacher(id, page, size))
 }

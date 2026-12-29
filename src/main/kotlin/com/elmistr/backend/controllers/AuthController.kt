@@ -11,7 +11,7 @@ import com.elmistr.backend.requests.RegisterTeacherRequest
 import com.elmistr.backend.requests.RegisterUserRequest
 import com.elmistr.backend.requests.SendCodeRequest
 import com.elmistr.backend.responses.AuthResponse
-import com.elmistr.backend.responses.MessageResponse
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.ResetTokenResponse
 import com.elmistr.backend.services.AuthService
 import com.elmistr.backend.services.PasswordResetService
@@ -46,7 +46,7 @@ class AuthController(
 	)
 	@PostMapping("/codes")
 	@ResponseStatus(HttpStatus.ACCEPTED)
-	fun sendCode(@Valid @RequestBody request: SendCodeRequest, @Parameter(hidden = true) locale: Locale): MessageResponse {
+	fun sendCode(@Valid @RequestBody request: SendCodeRequest, @Parameter(hidden = true) locale: Locale): BaseResponse<Void> {
 		authService.sendCode(request, locale.language)
 		val key = if (request.purpose == SendCodeRequest.Purpose.LOGIN) "message.LOGIN_CODE_SENT" else "message.CODE_SENT"
 		return message(key, locale)
@@ -55,7 +55,7 @@ class AuthController(
 	@Operation(summary = "Create a user account", description = "Needs a `SIGN_UP` code.")
 	@PostMapping("/register/user")
 	@ResponseStatus(HttpStatus.CREATED)
-	fun registerUser(@Valid @RequestBody request: RegisterUserRequest): AuthResponse = authService.registerUser(request)
+	fun registerUser(@Valid @RequestBody request: RegisterUserRequest): BaseResponse<AuthResponse> = ok(authService.registerUser(request))
 
 	@Operation(
 		summary = "Create a teacher account",
@@ -63,28 +63,27 @@ class AuthController(
 	)
 	@PostMapping("/register/teacher")
 	@ResponseStatus(HttpStatus.CREATED)
-	fun registerTeacher(@Valid @RequestBody request: RegisterTeacherRequest): AuthResponse = authService.registerTeacher(request)
+	fun registerTeacher(@Valid @RequestBody request: RegisterTeacherRequest): BaseResponse<AuthResponse> = ok(authService.registerTeacher(request))
 
 	@Operation(summary = "Sign in with a WhatsApp code", description = "Needs a `LOGIN` code.")
 	@PostMapping("/login-with-code")
-	fun loginWithCode(@Valid @RequestBody request: CodeLoginRequest): AuthResponse = authService.loginWithCode(request)
+	fun loginWithCode(@Valid @RequestBody request: CodeLoginRequest): BaseResponse<AuthResponse> = ok(authService.loginWithCode(request))
 
 	@Operation(summary = "Sign in with Google, Apple or Facebook", description = "Off until a provider is configured. The first time, this creates an account and `role` is required.")
 	@PostMapping("/social")
-	fun socialLogin(@Valid @RequestBody request: SocialLoginRequest): AuthResponse = authService.socialLogin(request)
+	fun socialLogin(@Valid @RequestBody request: SocialLoginRequest): BaseResponse<AuthResponse> = ok(authService.socialLogin(request))
 
 	@Operation(summary = "Sign in with an email or phone number")
 	@PostMapping("/login")
-	fun login(@Valid @RequestBody request: LoginRequest): AuthResponse = authService.login(request)
+	fun login(@Valid @RequestBody request: LoginRequest): BaseResponse<AuthResponse> = ok(authService.login(request))
 
 	@Operation(summary = "Exchange a refresh token for new tokens", description = "Each refresh token works once. Using one again ends all of the user's sessions.")
 	@PostMapping("/refresh")
-	fun refresh(@Valid @RequestBody request: RefreshRequest): AuthResponse = authService.refresh(request)
+	fun refresh(@Valid @RequestBody request: RefreshRequest): BaseResponse<AuthResponse> = ok(authService.refresh(request))
 
 	@Operation(summary = "Sign out by revoking the refresh token")
 	@PostMapping("/logout")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	fun logout(@Valid @RequestBody request: RefreshRequest) = authService.logout(request)
+	fun logout(@Valid @RequestBody request: RefreshRequest): BaseResponse<Void> = done { authService.logout(request) }
 
 	@Operation(
 		summary = "Send a password reset code by WhatsApp",
@@ -93,7 +92,7 @@ class AuthController(
 	)
 	@PostMapping("/forgot-password")
 	@ResponseStatus(HttpStatus.ACCEPTED)
-	fun forgotPassword(@Valid @RequestBody request: ForgotPasswordRequest, @Parameter(hidden = true) locale: Locale): MessageResponse {
+	fun forgotPassword(@Valid @RequestBody request: ForgotPasswordRequest, @Parameter(hidden = true) locale: Locale): BaseResponse<Void> {
 		passwordResetService.requestCode(request, locale.language)
 		return message("message.RESET_CODE_SENT", locale)
 	}
@@ -103,14 +102,13 @@ class AuthController(
 		description = "Five wrong guesses cancel the code. Only the latest code works.",
 	)
 	@PostMapping("/verify-reset-code")
-	fun verifyResetCode(@Valid @RequestBody request: VerifyResetCodeRequest): ResetTokenResponse =
-		passwordResetService.verifyCode(request)
+	fun verifyResetCode(@Valid @RequestBody request: VerifyResetCodeRequest): BaseResponse<ResetTokenResponse> =
+		ok(passwordResetService.verifyCode(request))
 
 	@Operation(
 		summary = "Set a new password with the reset token",
 		description = "The token works once and lasts 10 minutes. All of the user's sessions end.",
 	)
 	@PostMapping("/reset-password")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	fun resetPassword(@Valid @RequestBody request: ResetPasswordRequest) = passwordResetService.resetPassword(request)
+	fun resetPassword(@Valid @RequestBody request: ResetPasswordRequest): BaseResponse<Void> = done { passwordResetService.resetPassword(request) }
 }

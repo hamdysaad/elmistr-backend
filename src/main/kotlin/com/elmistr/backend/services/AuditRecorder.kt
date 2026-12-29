@@ -103,7 +103,7 @@ class AuditRecorder(
 			names.filter(::changed).forEach { changes.of(kind, (entity as BaseEntity).requireId()).set(it, before[it].text(), after[it].text()) }
 
 		when (entity) {
-			is KeptEntity if changed("deletedAt") -> deleted(entity, changes)
+			is KeptEntity if changed("deletedAt") || entity.restored -> deletedOrRestored(entity, changes)
 			is User -> {
 				fields(AuditedKind.USER, USER_FIELDS)
 				if (changed("passwordHash")) changes.of(AuditedKind.USER, entity.requireId()).passwordChanged = true
@@ -139,14 +139,17 @@ class AuditRecorder(
 	}
 
 	/** Their rows stay, so the database layer sees a change. The lists of a child stay too, and must have been loaded. */
-	private fun deleted(entity: KeptEntity, changes: Changes) {
+	private fun deletedOrRestored(entity: KeptEntity, changes: Changes) {
+		val action = if (entity.restored) AuditAction.RESTORED else AuditAction.DELETED
+		fun list(kind: AuditedKind, id: Long, field: String, name: String) =
+			changes.of(kind, id).let { if (entity.restored) it.add(field, name) else it.remove(field, name) }
 		when (entity) {
-			is Center -> changes.of(AuditedKind.CENTER, entity.requireId()).action = AuditAction.DELETED
+			is Center -> changes.of(AuditedKind.CENTER, entity.requireId()).action = action
 			is Child -> {
-				changes.of(AuditedKind.CHILD, entity.requireId()).action = AuditAction.DELETED
-				changes.of(AuditedKind.USER, entity.userId).remove("children", entity.name())
-				entity.teachers.forEach { changes.of(AuditedKind.USER, it.requireId()).remove("students", entity.name()) }
-				entity.studyCenters.forEach { changes.of(AuditedKind.CENTER, it.requireId()).remove("students", entity.name()) }
+				changes.of(AuditedKind.CHILD, entity.requireId()).action = action
+				list(AuditedKind.USER, entity.userId, "children", entity.name())
+				entity.teachers.forEach { list(AuditedKind.USER, it.requireId(), "students", entity.name()) }
+				entity.studyCenters.forEach { list(AuditedKind.CENTER, it.requireId(), "students", entity.name()) }
 			}
 		}
 	}

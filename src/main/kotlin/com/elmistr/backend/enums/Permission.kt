@@ -44,6 +44,8 @@ enum class Permission {
 	ROLE_UPDATE,
 	/** Seeing who added and last changed something. */
 	AUDIT_READ,
+	/** Seeing what was deleted, and bringing it back. */
+	RECORD_RESTORE,
 
 	// For a person's own data. Teachers and centers share MY_STUDENTS_READ.
 	MY_CHILDREN_READ,

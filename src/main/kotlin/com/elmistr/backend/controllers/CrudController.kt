@@ -1,6 +1,7 @@
 package com.elmistr.backend.controllers
 
 import com.elmistr.backend.enums.Permission
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.CrudService
@@ -51,23 +52,23 @@ abstract class CrudController<Filter : Any, Create : Any, Update : Any, Response
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
 		@RequestParam(required = false) sort: String?,
-	): PageResponse<Response> = service.list(jwt.userId, filter, page, size, sort)
+	): BaseResponse<PageResponse<Response>> = ok(service.list(jwt.userId, filter, page, size, sort))
 
 	@Operation(summary = "Get one")
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority(this.access.read)")
-	open fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): Response = service.get(jwt.userId, id)
+	open fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<Response> = ok(service.get(jwt.userId, id))
 
 	@Operation(summary = "Create")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasAuthority(this.access.create)")
-	open fun create(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: Create): Response =
-		service.create(jwt.userId, request)
+	open fun create(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: Create): BaseResponse<Response> =
+		ok(service.create(jwt.userId, request))
 
 	@Operation(summary = "Update", description = "Fields left out are not changed.")
 	@PatchMapping("/{id}")
 	@PreAuthorize("hasAuthority(this.access.update)")
-	open fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: Update): Response =
-		service.update(jwt.userId, id, request)
+	open fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: Update): BaseResponse<Response> =
+		ok(service.update(jwt.userId, id, request))
 }

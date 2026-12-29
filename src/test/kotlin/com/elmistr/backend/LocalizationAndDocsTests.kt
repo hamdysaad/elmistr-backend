@@ -47,6 +47,7 @@ class LocalizationAndDocsTests {
 	private fun assertError(status: Int, code: ErrorCode, texts: Properties, response: MockHttpServletResponse): JsonNode {
 		val body = response.json()
 		assertEquals(status, response.status, "$body")
+		unwrap(response.status, body)
 		assertEquals(code.name, body["code"].asString())
 		assertEquals(texts.getProperty(code.messageKey), body["message"].asString())
 		assertEquals(if (texts === arabic) "ar" else "en", response.getHeader("Content-Language"))
@@ -55,7 +56,7 @@ class LocalizationAndDocsTests {
 
 	private fun rootToken() =
 		send("POST", "/api/auth/login", null, """{"identifier":"root@test.local","password":"root-password"}""")
-			.json()["tokens"]["accessToken"].asString()
+			.json()["data"]["tokens"]["accessToken"].asString()
 
 	@Test
 	fun `every message exists in both languages`() {
@@ -107,7 +108,7 @@ class LocalizationAndDocsTests {
 		val email = Unique.email()
 		ApiClient(mvc, json).createUser("USER", email).expect(201)
 		val parent = send("POST", "/api/auth/login", "ar", """{"identifier":"$email","password":"${ApiClient.PASSWORD}"}""")
-			.json()["tokens"]["accessToken"].asString()
+			.json()["data"]["tokens"]["accessToken"].asString()
 		assertError(403, ErrorCode.ACCESS_DENIED, arabic, send("GET", "/api/users", "ar", token = parent))
 
 		val root = rootToken()
@@ -126,18 +127,21 @@ class LocalizationAndDocsTests {
 		assertContains(paths, "/api/auth/login")
 		assertContains(paths, "/api/roles/{name}/permissions")
 
+		val files = setOf("get /api/me/teacher/files/{id}", "get /api/users/{id}/files/{fileId}", "get /api/centers/{id}/media/{mediaId}")
 		for (path in paths) for ((method, operation) in api["paths"][path].properties()) {
 			val name = "$method $path"
 			assertTrue(operation.has("summary"), "$name has no summary")
 			assertTrue(operation["responses"].has("default"), "$name has no error response")
 			val parameters = operation["parameters"].values().map { it["name"].asString() }
 			assertContains(parameters, "Accept-Language", name)
+			val answer = operation["responses"].properties().single { it.key != "default" }.value["content"]
+			assertTrue(name in files || "/BaseResponse" in answer.toString(), "$name does not answer with a BaseResponse: $answer")
 			assertFalse("jwt" in parameters, "$name exposes the token as a parameter")
 		}
 		assertTrue(api["paths"]["/api/auth/login"]["post"]["security"]?.isEmpty ?: false, "login should not need a token")
 		val register = api["components"]["schemas"]["RegisterUserRequest"]["required"].values().map { it.asString() }.toSet()
 		assertEquals(setOf("firstName", "lastName", "phone", "code", "password", "acceptTerms"), register)
-		assertTrue(api["components"]["schemas"].has("ErrorResponse"))
+		assertTrue(api["components"]["schemas"].has("BaseResponseVoid"))
 		// Generic endpoints must still show their real types.
 		val children = api["paths"]["/api/me/children"]
 		assertContains(children["post"]["requestBody"].toString(), "CreateChildRequest")

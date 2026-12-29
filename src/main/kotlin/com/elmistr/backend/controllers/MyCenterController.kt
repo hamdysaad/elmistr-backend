@@ -1,5 +1,6 @@
 package com.elmistr.backend.controllers
 
+import com.elmistr.backend.responses.BaseResponse
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RequestBody
@@ -46,7 +47,7 @@ class MyCenterController(private val centers: CenterService, private val people:
 	@Operation(summary = "Get my center")
 	@GetMapping
 	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
-	fun get(@AuthenticationPrincipal jwt: Jwt): CenterResponse = centers.own(jwt.userId)
+	fun get(@AuthenticationPrincipal jwt: Jwt): BaseResponse<CenterResponse> = ok(centers.own(jwt.userId))
 
 	@Operation(summary = "List the teachers of my center", description = "Without phone numbers or emails. `search` matches part of the name. Sort by `name`.")
 	@GetMapping("/teachers")
@@ -57,12 +58,12 @@ class MyCenterController(private val centers: CenterService, private val people:
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
 		@RequestParam(required = false) sort: String?,
-	): PageResponse<TeacherOption> = centers.ownTeachers(jwt.userId, search, page, size, sort)
+	): BaseResponse<PageResponse<TeacherOption>> = ok(centers.ownTeachers(jwt.userId, search, page, size, sort))
 
 	@Operation(summary = "Get a teacher of my center", description = "Their profile and what they charge at centers, without contact details or documents.")
 	@GetMapping("/teachers/{id}")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
-	fun teacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): CenterTeacherResponse = people.teacher(jwt.userId, id)
+	fun teacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<CenterTeacherResponse> = ok(people.teacher(jwt.userId, id))
 
 	@Operation(summary = "List the students a teacher has at my center", description = "In order of name, with everyone in the teacher's groups that meet there.")
 	@GetMapping("/teachers/{id}/students")
@@ -72,18 +73,18 @@ class MyCenterController(private val centers: CenterService, private val people:
 		@PathVariable id: Long,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): PageResponse<StudentResponse> = people.studentsOfTeacher(jwt.userId, id, page, size)
+	): BaseResponse<PageResponse<StudentResponse>> = ok(people.studentsOfTeacher(jwt.userId, id, page, size))
 
 	@Operation(summary = "List the sessions a teacher has at my center", description = "The latest first. Counts only the groups that meet at my center.")
 	@GetMapping("/teachers/{id}/sessions")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
-	fun teacherSessions(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): List<SessionResponse> = people.sessionsOfTeacher(jwt.userId, id)
+	fun teacherSessions(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<List<SessionResponse>> = ok(people.sessionsOfTeacher(jwt.userId, id))
 
 	@Operation(summary = "Get a teacher's session with its groups at my center")
 	@GetMapping("/teachers/{id}/sessions/{sessionId}")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
-	fun teacherSession(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable sessionId: Long): SessionDetailsResponse =
-		people.sessionOfTeacher(jwt.userId, id, sessionId)
+	fun teacherSession(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable sessionId: Long): BaseResponse<SessionDetailsResponse> =
+		ok(people.sessionOfTeacher(jwt.userId, id, sessionId))
 
 	@Operation(
 		summary = "Get a teacher's group at my center with its students",
@@ -91,26 +92,26 @@ class MyCenterController(private val centers: CenterService, private val people:
 	)
 	@GetMapping("/teachers/{id}/groups/{groupId}")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
-	fun teacherGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable groupId: Long): GroupDetailsResponse =
-		people.groupOfTeacher(jwt.userId, id, groupId)
+	fun teacherGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable groupId: Long): BaseResponse<GroupDetailsResponse> =
+		ok(people.groupOfTeacher(jwt.userId, id, groupId))
 
 	@Operation(summary = "Get a student of my center", description = "Also someone who only comes for a group that meets here, with `ownStudent` false. Without contact details.")
 	@GetMapping("/students/{kind}/{id}")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
-	fun student(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long): CenterStudentResponse =
-		people.student(jwt.userId, kind, id)
+	fun student(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long): BaseResponse<CenterStudentResponse> =
+		ok(people.student(jwt.userId, kind, id))
 
 	@Operation(summary = "List the groups a student is in at my center", description = "With the teacher and session of each. The latest first, also in sessions that have ended.")
 	@GetMapping("/students/{kind}/{id}/study-groups")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
-	fun studentGroups(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long): List<StudyGroupResponse> =
-		people.groupsOfStudent(jwt.userId, kind, id)
+	fun studentGroups(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long): BaseResponse<List<StudyGroupResponse>> =
+		ok(people.groupsOfStudent(jwt.userId, kind, id))
 
 	@Operation(summary = "Update my center", description = "Fields left out are not changed. Only admins activate, deactivate or delete a center, or change its teachers.")
 	@PatchMapping
 	@PreAuthorize("hasAuthority('MY_CENTER_UPDATE')")
-	fun update(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateCenterRequest): CenterResponse =
-		centers.updateOwn(jwt.userId, request)
+	fun update(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateCenterRequest): BaseResponse<CenterResponse> =
+		ok(centers.updateOwn(jwt.userId, request))
 
 	@Operation(
 		summary = "Add an image or video of my center",
@@ -119,14 +120,13 @@ class MyCenterController(private val centers: CenterService, private val people:
 	@PostMapping("/media", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasAuthority('MY_CENTER_UPDATE')")
-	fun addMedia(@AuthenticationPrincipal jwt: Jwt, @RequestPart file: MultipartFile): CenterMediaResponse =
-		media.upload(centers.ownId(jwt.userId), file, file.size)
+	fun addMedia(@AuthenticationPrincipal jwt: Jwt, @RequestPart file: MultipartFile): BaseResponse<CenterMediaResponse> =
+		ok(media.upload(centers.ownId(jwt.userId), file, file.size))
 
 	@Operation(summary = "Delete an image or video of my center")
 	@DeleteMapping("/media/{mediaId}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MY_CENTER_UPDATE')")
-	fun removeMedia(@AuthenticationPrincipal jwt: Jwt, @PathVariable mediaId: Long) = media.remove(centers.ownId(jwt.userId), mediaId)
+	fun removeMedia(@AuthenticationPrincipal jwt: Jwt, @PathVariable mediaId: Long): BaseResponse<Void> = done { media.remove(centers.ownId(jwt.userId), mediaId) }
 
 	@Operation(
 		summary = "Add a student to my center",
@@ -135,13 +135,12 @@ class MyCenterController(private val centers: CenterService, private val people:
 	)
 	@PostMapping("/students")
 	@PreAuthorize("hasAuthority('MY_STUDENTS_UPDATE')")
-	fun addStudent(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: AddOwnStudentRequest): CenterStudentResponse =
-		people.addStudent(jwt.userId, request)
+	fun addStudent(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: AddOwnStudentRequest): BaseResponse<CenterStudentResponse> =
+		ok(people.addStudent(jwt.userId, request))
 
 	@Operation(summary = "Remove a student from my center", description = "Their account and teachers stay.")
 	@DeleteMapping("/students/{kind}/{id}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MY_STUDENTS_UPDATE')")
-	fun removeStudent(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long) =
-		people.removeStudent(jwt.userId, kind, id)
+	fun removeStudent(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: Long): BaseResponse<Void> =
+		done { people.removeStudent(jwt.userId, kind, id) }
 }

@@ -1,6 +1,7 @@
 package com.elmistr.backend.controllers
 
 import com.elmistr.backend.requests.PlacesAndPricesRequest
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.PlacesAndPricesResponse
 import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.PlacesAndPricesService
@@ -24,7 +25,7 @@ class PlacesAndPricesController(private val service: PlacesAndPricesService) : B
 	@Operation(summary = "Get where I teach and my prices")
 	@GetMapping
 	@PreAuthorize("hasAuthority('MY_TEACHING_READ')")
-	fun get(@AuthenticationPrincipal jwt: Jwt): PlacesAndPricesResponse = service.get(jwt.userId)
+	fun get(@AuthenticationPrincipal jwt: Jwt): BaseResponse<PlacesAndPricesResponse> = ok(service.get(jwt.userId))
 
 	@Operation(
 		summary = "Save where I teach and my prices",
@@ -33,6 +34,6 @@ class PlacesAndPricesController(private val service: PlacesAndPricesService) : B
 	)
 	@PutMapping
 	@PreAuthorize("hasAuthority('MY_TEACHING_UPDATE')")
-	fun replace(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: PlacesAndPricesRequest): PlacesAndPricesResponse =
-		service.replace(jwt.userId, request)
+	fun replace(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: PlacesAndPricesRequest): BaseResponse<PlacesAndPricesResponse> =
+		ok(service.replace(jwt.userId, request))
 }

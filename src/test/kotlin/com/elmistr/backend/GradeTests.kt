@@ -54,7 +54,7 @@ class GradeTests {
 		assertEquals("Third", options(admin).last()["name"].asString())
 		assertEquals("٣ ابتدائي", options(admin, "ar").last()["name"].asString())
 
-		api.call("DELETE", path, token = admin).expect(204)
+		api.call("DELETE", path, token = admin).expect(200)
 		api.call("GET", path, token = admin).expect(404, "GRADE_NOT_FOUND")
 	}
 
@@ -87,7 +87,7 @@ class GradeTests {
 		api.call("PATCH", childPath, mapOf("grade" to "IN_USE", "firstName" to "Omar Ali"), parent).expect(200)
 		api.call("PATCH", childPath, mapOf("grade" to "PREP_1"), parent).expect(200)
 		api.call("PATCH", childPath, mapOf("grade" to "IN_USE"), parent).expect(400, "INVALID_GRADE")
-		api.call("DELETE", path, token = root).expect(204)
+		api.call("DELETE", path, token = root).expect(200)
 	}
 
 	@Test
@@ -112,7 +112,7 @@ class GradeTests {
 		for (method in listOf("GET", "PATCH", "DELETE")) api.call(method, path, mapOf("active" to true).takeIf { method == "PATCH" }, teacher).expect(403)
 		api.call("GET", "/api/subjects", token = teacher).expect(403)
 		api.call("POST", "/api/subjects", subject, teacher).expect(403)
-		api.call("DELETE", path, token = admin).expect(204)
+		api.call("DELETE", path, token = admin).expect(200)
 		api.call("GET", path, token = admin).expect(404, "SUBJECT_NOT_FOUND")
 	}
 

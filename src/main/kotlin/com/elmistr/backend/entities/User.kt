@@ -91,7 +91,7 @@ class User(
 	)
 	override var studyCenters: MutableSet<Center> = mutableSetOf()
 
-	/** The center that someone with the CENTER role signs in for. Null after it was deleted. */
+	/** The center that someone with the CENTER role signs in for. Kept when that center is deleted, so restoring it brings its accounts back. */
 	var managedCenterId: Long? = null
 
 	/** When a teacher sent their photo and ID to be checked. */

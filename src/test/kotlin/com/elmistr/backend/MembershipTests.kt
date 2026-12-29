@@ -41,8 +41,8 @@ class MembershipTests {
 		val teachers = List(2) { signIn("TEACHER").first }
 		val centers = listOf(center("Join A"), center("Join B"))
 		for (student in listOf("users/$userId", "children/$childId")) {
-			for (id in teachers + teachers) change("PUT", "$student/teachers/$id").expect(204)
-			for (id in centers + centers) change("PUT", "$student/centers/$id").expect(204)
+			for (id in teachers + teachers) change("PUT", "$student/teachers/$id").expect(200)
+			for (id in centers + centers) change("PUT", "$student/centers/$id").expect(200)
 			assertEquals(listOf(teachers.toSet(), centers.toSet()), joined(student))
 		}
 		assertEquals(listOf(teachers.toSet(), centers.toSet()), joined("me", user))
@@ -61,13 +61,13 @@ class MembershipTests {
 		assertEquals(2, api.call("GET", "/api/centers/${centers[0]}", token = admin).body!!["studentCount"].asInt())
 		api.call("DELETE", "/api/centers/${centers[0]}", token = admin).expect(409, "CENTER_IN_USE")
 
-		change("DELETE", "users/$userId/teachers/${teachers[0]}").expect(204)
-		change("DELETE", "users/$userId/centers/${centers[0]}").expect(204)
+		change("DELETE", "users/$userId/teachers/${teachers[0]}").expect(200)
+		change("DELETE", "users/$userId/centers/${centers[0]}").expect(200)
 		assertEquals(listOf(setOf(teachers[1]), setOf(centers[1])), joined("users/$userId"))
 		assertEquals(listOf(teachers.toSet(), centers.toSet()), joined("children/$childId"))
 		// Removing a child also ends what they joined.
-		api.call("DELETE", "/api/me/children/$childId", token = user).expect(204)
-		api.call("DELETE", "/api/centers/${centers[0]}", token = admin).expect(204)
+		api.call("DELETE", "/api/me/children/$childId", token = user).expect(200)
+		api.call("DELETE", "/api/centers/${centers[0]}", token = admin).expect(200)
 	}
 
 	@Test
@@ -125,10 +125,10 @@ class MembershipTests {
 		val centerId = center("Own Students")
 		val (_, desk) = centerAccount(centerId)
 		val (_, otherDesk) = centerAccount(center("Other Students"))
-		change("PUT", "users/$userId/teachers/$teacherId").expect(204)
-		change("PUT", "children/$childId/teachers/$teacherId").expect(204)
-		change("PUT", "users/$otherId/centers/$centerId").expect(204)
-		change("PUT", "centers/$centerId/teachers/$teacherId").expect(204)
+		change("PUT", "users/$userId/teachers/$teacherId").expect(200)
+		change("PUT", "children/$childId/teachers/$teacherId").expect(200)
+		change("PUT", "users/$otherId/centers/$centerId").expect(200)
+		change("PUT", "centers/$centerId/teachers/$teacherId").expect(200)
 
 		// "Omar Hassan", the child, comes before "Test User".
 		assertEquals(listOf(childId, userId), ids("/api/me/students", teacher))
@@ -170,11 +170,11 @@ class MembershipTests {
 		api.createCenterAccount(999999, Unique.email(), admin).expect(404, "CENTER_NOT_FOUND")
 
 		// A refused deletion leaves the account working.
-		change("PUT", "users/$userId/centers/$centerId").expect(204)
+		change("PUT", "users/$userId/centers/$centerId").expect(200)
 		api.call("DELETE", "/api/centers/$centerId", token = admin).expect(409, "CENTER_IN_USE")
 		api.call("GET", "/api/me/center", token = desk).expect(200)
-		change("DELETE", "users/$userId/centers/$centerId").expect(204)
-		api.call("DELETE", "/api/centers/$centerId", token = admin).expect(204)
+		change("DELETE", "users/$userId/centers/$centerId").expect(200)
+		api.call("DELETE", "/api/centers/$centerId", token = admin).expect(200)
 		api.call("GET", "/api/me/center", token = desk).expect(401)
 		assertEquals("SUSPENDED", api.call("GET", "/api/users/$deskId", token = admin).expect(200).body!!["status"].asString())
 	}
@@ -194,7 +194,7 @@ class MembershipTests {
 		reset(center("Reset Other"), deskId).expect(404, "USER_NOT_FOUND")
 		for (role in listOf("USER", "TEACHER", "ADMIN")) reset(centerId, signIn(role).first).expect(404, "USER_NOT_FOUND")
 		api.call("POST", "/api/auth/refresh", mapOf("refreshToken" to before.refresh)).expect(200).let { still ->
-			reset(centerId, deskId).expect(204)
+			reset(centerId, deskId).expect(200)
 			api.call("POST", "/api/auth/refresh", mapOf("refreshToken" to still.refresh)).expect(401)
 		}
 		login(ApiClient.PASSWORD).expect(401)
@@ -210,11 +210,11 @@ class MembershipTests {
 		val centerId = center("Details")
 		val (_, desk) = centerAccount(centerId)
 		val (_, otherDesk) = centerAccount(center("Details Other"))
-		change("PUT", "centers/$centerId/teachers/$teacherId").expect(204)
-		for (id in listOf(teacherId, elsewhereId)) change("PUT", "children/$childId/teachers/$id").expect(204)
-		change("PUT", "children/$childId/centers/$centerId").expect(204)
+		change("PUT", "centers/$centerId/teachers/$teacherId").expect(200)
+		for (id in listOf(teacherId, elsewhereId)) change("PUT", "children/$childId/teachers/$id").expect(200)
+		change("PUT", "children/$childId/centers/$centerId").expect(200)
 		// Learns with the teacher, but not at this center.
-		change("PUT", "users/$userId/teachers/$teacherId").expect(204)
+		change("PUT", "users/$userId/teachers/$teacherId").expect(200)
 
 		val student = change("GET", "me/center/students/CHILD/$childId", desk).expect(200).body!!
 		assertEquals(listOf("Omar Hassan", "PREP_3", "ARABIC", "Test User"), listOf("fullName", "grade", "schoolType", "managedBy").map { student[it].asString() })
@@ -231,7 +231,7 @@ class MembershipTests {
 		change("GET", "me/center/students/OTHER/1", desk).expect(400)
 		change("GET", "me/center/students/CHILD/$childId", teacher).expect(403)
 
-		change("PUT", "users/$userId/centers/$centerId").expect(204)
+		change("PUT", "users/$userId/centers/$centerId").expect(200)
 		change("GET", "me/center/students/USER/$userId", desk).expect(200)
 		assertEquals(listOf(childId, userId), ids("/api/me/center/teachers/$teacherId/students", desk))
 	}
@@ -279,10 +279,10 @@ class MembershipTests {
 			org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
 				.file(org.springframework.mock.web.MockMultipartFile("file", image)).header("Authorization", "Bearer $token"),
 		).andReturn().response
-		val own = json.readTree(upload("/api/me/center/media", desk).also { assertEquals(201, it.status) }.contentAsString)["id"].asLong()
-		val foreign = json.readTree(upload("/api/centers/$otherId/media", admin).contentAsString)["id"].asLong()
+		val own = json.readTree(upload("/api/me/center/media", desk).also { assertEquals(201, it.status) }.contentAsString)["data"]["id"].asLong()
+		val foreign = json.readTree(upload("/api/centers/$otherId/media", admin).contentAsString)["data"]["id"].asLong()
 		change("DELETE", "me/center/media/$foreign", desk).expect(404, "FILE_NOT_FOUND")
-		change("DELETE", "me/center/media/$own", desk).expect(204)
+		change("DELETE", "me/center/media/$own", desk).expect(200)
 		assertEquals(403, upload("/api/me/center/media", admin).status)
 
 		api.call("PATCH", "/api/centers/$centerId", mapOf("name" to "Mine"), desk).expect(403)
@@ -320,7 +320,7 @@ class MembershipTests {
 
 		val (_, otherDesk) = centerAccount(center("Other Adds"))
 		change("DELETE", "me/center/students/CHILD/$childId", otherDesk).expect(404, "CHILD_NOT_FOUND")
-		change("DELETE", "me/center/students/CHILD/$childId", desk).expect(204)
+		change("DELETE", "me/center/students/CHILD/$childId", desk).expect(200)
 		change("GET", "me/center/students/CHILD/$childId", desk).expect(404)
 		change("GET", "children/$childId").expect(200)
 

@@ -1,6 +1,7 @@
 package com.elmistr.backend.controllers
 
 import com.elmistr.backend.enums.Permission
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.CatalogOption
 import com.elmistr.backend.services.SubjectService
 import io.swagger.v3.oas.annotations.Operation
@@ -23,5 +24,5 @@ class SubjectController(private val subjects: SubjectService) : CatalogControlle
 	@SecurityRequirements
 	@GetMapping("/options")
 	@PreAuthorize("permitAll()")
-	fun options(@Parameter(hidden = true) locale: Locale): List<CatalogOption> = subjects.options(locale.language)
+	fun options(@Parameter(hidden = true) locale: Locale): BaseResponse<List<CatalogOption>> = ok(subjects.options(locale.language))
 }

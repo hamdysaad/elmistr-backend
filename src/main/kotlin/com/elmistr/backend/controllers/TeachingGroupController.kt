@@ -5,6 +5,7 @@ import com.elmistr.backend.requests.GroupStudentsRequest
 import com.elmistr.backend.requests.NewStudentRequest
 import com.elmistr.backend.requests.UpdateGroupRequest
 import com.elmistr.backend.requests.UpdateGroupStudentRequest
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.GroupResponse
 import com.elmistr.backend.responses.GroupStudentResponse
@@ -40,19 +41,18 @@ class TeachingGroupController(private val groups: TeachingGroupService, private 
 	@Operation(summary = "Get a group with its students")
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_READ')")
-	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): GroupDetailsResponse = groups.get(jwt.userId, id)
+	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<GroupDetailsResponse> = ok(groups.get(jwt.userId, id))
 
 	@Operation(summary = "Update a group", description = "Fields left out are not changed. When `slots` is sent, it replaces all of them.")
 	@PatchMapping("/{id}")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: UpdateGroupRequest): GroupResponse =
-		groups.update(jwt.userId, id, request)
+	fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: UpdateGroupRequest): BaseResponse<GroupResponse> =
+		ok(groups.update(jwt.userId, id, request))
 
 	@Operation(summary = "Delete a group without students")
 	@DeleteMapping("/{id}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long) = groups.delete(jwt.userId, id)
+	fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<Void> = done { groups.delete(jwt.userId, id) }
 
 	@Operation(
 		summary = "Save who is in a group",
@@ -61,8 +61,8 @@ class TeachingGroupController(private val groups: TeachingGroupService, private 
 	)
 	@PutMapping("/{id}/students")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun replaceStudents(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: GroupStudentsRequest): GroupDetailsResponse =
-		students.replace(jwt.userId, id, request)
+	fun replaceStudents(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: GroupStudentsRequest): BaseResponse<GroupDetailsResponse> =
+		ok(students.replace(jwt.userId, id, request))
 
 	@Operation(
 		summary = "Create a new student in a group",
@@ -74,7 +74,7 @@ class TeachingGroupController(private val groups: TeachingGroupService, private 
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
 	fun addStudent(
 		@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @Valid @RequestBody request: NewStudentRequest, @Parameter(hidden = true) locale: Locale,
-	): NewStudentResponse = students.add(jwt.userId, id, request, locale.language)
+	): BaseResponse<NewStudentResponse> = ok(students.add(jwt.userId, id, request, locale.language))
 
 	@Operation(summary = "Change how a student pays", description = "Fields left out are not changed.")
 	@PatchMapping("/{id}/students/{kind}/{studentId}")
@@ -82,12 +82,11 @@ class TeachingGroupController(private val groups: TeachingGroupService, private 
 	fun updateStudent(
 		@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable kind: StudentKind, @PathVariable studentId: Long,
 		@Valid @RequestBody request: UpdateGroupStudentRequest,
-	): GroupStudentResponse = students.update(jwt.userId, id, kind, studentId, request)
+	): BaseResponse<GroupStudentResponse> = ok(students.update(jwt.userId, id, kind, studentId, request))
 
 	@Operation(summary = "Remove a student from a group", description = "They stay a student of the teacher.")
 	@DeleteMapping("/{id}/students/{kind}/{studentId}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
-	fun removeStudent(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable kind: StudentKind, @PathVariable studentId: Long) =
-		students.remove(jwt.userId, id, kind, studentId)
+	fun removeStudent(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long, @PathVariable kind: StudentKind, @PathVariable studentId: Long): BaseResponse<Void> =
+		done { students.remove(jwt.userId, id, kind, studentId) }
 }

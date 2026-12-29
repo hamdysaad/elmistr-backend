@@ -68,13 +68,12 @@ class CenterService(
 
 	/**
 	 * Only while no teacher, student or group belongs to it. Locked first, so nobody can be added at this moment.
-	 * Its accounts are suspended, and its images and videos are kept with it.
+	 * Its accounts are suspended, and they, its images and its videos are kept with it.
 	 */
 	fun delete(id: Long) {
 		val center = centers.findLockedById(id).orNotFound(ErrorCode.CENTER_NOT_FOUND)
 		if (centers.countUses(id) > 0) throw ConflictException(ErrorCode.CENTER_IN_USE)
 		for (account in users.findByManagedCenterIdOrderById(id)) {
-			account.managedCenterId = null
 			account.status = UserStatus.SUSPENDED
 			refreshTokens.revokeAll(account.requireId())
 		}

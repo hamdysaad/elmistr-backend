@@ -1,6 +1,7 @@
 package com.elmistr.backend.controllers
 
 import com.elmistr.backend.enums.Permission
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.CatalogOption
 import com.elmistr.backend.services.GradeService
 import io.swagger.v3.oas.annotations.Operation
@@ -21,5 +22,5 @@ class GradeController(private val grades: GradeService) : CatalogController(grad
 	@Operation(summary = "List the grades to choose from", description = "For anyone signed in: all of them, in order and in the language of the caller. Send `code` wherever a request needs a grade. Offer only those with `active` true.")
 	@GetMapping("/options")
 	@PreAuthorize("isAuthenticated()")
-	fun options(@Parameter(hidden = true) locale: Locale): List<CatalogOption> = grades.options(locale.language)
+	fun options(@Parameter(hidden = true) locale: Locale): BaseResponse<List<CatalogOption>> = ok(grades.options(locale.language))
 }

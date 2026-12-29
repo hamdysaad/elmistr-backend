@@ -195,7 +195,7 @@ class AccountTests {
 		val old = devices.single { !it["current"].asBoolean() }["id"].asString()
 		val stranger = user(Unique.phone())
 		request("DELETE", "/me/devices/$old", token = stranger.access).expect(404, "DEVICE_NOT_FOUND")
-		request("DELETE", "/me/devices/$old", token = renewed.access).expect(204)
+		request("DELETE", "/me/devices/$old", token = renewed.access).expect(200)
 		refresh(second.refresh).expect(401)
 	}
 
@@ -207,9 +207,9 @@ class AccountTests {
 			"PUT", "/me/password", mapOf("currentPassword" to from, "newPassword" to to) + (logOut?.let { mapOf("logOutOtherDevices" to it) } ?: emptyMap()), me.access,
 		)
 		change("wrong", "second-pass-2", null).expect(400, "WRONG_PASSWORD")
-		change(ApiClient.PASSWORD, "second-pass-2", false).expect(204)
+		change(ApiClient.PASSWORD, "second-pass-2", false).expect(200)
 		val still = refresh(other.refresh).expect(200)
-		change("second-pass-2", "third-pass-3", null).expect(204)
+		change("second-pass-2", "third-pass-3", null).expect(200)
 		refresh(still.refresh).expect(401)
 		login(password = "third-pass-3").expect(200)
 	}
@@ -217,7 +217,7 @@ class AccountTests {
 	@Test
 	fun `this device survives a password change`() {
 		val me = user()
-		request("PUT", "/me/password", mapOf("currentPassword" to ApiClient.PASSWORD, "newPassword" to "second-pass-2"), me.access).expect(204)
+		request("PUT", "/me/password", mapOf("currentPassword" to ApiClient.PASSWORD, "newPassword" to "second-pass-2"), me.access).expect(200)
 		refresh(me.refresh).expect(200)
 	}
 
@@ -268,7 +268,7 @@ class AccountTests {
 		api.call("GET", "/api/users/${mona.userId}/children", token = mona.access).expect(403)
 		api.call("GET", "/api/users/999999/children", token = api.root()).expect(404, "USER_NOT_FOUND")
 
-		request("DELETE", "/me/children/$id", token = mona.access).expect(204)
+		request("DELETE", "/me/children/$id", token = mona.access).expect(200)
 		request("GET", "/me/children/$id", token = mona.access).expect(404)
 	}
 

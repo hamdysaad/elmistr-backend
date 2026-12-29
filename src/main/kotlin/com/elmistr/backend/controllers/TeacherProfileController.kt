@@ -1,6 +1,7 @@
 package com.elmistr.backend.controllers
 
 import com.elmistr.backend.requests.UpdateTeacherProfileRequest
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.TeacherProfileResponse
 import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.TeacherProfileService
@@ -24,7 +25,7 @@ class TeacherProfileController(private val profiles: TeacherProfileService) : Ba
 	@Operation(summary = "Get my teacher profile")
 	@GetMapping
 	@PreAuthorize("hasAuthority('MY_TEACHING_READ')")
-	fun get(@AuthenticationPrincipal jwt: Jwt): TeacherProfileResponse = profiles.get(jwt.userId)
+	fun get(@AuthenticationPrincipal jwt: Jwt): BaseResponse<TeacherProfileResponse> = ok(profiles.get(jwt.userId))
 
 	@Operation(
 		summary = "Update my teacher profile",
@@ -33,6 +34,6 @@ class TeacherProfileController(private val profiles: TeacherProfileService) : Ba
 	)
 	@PatchMapping
 	@PreAuthorize("hasAuthority('MY_TEACHING_UPDATE')")
-	fun update(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateTeacherProfileRequest): TeacherProfileResponse =
-		profiles.update(jwt.userId, request)
+	fun update(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateTeacherProfileRequest): BaseResponse<TeacherProfileResponse> =
+		ok(profiles.update(jwt.userId, request))
 }

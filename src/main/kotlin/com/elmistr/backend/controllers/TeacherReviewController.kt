@@ -2,6 +2,7 @@ package com.elmistr.backend.controllers
 
 import com.elmistr.backend.enums.TeacherFileKind
 import com.elmistr.backend.requests.TeacherReviewRequest
+import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.TeacherFileResponse
 import com.elmistr.backend.responses.UserResponse
 import com.elmistr.backend.security.userId
@@ -26,7 +27,7 @@ class TeacherReviewController(private val reviews: TeacherReviewService) : BaseC
 	@Operation(summary = "List my photo, ID and certificates")
 	@GetMapping("/files")
 	@PreAuthorize("hasAuthority('MY_DOCUMENTS_READ')")
-	fun list(@AuthenticationPrincipal jwt: Jwt): List<TeacherFileResponse> = reviews.list(jwt.userId)
+	fun list(@AuthenticationPrincipal jwt: Jwt): BaseResponse<List<TeacherFileResponse>> = ok(reviews.list(jwt.userId))
 
 	@Operation(
 		summary = "Upload my photo, a side of my ID or a certificate",
@@ -41,7 +42,7 @@ class TeacherReviewController(private val reviews: TeacherReviewService) : BaseC
 		@AuthenticationPrincipal jwt: Jwt,
 		@RequestParam kind: TeacherFileKind,
 		@RequestPart file: MultipartFile,
-	): TeacherFileResponse = reviews.upload(jwt.userId, kind, file.bytes)
+	): BaseResponse<TeacherFileResponse> = ok(reviews.upload(jwt.userId, kind, file.bytes))
 
 	@Operation(summary = "Download one of my files")
 	@GetMapping("/files/{id}")
@@ -51,9 +52,8 @@ class TeacherReviewController(private val reviews: TeacherReviewService) : BaseC
 
 	@Operation(summary = "Remove a certificate", description = "The photo and ID can only be replaced.")
 	@DeleteMapping("/files/{id}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@PreAuthorize("hasAuthority('MY_DOCUMENTS_UPDATE')")
-	fun remove(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long) = reviews.removeCertificate(jwt.userId, id)
+	fun remove(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: Long): BaseResponse<Void> = done { reviews.removeCertificate(jwt.userId, id) }
 
 	@Operation(
 		summary = "Send my account for review",
@@ -61,6 +61,6 @@ class TeacherReviewController(private val reviews: TeacherReviewService) : BaseC
 	)
 	@PostMapping("/review")
 	@PreAuthorize("hasAuthority('MY_DOCUMENTS_UPDATE')")
-	fun requestReview(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: TeacherReviewRequest): UserResponse =
-		reviews.requestReview(jwt.userId, request)
+	fun requestReview(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: TeacherReviewRequest): BaseResponse<UserResponse> =
+		ok(reviews.requestReview(jwt.userId, request))
 }

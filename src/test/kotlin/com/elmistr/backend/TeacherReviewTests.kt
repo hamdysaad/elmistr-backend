@@ -83,7 +83,7 @@ class TeacherReviewTests {
 			multipart(FILES).file(MockMultipartFile("file", "../../x.html", "text/html", bytes)).param("kind", kind)
 				.header("Authorization", "Bearer $token"),
 		).andReturn().response
-		return Reply(response.status, json.readTree(response.getContentAsString(Charsets.UTF_8)))
+		return Reply(response.status, unwrap(response.status, json.readTree(response.getContentAsString(Charsets.UTF_8))))
 	}
 	private fun download(token: String, path: String): MockHttpServletResponse =
 		mvc.perform(get(path).header("Authorization", "Bearer $token")).andReturn().response
@@ -336,7 +336,7 @@ class TeacherReviewTests {
 		assertFalse(api.call("POST", check, token = root).expect(200).body!!["checkedAt"].isNull)
 		assertTrue(unchecked().isEmpty())
 		api.call("POST", "/api/users/${teacher.userId + 1}/files/$certificate/check", token = root).expect(404, "FILE_NOT_FOUND")
-		api.call("DELETE", "$FILES/$certificate", token = token).expect(204)
+		api.call("DELETE", "$FILES/$certificate", token = token).expect(200)
 	}
 
 	@Test
@@ -386,7 +386,7 @@ class TeacherReviewTests {
 		upload(token, "CERTIFICATE", pdf).expect(409, "TOO_MANY_CERTIFICATES")
 		assertEquals(before, Files.list(Path.of("target/test-files")).use { it.count() }, "a refused file was left on disk")
 		val removed = storedFile(certificates[0])
-		api.call("DELETE", "$FILES/${certificates[0]}", token = token).expect(204)
+		api.call("DELETE", "$FILES/${certificates[0]}", token = token).expect(200)
 		assertFalse(Files.exists(removed))
 		val photo = api.call("GET", FILES, token = token).body!!.values().single { it["kind"].asString() == "PHOTO" }["id"].asLong()
 		api.call("DELETE", "$FILES/$photo", token = token).expect(404, "FILE_NOT_FOUND")

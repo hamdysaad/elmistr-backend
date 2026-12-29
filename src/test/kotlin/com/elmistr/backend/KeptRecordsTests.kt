@@ -49,7 +49,7 @@ class KeptRecordsTests {
 
 		init {
 			api.call("PATCH", "/api/me/teacher/profile", mapOf("grades" to listOf("PREP_3")), teacher.token).expect(200)
-			api.call("PUT", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(204)
+			api.call("PUT", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
 			val dates = mapOf("startDate" to "${LocalDate.now()}", "endDate" to "${LocalDate.now().plusDays(90)}")
 			session = api.call("POST", "/api/me/teacher/sessions", dates, teacher.token).id()
 			group = api.call("POST", "/api/me/teacher/sessions/$session/groups", mapOf(
@@ -69,8 +69,8 @@ class KeptRecordsTests {
 		val lesson = Lesson(signIn("TEACHER"), center)
 		val teacher = lesson.teacher
 		val child = child(parent).id()
-		api.call("PUT", "/api/children/$child/teachers/${teacher.id}", token = root).expect(204)
-		api.call("PUT", "/api/children/$child/centers/$center", token = root).expect(204)
+		api.call("PUT", "/api/children/$child/teachers/${teacher.id}", token = root).expect(200)
+		api.call("PUT", "/api/children/$child/centers/$center", token = root).expect(200)
 		lesson.assign(child).expect(200)
 		val desk = Unique.email().also { api.createCenterAccount(center, it, root).expect(201) }
 		val deskToken = api.call("POST", "/api/auth/login", mapOf("identifier" to desk, "password" to ApiClient.PASSWORD)).expect(200).access
@@ -84,7 +84,7 @@ class KeptRecordsTests {
 		)
 		assertEquals(List(10) { 1 }, lists())
 
-		api.call("DELETE", "/api/me/children/$child", token = parent.token).expect(204)
+		api.call("DELETE", "/api/me/children/$child", token = parent.token).expect(200)
 		assertEquals(List(10) { 0 }, lists())
 		for (path in listOf("children/$child", "children/$child/memberships", "children/$child/study-groups", "audit/CHILD/$child")) {
 			api.call("GET", "/api/$path", token = root).expect(404, "CHILD_NOT_FOUND")
@@ -106,27 +106,27 @@ class KeptRecordsTests {
 		val lesson = Lesson(signIn("TEACHER"), center)
 		val teacher = lesson.teacher
 		// The teacher leaves, but the group still meets there.
-		api.call("DELETE", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(204)
+		api.call("DELETE", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
 		api.call("DELETE", "/api/centers/$center", token = root).expect(409, "CENTER_IN_USE")
 		db.update("insert into center_media (center_id, kind, storage_key, content_type, size_bytes, uploaded_at, created_at, updated_at) values (?, 'IMAGE', 'kept', 'image/jpeg', 1, current_timestamp, current_timestamp, current_timestamp)", center)
 
-		api.call("DELETE", "/api/me/teacher/groups/${lesson.group}", token = teacher.token).expect(204)
+		api.call("DELETE", "/api/me/teacher/groups/${lesson.group}", token = teacher.token).expect(200)
 		assertEquals(0, api.call("GET", "/api/me/teacher/sessions/${lesson.session}", token = teacher.token).expect(200).body!!["groups"].size())
 		// Its time is free again.
 		val again = mapOf("name" to "A", "grade" to "PREP_3", "place" to "CENTER", "seats" to 5, "slots" to listOf(mapOf("day" to "SUNDAY", "startTime" to "17:00", "minutes" to 60)))
-		api.call("PUT", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(204)
+		api.call("PUT", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
 		val second = api.call("POST", "/api/me/teacher/sessions/${lesson.session}/groups", again, teacher.token).id()
-		api.call("DELETE", "/api/me/teacher/groups/$second", token = teacher.token).expect(204)
+		api.call("DELETE", "/api/me/teacher/groups/$second", token = teacher.token).expect(200)
 
-		api.call("DELETE", "/api/me/teacher/sessions/${lesson.session}", token = teacher.token).expect(204)
+		api.call("DELETE", "/api/me/teacher/sessions/${lesson.session}", token = teacher.token).expect(200)
 		assertEquals(0, api.call("GET", "/api/me/teacher/sessions", token = teacher.token).expect(200).body!!.size())
 		api.call("GET", "/api/me/teacher/sessions/${lesson.session}", token = teacher.token).expect(404, "SESSION_NOT_FOUND")
 		// So are its dates.
 		val dates = mapOf("startDate" to "${LocalDate.now()}", "endDate" to "${LocalDate.now().plusDays(90)}")
 		api.call("POST", "/api/me/teacher/sessions", dates, teacher.token).expect(201)
 
-		api.call("DELETE", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(204)
-		api.call("DELETE", "/api/centers/$center", token = root).expect(204)
+		api.call("DELETE", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
+		api.call("DELETE", "/api/centers/$center", token = root).expect(200)
 		api.call("GET", "/api/centers/$center", token = root).expect(404, "CENTER_NOT_FOUND")
 		assertEquals(0, total("/api/centers?search=kept center"))
 		assertEquals(0, total("/api/centers/options?search=kept center"))
@@ -144,7 +144,7 @@ class KeptRecordsTests {
 			fun entry(name: String) = mapOf("code" to "KEPT", "nameEn" to name, "nameAr" to "اختبار", "sortOrder" to 700)
 			val id = api.call("POST", "/api/$path", entry("Old"), root).id()
 			api.call("PATCH", "/api/$path/$id", mapOf("active" to false), root).expect(200)
-			api.call("DELETE", "/api/$path/$id", token = root).expect(204)
+			api.call("DELETE", "/api/$path/$id", token = root).expect(200)
 			assertTrue(deletedBy(table, id) != null)
 			api.call("PATCH", "/api/$path/$id", mapOf("active" to true), root).expect(404, "${code}_NOT_FOUND")
 			assertEquals(0, total("/api/$path?search=kept"))
@@ -154,8 +154,98 @@ class KeptRecordsTests {
 			assertEquals(listOf("$id", "New", "true"), listOf("id", "nameEn", "active").map { back[it].asString() })
 			assertEquals("New", api.call("GET", "/api/$path/$id", token = root).expect(200).body!!["nameEn"].asString())
 			api.call("POST", "/api/$path", entry("New"), root).expect(409, "${code}_CODE_IN_USE")
-			api.call("DELETE", "/api/$path/$id", token = root).expect(204)
+			api.call("DELETE", "/api/$path/$id", token = root).expect(200)
 		}
+	}
+
+	private fun deleted(kind: String, search: String = "", token: String = root, language: String = "en") =
+		api.call("GET", "/api/deleted/$kind?size=100&search=$search", token = token, language = language).expect(200).body!!["items"].values().toList()
+	private fun restore(kind: String, id: Long, token: String = root) = api.call("POST", "/api/deleted/$kind/$id/restore", token = token)
+
+	@Test
+	fun `an admin restores a child with its teachers and centers, but not its groups`() {
+		val admin = signIn("ADMIN")
+		val parent = signIn("USER")
+		val center = api.createCenter("Restore child", root)
+		val lesson = Lesson(signIn("TEACHER"), center)
+		val grade = api.call("POST", "/api/grades", mapOf("code" to "BACK", "nameEn" to "Back", "nameAr" to "عودة", "sortOrder" to 900), root).id()
+		val child = child(parent, "BACK").id()
+		api.call("PUT", "/api/children/$child/teachers/${lesson.teacher.id}", token = root).expect(200)
+		api.call("PUT", "/api/children/$child/centers/$center", token = root).expect(200)
+		restore("CHILD", child, admin.token).expect(404, "CHILD_NOT_FOUND")
+		api.call("DELETE", "/api/me/children/$child", token = parent.token).expect(200)
+		api.call("DELETE", "/api/grades/$grade", token = root).expect(200)
+
+		val listed = deleted("CHILD", "omar", admin.token).single { it["id"].asLong() == child }
+		assertEquals(listOf("Omar Hassan", "Test User", "Test User"), listOf(listed["name"], listed["owner"]["fullName"], listed["deletedBy"]["fullName"]).map { it.asString() })
+		assertTrue(java.time.Duration.between(java.time.Instant.parse(listed["deletedAt"].asString()), java.time.Instant.now()).abs().toMinutes() < 5)
+		assertTrue(deleted("CHILD", "nobody at all").isEmpty())
+		assertEquals("عودة", deleted("GRADE", "BACK", language = "ar").single { it["id"].asLong() == grade }["name"].asString())
+
+		restore("CHILD", child, admin.token).expect(409, "RESTORE_GRADE_FIRST")
+		assertTrue(deletedBy("children", child) != null)
+		restore("GRADE", grade, admin.token).expect(200)
+		restore("CHILD", child, admin.token).expect(200)
+		restore("CHILD", child, admin.token).expect(404, "CHILD_NOT_FOUND")
+		assertTrue(deleted("CHILD").none { it["id"].asLong() == child })
+		assertEquals(1, total("/api/me/children", parent.token))
+		assertEquals(listOf(1, 1), listOf(total("/api/centers/$center/students"), total("/api/users/${lesson.teacher.id}/students")))
+		fun last(kind: String, id: Long) = api.call("GET", "/api/audit/$kind/$id/log", token = root).expect(200).body!!["items"][0]
+		assertEquals("RESTORED" to admin.id, last("CHILD", child).let { it["action"].asString() to it["by"]["id"].asLong() })
+		for ((kind, id, field) in listOf(Triple("USER", parent.id, "children"), Triple("USER", lesson.teacher.id, "students"), Triple("CENTER", center, "students"))) {
+			val change = last(kind, id)["changes"][0]
+			assertEquals(field to "Omar Hassan", change["field"].asString() to change["added"][0].asString())
+		}
+	}
+
+	@Test
+	fun `a session, its group and their center are restored in that order`() {
+		val center = api.createCenter("Restore center", root)
+		val desk = api.createCenterAccount(center, Unique.email(), root).expect(201).userId
+		val lesson = Lesson(signIn("TEACHER"), center)
+		val teacher = lesson.teacher
+		fun own(method: String, path: String, body: Any? = null) = api.call(method, "/api/me/teacher/$path", body, teacher.token)
+		own("DELETE", "groups/${lesson.group}").expect(200)
+		own("DELETE", "sessions/${lesson.session}").expect(200)
+		api.call("DELETE", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
+		api.call("DELETE", "/api/centers/$center", token = root).expect(200)
+		val group = deleted("GROUP").single { it["id"].asLong() == lesson.group }
+		assertEquals(listOf("A", "Test User", "${LocalDate.now()}"), listOf(group["name"], group["owner"]["fullName"], group["startDate"]).map { it.asString() })
+		assertTrue(deleted("SESSION", "test user").single { it["id"].asLong() == lesson.session }["name"].isNull)
+
+		restore("GROUP", lesson.group).expect(409, "RESTORE_SESSION_FIRST")
+		val dates = mapOf("startDate" to "${LocalDate.now()}", "endDate" to "${LocalDate.now().plusDays(9)}")
+		val other = own("POST", "sessions", dates).id()
+		restore("SESSION", lesson.session).expect(409, "RESTORE_DATES_TAKEN")
+		own("DELETE", "sessions/$other").expect(200)
+		restore("SESSION", lesson.session).expect(200)
+		restore("GROUP", lesson.group).expect(409, "RESTORE_CENTER_FIRST")
+		restore("CENTER", center).expect(200)
+		val accounts = api.call("GET", "/api/centers/$center/accounts", token = root).expect(200).body!!
+		assertEquals(listOf("$desk", "SUSPENDED"), listOf("id", "status").map { accounts[0][it].asString() })
+
+		api.call("PUT", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
+		val sameTime = mapOf("name" to "B", "grade" to "PREP_3", "place" to "CENTER", "seats" to 5, "slots" to listOf(mapOf("day" to "MONDAY", "startTime" to "17:30", "minutes" to 60)))
+		val busy = own("POST", "sessions/${lesson.session}/groups", sameTime).id()
+		assertEquals("B now has a lesson at the same time, so this group cannot be restored", restore("GROUP", lesson.group).expect(409, "RESTORE_SLOT_TAKEN").body!!["message"].asString())
+		own("DELETE", "groups/$busy").expect(200)
+		restore("GROUP", lesson.group).expect(200)
+		val back = own("GET", "groups/${lesson.group}").expect(200).body!!["group"]
+		assertEquals(listOf(2, "Restore center"), listOf(back["slots"].size(), back["center"]["name"].asString()))
+	}
+
+	@Test
+	fun `only those with the permission see and restore deleted records`() {
+		for (role in listOf("USER", "TEACHER")) {
+			val token = signIn(role).token
+			api.call("GET", "/api/deleted/CENTER", token = token).expect(403)
+			restore("CENTER", 1, token).expect(403)
+		}
+		restore("CENTER", 999999).expect(404, "CENTER_NOT_FOUND")
+		restore("SESSION", 999999).expect(404, "SESSION_NOT_FOUND")
+		restore("GROUP", 999999).expect(404, "GROUP_NOT_FOUND")
+		api.call("GET", "/api/deleted/USER", token = root).expect(400)
+		for (kind in listOf("CENTER", "SUBJECT")) deleted(kind)
 	}
 
 	@Test
@@ -169,22 +259,22 @@ class KeptRecordsTests {
 			repeat(6) { round ->
 				val center = api.createCenter("Race $round", root)
 				val teachers = both({ api.call("DELETE", "/api/centers/$center", token = root) }, { api.call("PUT", "/api/centers/$center/teachers/${lesson.teacher.id}", token = root) })
-				assertTrue(teachers in setOf(204 to 404, 204 to 400, 409 to 204), "center and teacher: $teachers")
+				assertTrue(teachers in setOf(200 to 404, 200 to 400, 409 to 200), "center and teacher: $teachers")
 
 				val other = api.createCenter("Race student $round", root)
 				val students = both({ api.call("DELETE", "/api/centers/$other", token = root) }, { api.call("PUT", "/api/users/${parent.id}/centers/$other", token = root) })
-				assertTrue(students in setOf(204 to 404, 409 to 204), "center and student: $students")
+				assertTrue(students in setOf(200 to 404, 409 to 200), "center and student: $students")
 
 				val code = "RACE_$round"
 				val grade = api.call("POST", "/api/grades", mapOf("code" to code, "nameEn" to code, "nameAr" to code, "sortOrder" to 800), root).id()
 				val chosen = both({ api.call("DELETE", "/api/grades/$grade", token = root) }, { child(parent, code) })
-				assertTrue(chosen in setOf(204 to 400, 409 to 201), "grade and child: $chosen")
+				assertTrue(chosen in setOf(200 to 400, 409 to 201), "grade and child: $chosen")
 
 				val child = child(parent).id()
-				api.call("PUT", "/api/children/$child/teachers/${lesson.teacher.id}", token = root).expect(204)
+				api.call("PUT", "/api/children/$child/teachers/${lesson.teacher.id}", token = root).expect(200)
 				// Whoever comes first, the child is not in the group afterwards.
 				val seat = both({ api.call("DELETE", "/api/me/children/$child", token = parent.token) }, { lesson.assign(child) })
-				assertTrue(seat in setOf(204 to 404, 204 to 200), "child and seat: $seat")
+				assertTrue(seat in setOf(200 to 404, 200 to 200), "child and seat: $seat")
 				val group = api.call("GET", "/api/me/teacher/groups/${lesson.group}", token = lesson.teacher.token).expect(200).body!!
 				assertEquals(0, group["students"].size())
 				assertEquals(0, count("group_students where child_id = ? and left_at is null", child))

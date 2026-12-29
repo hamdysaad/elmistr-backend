@@ -33,7 +33,7 @@ class AuthorizationTests {
 	private class Endpoint(val method: String, val path: String, val handler: HandlerMethod) {
 		val name = "$method $path"
 		/** No such record, so nothing changes even if a rule is missing. */
-		val url = path.replace("{kind}", "USER").replace(Regex("\\{[^}]+}"), "999999")
+		val url = path.replace("{kind}", "CHILD").replace(Regex("\\{[^}]+}"), "999999")
 	}
 	private val endpoints by lazy {
 		mappings.handlerMethods.filterValues { it.beanType.packageName.startsWith("com.elmistr") }.flatMap { (info, handler) ->
