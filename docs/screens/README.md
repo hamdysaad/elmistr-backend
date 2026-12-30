@@ -1,5 +1,9 @@
 # Endpoints of every screen
 
+**Host (dev server):** `https://elmistr.158.101.238.166.sslip.io`
+
+Put it before every path, for example `https://elmistr.158.101.238.166.sslip.io/api/auth/login`. To try the endpoints: [Swagger](https://elmistr.158.101.238.166.sslip.io/swagger-ui/index.html).
+
 One file for each screen of `Elmistr-app-screens.pdf`. Each has everything that screen needs: when it calls what, the full request, the full response, the errors, and every field.
 
 - **[Teacher app](#teacher-app)**: the screens that are built in `TeacherAssistantApp/lib/elmistr`.
