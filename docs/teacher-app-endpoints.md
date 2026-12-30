@@ -12,6 +12,33 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 
 > This describes the code of 30 December 2026. **[screens](screens/README.md)** has the same details as one file for each screen, also for the parent app. The parent app: [parent-app-endpoints.md](parent-app-endpoints.md).
 
+## Seasons and sessions
+
+- A **season** is a period with a first and a last day, such as a school year. `SAVED` means that it has ended.
+- A **slot** is a time in a season when the teacher can teach: every week, or on one date. It is free until a group takes it.
+- A **group** belongs to a season and has one or more of its slots, and students.
+- A **session** is one lesson of a slot. The teacher starts it on its day, does the activities inside it and ends it. It keeps the names, prices and time of that day.
+- A season belongs to a teacher or to a center. A teacher makes their own and sees no others, except those where a center gave them a group. Those have a `center`, show only the teacher's own groups, and can only be changed by the center, in the dashboard. The teacher gives the lessons.
+
+**The flow for a teacher**
+
+| Step | What the teacher does | Call |
+|---|---|---|
+| 1 | Creates a season with a start and an end date | `POST /api/me/teacher/seasons` |
+| 2 | Adds slots to the season | `POST /api/me/teacher/seasons/{id}/slots` |
+| 3 | Creates a group in the season with one or more free slots | `POST /api/me/teacher/seasons/{id}/groups` |
+| 4 | Puts students in the group | `PUT /api/me/teacher/groups/{id}/students` |
+| 5 | On the day, starts a session in the group | `POST /api/me/teacher/groups/{id}/sessions` |
+| 6 | Takes attendance inside the session | `PUT /api/me/teacher/sessions/{id}/attendance` |
+| 7 | Notes quiz marks out of 10 | `PUT /api/me/teacher/sessions/{id}/quiz` |
+| 8 | Notes behavior | `PUT /api/me/teacher/sessions/{id}/behavior` |
+| 9 | Ends the session | `POST /api/me/teacher/sessions/{id}/end` |
+| 10 | Sends the report to the parents | `PUT /api/me/teacher/sessions/{id}/report` |
+
+Steps 6 to 8 can be in any order. Ending needs the attendance of every student. After the end, attendance, marks, behavior and the report can still be corrected until the season ends. Payment has no endpoint yet.
+
+> **Changed on 30 December 2026.** What was called a session is now a season: `/api/me/teacher/sessions` became `/api/me/teacher/seasons`, `session` and `sessionId` in answers became `season` and `seasonId`, and the error codes changed the same way. The old paths now mean lessons. A group is now created with `slotIds` instead of `slots`. The teacher app as built still uses the old names and does not work with this version until it is changed.
+
 ## Rules for every call
 
 | | |
@@ -57,8 +84,8 @@ An error in the fields:
   "data": null,
   "errors": {
     "acceptTerms": "must be accepted to create an account",
-    "password": "must be at least 8 characters with a number, and not too long",
-    "firstName": "is required"
+    "firstName": "is required",
+    "password": "must be at least 8 characters with a number, and not too long"
   }
 }
 ```
@@ -88,9 +115,9 @@ A teacher has every permission named below by default, also before approval. An 
 | When | Calls |
 |---|---|
 | The phone was signed in before | [`GET /api/me`](#me) |
-| After signing in, on every start: the shared data | [`GET /api/grades/options`](#grades)<br>[`GET /api/subjects/options`](#subjects)<br>[`GET /api/me/teacher/profile`](#profile)<br>[`GET /api/me/teacher/places-and-prices`](#places)<br>[`GET /api/me/teacher/files`](#files)<br>[`GET /api/me/teacher/files/{id}`](#file)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| After signing in, on every start: the shared data | [`GET /api/grades/options`](#grades)<br>[`GET /api/subjects/options`](#subjects)<br>[`GET /api/me/teacher/profile`](#profile)<br>[`GET /api/me/teacher/places-and-prices`](#places)<br>[`GET /api/me/teacher/files`](#files)<br>[`GET /api/me/teacher/files/{id}`](#file)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 
-The file is read for the photo only, and a session with its groups once for each one that is `OPEN`. The screens below that say "shared data" show these answers and send nothing when they open.
+The file is read for the photo only, and a season with its groups once for each one that is `OPEN`. The screens below that say "shared data" show these answers and send nothing when they open.
 
 #### Welcome (1.1)
 
@@ -131,7 +158,7 @@ Shown while `status` is `PENDING_APPROVAL` and `reviewRequestedAt` is null. When
 |---|---|
 | Pull down | [`GET /api/me`](#me) |
 
-Shown while `reviewRequestedAt` is set. The teacher may open the app and prepare sessions, but cannot add new students yet.
+Shown while `reviewRequestedAt` is set. The teacher may open the app and prepare seasons, but cannot add new students yet.
 
 ### Logging in
 
@@ -172,20 +199,36 @@ Then they log in again: every sign-in has ended.
 
 ### Home
 
-#### Today (8.1)
+#### Today (9.1)
 
 | When | Calls |
 |---|---|
 | Opens | Shared data |
-| Pull down | [`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session)<br>[`GET /api/me`](#me) |
+| Pull down | [`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season)<br>[`GET /api/me`](#me) |
 
-Lessons are worked out on the phone from the `slots` of the groups in open sessions.
+The app as built works out the lessons on the phone from the `slots` of the groups in open seasons. `GET /api/me/teacher/sessions/today` now has them, with the ones of centers and whether each was started. The unpaid amount has no endpoint yet.
+
+#### Inside a session (8.2 to 8.9)
+
+| When | Calls |
+|---|---|
+| Opens | [`GET /api/me/teacher/sessions/today`](#sess-today)<br>[`GET /api/me/teacher/sessions/{id}`](#sess) |
+| Start | [`POST /api/me/teacher/groups/{id}/sessions`](#sess-start) |
+| Save attendance (8.3) | [`PUT /api/me/teacher/sessions/{id}/attendance`](#attendance-save) |
+| Save quiz marks (8.4) | [`PUT /api/me/teacher/sessions/{id}/quiz`](#quiz-save) |
+| Save behavior (8.5) | [`PUT /api/me/teacher/sessions/{id}/behavior`](#behavior-save) |
+| End session (8.2) | [`POST /api/me/teacher/sessions/{id}/end`](#sess-end) |
+| Finish and send reports (8.7). End the session first if it is still running | [`POST /api/me/teacher/sessions/{id}/end`](#sess-end)<br>[`PUT /api/me/teacher/sessions/{id}/report`](#report-save) |
+| Correct something (8.8, 8.9): the same calls again | [`PUT /api/me/teacher/sessions/{id}/attendance`](#attendance-save)<br>[`PUT /api/me/teacher/sessions/{id}/quiz`](#quiz-save)<br>[`PUT /api/me/teacher/sessions/{id}/behavior`](#behavior-save)<br>[`PUT /api/me/teacher/sessions/{id}/report`](#report-save) |
+| Started by mistake | [`DELETE /api/me/teacher/sessions/{id}`](#sess-cancel) |
+
+Not built in the app yet, so when it calls what is a suggestion. Work out what is done from the answer: attendance when no student has a null `attendance`, quiz when `quizAverage` is there, and the report when `reportSentAt` is there. Payment (8.6) has no endpoint yet. Moving or cancelling a planned session has none either: `DELETE` is only for one started by mistake.
 
 #### Requests (3.2)
 
 No calls: it says "Not available yet". See [what is missing](#missing).
 
-#### My week (9.1)
+#### My week (9.2)
 
 Shared data, no calls of its own.
 
@@ -196,21 +239,23 @@ Shared data, no calls of its own.
 | When | Calls |
 |---|---|
 | Opens | Shared data |
-| Pull down | [`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| Pull down | [`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 
 #### All students (6.2)
 
 | When | Calls |
 |---|---|
-| Opens, types a name, or scrolls: `size` 50 | [`GET /api/me/teacher/sessions/{id}/students`](#students) |
+| Opens, types a name, or scrolls: `size` 50 | [`GET /api/me/teacher/seasons/{id}/students`](#students) |
 
-#### Group (6.3, 6.4, 14.3)
+#### Group (6.3, 6.4, 8.1, 14.2, 14.3)
 
 | When | Calls |
 |---|---|
 | Opens | [`GET /api/me/teacher/groups/{id}`](#group) |
+| Shows its sessions, or scrolls: with `groupId` | [`GET /api/me/teacher/sessions`](#sess-list) |
+| Opens a session | [`GET /api/me/teacher/sessions/{id}`](#sess) |
 
-Read only when its session is `SAVED`.
+Read only when its season is `SAVED`. `progress` has the attendance of the group and `studentProgress` that of each student. The app works out the planned sessions from the `slots`. The list of sessions is not built in the app yet. The unpaid amount has no endpoint yet.
 
 #### Student in a group (6.7)
 
@@ -218,75 +263,93 @@ Read only when its session is `SAVED`.
 |---|---|
 | Opens | [`GET /api/me/teacher/groups/{id}`](#group) |
 | Changes how they pay, or paid in cash | [`PATCH /api/me/teacher/groups/{id}/students/{kind}/{studentId}`](#student-save) |
-| Remove | [`DELETE /api/me/teacher/groups/{id}/students/{kind}/{studentId}`](#student-remove)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| Remove | [`DELETE /api/me/teacher/groups/{id}/students/{kind}/{studentId}`](#student-remove)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
+| Sessions, marks and behavior, not built in the app yet | [`GET /api/me/teacher/students/{studentId}/attendance`](#student-attendance) |
 
 #### Move a student (7.1, 7.2)
 
 | When | Calls |
 |---|---|
 | Opens | Shared data |
-| Move: reads who is in the new group, then saves them with the student added | [`GET /api/me/teacher/groups/{id}`](#group)<br>[`PUT /api/me/teacher/groups/{id}/students`](#students-save)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| Move: reads who is in the new group, then saves them with the student added | [`GET /api/me/teacher/groups/{id}`](#group)<br>[`PUT /api/me/teacher/groups/{id}/students`](#students-save)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 | Undo, back to the group before | [`GET /api/me/teacher/groups/{id}`](#group)<br>[`PUT /api/me/teacher/groups/{id}/students`](#students-save) |
 | Undo, for one who had no group | [`DELETE /api/me/teacher/groups/{id}/students/{kind}/{studentId}`](#student-remove) |
 
 Saving a group replaces everyone in it, so always read it first.
 
-#### New student (6.5, 6.6, 12.10 to 12.12)
+#### New student (6.5, 6.6, 12.14 to 12.16)
 
 | When | Calls |
 |---|---|
-| Add student | [`POST /api/me/teacher/groups/{id}/students`](#student-new)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| Add student | [`POST /api/me/teacher/groups/{id}/students`](#student-new)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 
-### Sessions
+### Seasons
 
-#### Sessions (12.1, 12.14)
+#### Seasons (12.1, 12.18)
 
 Shared data, no calls of its own.
 
-#### Session (12.4, 12.13, 14.1)
+#### Season (12.4, 12.9, 12.17, 14.1)
 
 | When | Calls |
 |---|---|
-| Opens | [`GET /api/me/teacher/sessions/{id}`](#session) |
+| Opens | [`GET /api/me/teacher/seasons/{id}`](#season)<br>[`GET /api/me/teacher/seasons/{id}/slots`](#slots) |
 
-#### New session, or change the dates (12.2, 12.3)
+The steps: slots when there are none, groups when there are none, and then the groups. `progress` has the number of sessions and the attendance (14.1). A season with a `center` has no slots to list, and only the center can change it.
 
-| When | Calls |
-|---|---|
-| Create session | [`POST /api/me/teacher/sessions`](#session-new)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
-| Save changes | [`PATCH /api/me/teacher/sessions/{id}`](#session-save)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
-| Delete this session | [`DELETE /api/me/teacher/sessions/{id}`](#session-delete)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
-
-#### New group, or edit a group (12.5, 12.6)
+#### Saved session (14.4)
 
 | When | Calls |
 |---|---|
-| Opens | Shared data |
-| Next: students | [`POST /api/me/teacher/sessions/{id}/groups`](#group-new)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
-| Save changes | [`PATCH /api/me/teacher/groups/{id}`](#group-save)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
-| Delete group | [`DELETE /api/me/teacher/groups/{id}`](#group-delete)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| Opens | [`GET /api/me/teacher/sessions/{id}`](#sess) |
+
+Not built in the app yet.
+
+#### New season, or change the dates (12.2, 12.3)
+
+| When | Calls |
+|---|---|
+| Create season | [`POST /api/me/teacher/seasons`](#season-new)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
+| Save changes | [`PATCH /api/me/teacher/seasons/{id}`](#season-save)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
+| Delete this season | [`DELETE /api/me/teacher/seasons/{id}`](#season-delete)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
+
+#### Slots (5.4, 12.5 to 12.8)
+
+| When | Calls |
+|---|---|
+| Opens | [`GET /api/me/teacher/seasons/{id}/slots`](#slots) |
+| Add slots | [`POST /api/me/teacher/seasons/{id}/slots`](#slots-new) |
+| Change a time | [`PUT /api/me/teacher/slots/{id}`](#slot-save) |
+| Delete a free slot | [`DELETE /api/me/teacher/slots/{id}`](#slot-delete) |
+
+The second step, after the season and before its groups. Several days with one time are one call with a slot for each day. Turning a slot off for new bookings (5.4) has no endpoint yet.
+
+#### New group, or edit a group (12.10 to 12.12)
+
+| When | Calls |
+|---|---|
+| Opens: choose one or more slots whose `group` is null | [`GET /api/me/teacher/seasons/{id}/slots`](#slots) |
+| Next: students | [`POST /api/me/teacher/seasons/{id}/groups`](#group-new)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
+| Save changes | [`PATCH /api/me/teacher/groups/{id}`](#group-save)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
+| Delete group | [`DELETE /api/me/teacher/groups/{id}`](#group-delete)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 
 The app sends every field when it saves, not only what changed.
 
-#### Add a time (12.7, 12.8)
-
-No calls: the time is saved with the group. The app finds a taken time by itself, and the server checks again (`SLOT_TAKEN`).
-
-#### Choose students (12.9)
+#### Choose students (12.13, 12.16)
 
 | When | Calls |
 |---|---|
-| Opens: the group, and every page of the students of its grade, `size` 100 | [`GET /api/me/teacher/groups/{id}`](#group)<br>[`GET /api/me/teacher/sessions/{id}/students`](#students) |
-| Save group | [`PUT /api/me/teacher/groups/{id}/students`](#students-save)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| Opens: the group, and every page of the students of its grade, `size` 100 | [`GET /api/me/teacher/groups/{id}`](#group)<br>[`GET /api/me/teacher/seasons/{id}/students`](#students) |
+| Save group | [`PUT /api/me/teacher/groups/{id}/students`](#students-save)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 
 #### Copy groups (13.1, 13.2, 13.4)
 
 | When | Calls |
 |---|---|
-| Opens: the old session | [`GET /api/me/teacher/sessions/{id}`](#session) |
-| Copy, for each group | [`POST /api/me/teacher/sessions/{id}/groups`](#group-new) |
-| Copy with the same students, for each group | [`GET /api/me/teacher/groups/{id}`](#group)<br>[`GET /api/me/teacher/sessions/{id}/students`](#students)<br>[`PUT /api/me/teacher/groups/{id}/students`](#students-save) |
-| After the last one | [`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| Opens: the old season | [`GET /api/me/teacher/seasons/{id}`](#season) |
+| Copy: first the times of all the groups, then each group with its new slots | [`POST /api/me/teacher/seasons/{id}/slots`](#slots-new)<br>[`POST /api/me/teacher/seasons/{id}/groups`](#group-new) |
+| Copy with the same students, for each group | [`GET /api/me/teacher/groups/{id}`](#group)<br>[`GET /api/me/teacher/seasons/{id}/students`](#students)<br>[`PUT /api/me/teacher/groups/{id}/students`](#students-save) |
+| After the last one | [`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 
 There is no single call for this. One group that fails does not stop the others.
 
@@ -334,13 +397,15 @@ Removing a grade deletes its prices, so they are read again.
 |---|---|
 | Opens | Shared data |
 | Finds a center: `size` 50 | [`GET /api/centers/options`](#centers) |
-| Save changes | [`PUT /api/me/teacher/places-and-prices`](#places-save)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| Save changes | [`PUT /api/me/teacher/places-and-prices`](#places-save)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 
 The request replaces everything: a place or price left out is deleted. The app sends all four prices of a grade and place, or none.
 
 #### Weekly times (5.4)
 
 Shared data, no calls of its own.
+
+As built. In the design this is now the slots of the season.
 
 ### Account
 
@@ -527,7 +592,7 @@ Content-Type: application/json
   "firstName": "Mariam",
   "lastName": "Adel",
   "phone": "+201090000001",
-  "code": "220480",
+  "code": "688296",
   "subjects": [
     "MATH"
   ],
@@ -548,7 +613,7 @@ Status 201: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-abff-7f81-b854-9f4f455f02f3",
+      "id": "01a2c88e-24e2-7dd2-935c-7629d1d312b1",
       "firstName": "Mariam",
       "lastName": "Adel",
       "fullName": "Mariam Adel",
@@ -575,8 +640,8 @@ Status 201: `data` is [AuthResponse](#authresponse).
       "managedCenterId": null,
       "reviewRequestedAt": null,
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:54.366844Z",
-      "createdAt": "2026-12-30T00:15:54.367983Z"
+      "passwordChangedAt": "2026-12-30T20:04:48.481931Z",
+      "createdAt": "2026-12-30T20:04:48.482897Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -667,7 +732,7 @@ Status 200: `data` is [MobileAuthResponse](#mobileauthresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+      "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
       "firstName": "Hala",
       "lastName": "Mostafa",
       "fullName": "Hala Mostafa",
@@ -688,7 +753,7 @@ Status 200: `data` is [MobileAuthResponse](#mobileauthresponse).
         "CENTER",
         "STUDENT_HOME"
       ],
-      "reviewRequestedAt": "2026-12-30T18:29:55.410207Z",
+      "reviewRequestedAt": "2026-12-30T20:04:46.340697Z",
       "rejectionReason": null
     },
     "tokens": {
@@ -747,7 +812,7 @@ Content-Type: application/json
 
 {
   "phone": "+447700900101",
-  "code": "566969",
+  "code": "743229",
   "deviceName": "iPhone 17"
 }
 ```
@@ -763,7 +828,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-a48b-7b53-acb7-6306ee3a2f67",
+      "id": "01a2c88e-1cc3-7014-a958-f3c0c54bea3a",
       "firstName": "طارق",
       "lastName": "فؤاد",
       "fullName": "طارق فؤاد",
@@ -791,10 +856,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "TEACHER_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-30T00:15:52.524310Z",
+      "reviewRequestedAt": "2026-12-30T20:04:46.465799Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:52.457473Z",
-      "createdAt": "2026-12-30T00:15:52.459722Z"
+      "passwordChangedAt": "2026-12-30T20:04:46.400671Z",
+      "createdAt": "2026-12-30T20:04:46.403021Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -864,7 +929,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+      "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
       "firstName": "Hala",
       "lastName": "Mostafa",
       "fullName": "Hala Mostafa",
@@ -893,10 +958,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "STUDENT_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
+      "reviewRequestedAt": "2026-12-30T20:04:46.340697Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
-      "createdAt": "2026-12-30T00:15:52.296349Z"
+      "passwordChangedAt": "2026-12-30T20:04:46.232546Z",
+      "createdAt": "2026-12-30T20:04:46.234563Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -1056,7 +1121,7 @@ Content-Type: application/json
 
 {
   "identifier": "+201090000001",
-  "code": "751930"
+  "code": "197442"
 }
 ```
 
@@ -1278,7 +1343,7 @@ Status 200: `data` is a [page](#page) of [CenterOption](#centeroption).
   "data": {
     "items": [
       {
-        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
         "name": "Nile Learning Center",
         "address": "12 Tahrir Street, Dokki, Giza",
         "lat": 30.0385,
@@ -1286,18 +1351,18 @@ Status 200: `data` is a [page](#page) of [CenterOption](#centeroption).
         "active": true,
         "media": [
           {
-            "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
+            "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 22260,
-            "uploadedAt": "2026-12-30T00:15:52.180880Z"
+            "sizeBytes": 20738,
+            "uploadedAt": "2026-12-30T20:04:46.104631Z"
           },
           {
-            "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
+            "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 20579,
-            "uploadedAt": "2026-12-30T00:15:52.236437Z"
+            "sizeBytes": 22217,
+            "uploadedAt": "2026-12-30T20:04:46.176056Z"
           }
         ]
       }
@@ -1355,7 +1420,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+    "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1384,10 +1449,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
+    "reviewRequestedAt": "2026-12-30T20:04:46.340697Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
-    "createdAt": "2026-12-30T00:15:52.296349Z"
+    "passwordChangedAt": "2026-12-30T20:04:46.232546Z",
+    "createdAt": "2026-12-30T20:04:46.234563Z"
   },
   "errors": {}
 }
@@ -1440,7 +1505,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+    "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1469,10 +1534,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
+    "reviewRequestedAt": "2026-12-30T20:04:46.340697Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
-    "createdAt": "2026-12-30T00:15:52.296349Z"
+    "passwordChangedAt": "2026-12-30T20:04:46.232546Z",
+    "createdAt": "2026-12-30T20:04:46.234563Z"
   },
   "errors": {}
 }
@@ -1584,7 +1649,7 @@ Content-Type: application/json
 
 {
   "phone": "+201090000009",
-  "code": "929242"
+  "code": "273118"
 }
 ```
 
@@ -1598,7 +1663,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+    "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1627,10 +1692,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
+    "reviewRequestedAt": "2026-12-30T20:04:46.340697Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
-    "createdAt": "2026-12-30T00:15:52.296349Z"
+    "passwordChangedAt": "2026-12-30T20:04:46.232546Z",
+    "createdAt": "2026-12-30T20:04:46.234563Z"
   },
   "errors": {}
 }
@@ -1746,13 +1811,13 @@ Status 200: `data` is a list of [DeviceResponse](#deviceresponse).
   "message": null,
   "data": [
     {
-      "id": "aaa68196-367a-4120-bf08-0c990421146b",
+      "id": "0519304d-615a-46dc-a51a-f750e8130d4a",
       "name": "iPhone 17",
       "platform": "IOS",
       "osVersion": "19.1",
       "appVersion": "1.4.0",
-      "signedInAt": "2026-12-30T18:29:57.875882Z",
-      "lastUsedAt": "2026-12-30T18:29:57.887388Z",
+      "signedInAt": "2026-12-30T20:04:48.806638Z",
+      "lastUsedAt": "2026-12-30T20:04:48.819905Z",
       "current": true
     }
   ],
@@ -1779,7 +1844,7 @@ Any signed-in account. It loses access within 15 minutes, when its access token 
 | `id` | path | text | yes |  |
 
 ```http
-DELETE /api/me/devices/f468f929-6717-4723-b6d9-f68aeed973af
+DELETE /api/me/devices/0a47047b-2c5c-4e1a-8ab5-a09c2aec236d
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -1856,7 +1921,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+    "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1885,10 +1950,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
+    "reviewRequestedAt": "2026-12-30T20:04:46.340697Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
-    "createdAt": "2026-12-30T00:15:52.296349Z"
+    "passwordChangedAt": "2026-12-30T20:04:46.232546Z",
+    "createdAt": "2026-12-30T20:04:46.234563Z"
   },
   "errors": {}
 }
@@ -2069,7 +2134,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+            "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -2077,23 +2142,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
+                "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22260,
-                "uploadedAt": "2026-12-30T00:15:52.180880Z"
+                "sizeBytes": 20738,
+                "uploadedAt": "2026-12-30T20:04:46.104631Z"
               },
               {
-                "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
+                "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 20579,
-                "uploadedAt": "2026-12-30T00:15:52.236437Z"
+                "sizeBytes": 22217,
+                "uploadedAt": "2026-12-30T20:04:46.176056Z"
               }
             ]
           },
           {
-            "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
+            "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -2101,18 +2166,18 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c44d-a89f-7ff7-a18a-973806e40f7d",
+                "id": "01a2c88e-20d7-7d43-876e-f86b5a3da064",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 21688,
-                "uploadedAt": "2026-12-30T00:15:53.503933Z"
+                "sizeBytes": 22145,
+                "uploadedAt": "2026-12-30T20:04:47.447760Z"
               },
               {
-                "id": "01a2c44d-a8b5-7e72-97b1-6f3237eff80f",
+                "id": "01a2c88e-20eb-7e5e-afb9-aea3a5acc947",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22555,
-                "uploadedAt": "2026-12-30T00:15:53.525830Z"
+                "sizeBytes": 22673,
+                "uploadedAt": "2026-12-30T20:04:47.467824Z"
               }
             ]
           }
@@ -2202,8 +2267,8 @@ Content-Type: application/json
     {
       "place": "CENTER",
       "centerIds": [
-        "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
-        "01a2c44d-a88c-724d-bbba-2454a76bfde9"
+        "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "01a2c88e-20c2-77a1-931a-2d7d13e014d5"
       ]
     },
     {
@@ -2247,7 +2312,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+            "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -2255,23 +2320,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
+                "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22260,
-                "uploadedAt": "2026-12-30T00:15:52.180880Z"
+                "sizeBytes": 20738,
+                "uploadedAt": "2026-12-30T20:04:46.104631Z"
               },
               {
-                "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
+                "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 20579,
-                "uploadedAt": "2026-12-30T00:15:52.236437Z"
+                "sizeBytes": 22217,
+                "uploadedAt": "2026-12-30T20:04:46.176056Z"
               }
             ]
           },
           {
-            "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
+            "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -2279,18 +2344,18 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c44d-a89f-7ff7-a18a-973806e40f7d",
+                "id": "01a2c88e-20d7-7d43-876e-f86b5a3da064",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 21688,
-                "uploadedAt": "2026-12-30T00:15:53.503933Z"
+                "sizeBytes": 22145,
+                "uploadedAt": "2026-12-30T20:04:47.447760Z"
               },
               {
-                "id": "01a2c44d-a8b5-7e72-97b1-6f3237eff80f",
+                "id": "01a2c88e-20eb-7e5e-afb9-aea3a5acc947",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22555,
-                "uploadedAt": "2026-12-30T00:15:53.525830Z"
+                "sizeBytes": 22673,
+                "uploadedAt": "2026-12-30T20:04:47.467824Z"
               }
             ]
           }
@@ -2378,19 +2443,19 @@ Status 200: `data` is a list of [TeacherFileResponse](#teacherfileresponse).
   "message": null,
   "data": [
     {
-      "id": "01a2c44d-ac34-72f5-a480-48b857944bc2",
+      "id": "01a2c88e-2519-7662-98e2-739f95ba39ea",
       "kind": "PHOTO",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-30T00:15:54.420142Z",
+      "uploadedAt": "2026-12-30T20:04:48.537354Z",
       "checkedAt": null
     },
     {
-      "id": "01a2c44d-ac3c-75d7-8b9e-084dd5ef76cc",
+      "id": "01a2c88e-2520-7824-a9af-c8fdd59c5049",
       "kind": "ID_FRONT",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-30T00:15:54.428326Z",
+      "uploadedAt": "2026-12-30T20:04:48.544477Z",
       "checkedAt": null
     }
   ],
@@ -2417,7 +2482,7 @@ Needs `MY_DOCUMENTS_READ`. The only answer that is not the base response: the by
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/files/01a2c44d-ac34-72f5-a480-48b857944bc2
+GET /api/me/teacher/files/01a2c88e-2519-7662-98e2-739f95ba39ea
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2491,11 +2556,11 @@ Status 201: `data` is [TeacherFileResponse](#teacherfileresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-ac34-72f5-a480-48b857944bc2",
+    "id": "01a2c88e-2519-7662-98e2-739f95ba39ea",
     "kind": "PHOTO",
     "contentType": "image/jpeg",
     "sizeBytes": 663,
-    "uploadedAt": "2026-12-30T00:15:54.420142Z",
+    "uploadedAt": "2026-12-30T20:04:48.537354Z",
     "checkedAt": null
   },
   "errors": {}
@@ -2538,7 +2603,7 @@ Needs `MY_DOCUMENTS_UPDATE`. The photo and ID can only be replaced.
 | `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/files/01a2c44d-ac42-76f9-bce7-a202d422b758
+DELETE /api/me/teacher/files/01a2c88e-2526-7ce1-a950-b0ff4c579691
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2615,7 +2680,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-abff-7f81-b854-9f4f455f02f3",
+    "id": "01a2c88e-24e2-7dd2-935c-7629d1d312b1",
     "firstName": "Mariam",
     "lastName": "Adel",
     "fullName": "Mariam Adel",
@@ -2643,10 +2708,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-30T00:15:54.458614Z",
+    "reviewRequestedAt": "2026-12-30T20:04:48.575631Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:54.366844Z",
-    "createdAt": "2026-12-30T00:15:54.367983Z"
+    "passwordChangedAt": "2026-12-30T20:04:48.481931Z",
+    "createdAt": "2026-12-30T20:04:48.482897Z"
   },
   "errors": {}
 }
@@ -2671,25 +2736,25 @@ For example, status 400:
 }
 ```
 
-<a id="sessions"></a>
+<a id="seasons"></a>
 
-### List my sessions
+### List my seasons
 
-`GET /api/me/teacher/sessions`
+`GET /api/me/teacher/seasons`
 
-Needs `MY_SESSIONS_READ`. The latest first.
+Needs `MY_SEASONS_READ`. The latest first, also those of centers where I teach a group.
 
 #### Request
 
 ```http
-GET /api/me/teacher/sessions
+GET /api/me/teacher/seasons
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
 
 #### Response
 
-Status 200: `data` is a list of [SessionResponse](#sessionresponse).
+Status 200: `data` is a list of [SeasonResponse](#seasonresponse).
 
 ```json
 {
@@ -2698,7 +2763,8 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
   "message": null,
   "data": [
     {
-      "id": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+      "id": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "center": null,
       "startDate": "2026-09-30",
       "endDate": "2027-05-30",
       "status": "OPEN",
@@ -2706,7 +2772,8 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
       "studentCount": 6
     },
     {
-      "id": "01a2c44d-aa0e-705e-b94c-1eeefa5520e6",
+      "id": "01a2c88e-2267-7b12-b842-056f36b97cc5",
+      "center": null,
       "startDate": "2025-09-30",
       "endDate": "2026-06-30",
       "status": "SAVED",
@@ -2722,13 +2789,13 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
 
 Only the [errors any call can give](#any-error).
 
-<a id="session-new"></a>
+<a id="season-new"></a>
 
-### Create a session
+### Create a season
 
-`POST /api/me/teacher/sessions`
+`POST /api/me/teacher/seasons`
 
-Needs `MY_SESSIONS_UPDATE`. Its dates cannot overlap another session.
+Needs `MY_SEASONS_UPDATE`. Its dates cannot overlap another season of my own.
 
 #### Request
 
@@ -2740,7 +2807,7 @@ Body:
 | `endDate` | date `2028-09-16` | yes |  |
 
 ```http
-POST /api/me/teacher/sessions
+POST /api/me/teacher/seasons
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -2753,7 +2820,7 @@ Content-Type: application/json
 
 #### Response
 
-Status 201: `data` is [SessionResponse](#sessionresponse).
+Status 201: `data` is [SeasonResponse](#seasonresponse).
 
 ```json
 {
@@ -2761,7 +2828,8 @@ Status 201: `data` is [SessionResponse](#sessionresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-ae01-7112-b540-c0cb2328a3cb",
+    "id": "01a2c88e-271c-7574-9310-346a3bc9e638",
+    "center": null,
     "startDate": "2028-09-16",
     "endDate": "2029-06-30",
     "status": "OPEN",
@@ -2776,29 +2844,29 @@ Status 201: `data` is [SessionResponse](#sessionresponse).
 
 | Status | Code | When | Text in English |
 |---|---|---|---|
-| 400 | `INVALID_SESSION_DATES` | the end is not after the start | The end date must be after the start date |
-| 400 | `SESSION_IN_PAST` | it has ended already | The end date has already passed. Choose a later one |
-| 409 | `SESSION_OVERLAP` | another session has some of these days | You already have a session on some of these dates |
+| 400 | `INVALID_SEASON_DATES` | the end is not after the start | The end date must be after the start date |
+| 400 | `SEASON_IN_PAST` | it has ended already | The end date has already passed. Choose a later one |
+| 409 | `SEASON_OVERLAP` | another season has some of these days | You already have a season on some of these dates |
 
 For example, status 400:
 
 ```json
 {
   "success": false,
-  "code": "INVALID_SESSION_DATES",
+  "code": "INVALID_SEASON_DATES",
   "message": "The end date must be after the start date",
   "data": null,
   "errors": {}
 }
 ```
 
-<a id="session"></a>
+<a id="season"></a>
 
-### Get a session with its groups
+### Get a season with its groups
 
-`GET /api/me/teacher/sessions/{id}`
+`GET /api/me/teacher/seasons/{id}`
 
-Needs `MY_SESSIONS_READ`.
+Needs `MY_SEASONS_READ`.
 
 #### Request
 
@@ -2807,14 +2875,14 @@ Needs `MY_SESSIONS_READ`.
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/sessions/01a2c44d-a9ec-7926-ae8d-5c7956200014
+GET /api/me/teacher/seasons/01a2c88e-2228-7574-aa4c-277a6dc015bd
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
 
 #### Response
 
-Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
+Status 200: `data` is [SeasonDetailsResponse](#seasondetailsresponse).
 
 ```json
 {
@@ -2822,8 +2890,9 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
   "code": null,
   "message": null,
   "data": {
-    "session": {
-      "id": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+    "season": {
+      "id": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "center": null,
       "startDate": "2026-09-30",
       "endDate": "2027-05-30",
       "status": "OPEN",
@@ -2832,25 +2901,31 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
     },
     "groups": [
       {
-        "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
-        "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+        "id": "01a2c88e-2236-737c-9f0f-c314f020e640",
+        "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+        "teacher": {
+          "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+          "fullName": "Hala Mostafa"
+        },
         "name": "Prep 3 A",
         "grade": "PREP_3",
         "place": "CENTER",
         "center": {
-          "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+          "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
           "name": "Nile Learning Center"
         },
         "seats": 12,
         "studentCount": 3,
         "slots": [
           {
+            "id": "01a2c88e-2231-773b-a523-a4c97258ef72",
             "day": "SATURDAY",
             "date": null,
             "startTime": "17:00",
             "minutes": 90
           },
           {
+            "id": "01a2c88e-2231-7b2b-8518-cc12d54b126f",
             "day": "TUESDAY",
             "date": null,
             "startTime": "17:00",
@@ -2867,25 +2942,31 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
         }
       },
       {
-        "id": "01a2c44d-aa04-73ae-b892-240fdd923039",
-        "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+        "id": "01a2c88e-225b-7445-80af-0212bf968af7",
+        "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+        "teacher": {
+          "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+          "fullName": "Hala Mostafa"
+        },
         "name": "Prep 2 B",
         "grade": "PREP_2",
         "place": "CENTER",
         "center": {
-          "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
+          "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
           "name": "سنتر النور"
         },
         "seats": 10,
         "studentCount": 1,
         "slots": [
           {
+            "id": "01a2c88e-2259-744d-b3af-19354caa6350",
             "day": "SUNDAY",
             "date": null,
             "startTime": "16:00",
             "minutes": 90
           },
           {
+            "id": "01a2c88e-2259-7526-b439-71a96046f579",
             "day": "MONDAY",
             "date": "2027-01-04",
             "startTime": "16:00",
@@ -2901,6 +2982,26 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
           "fullYear": 170
         }
       }
+    ],
+    "progress": {
+      "sessionCount": 34,
+      "attendancePercent": 86
+    },
+    "groupProgress": [
+      {
+        "groupId": "01a2c88e-2236-737c-9f0f-c314f020e640",
+        "progress": {
+          "sessionCount": 4,
+          "attendancePercent": 83
+        }
+      },
+      {
+        "groupId": "01a2c88e-225b-7445-80af-0212bf968af7",
+        "progress": {
+          "sessionCount": 2,
+          "attendancePercent": 100
+        }
+      }
     ]
   },
   "errors": {}
@@ -2911,27 +3012,27 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 
 | Status | Code | When | Text in English |
 |---|---|---|---|
-| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
 
 For example, status 404:
 
 ```json
 {
   "success": false,
-  "code": "SESSION_NOT_FOUND",
-  "message": "Session not found",
+  "code": "SEASON_NOT_FOUND",
+  "message": "Season not found",
   "data": null,
   "errors": {}
 }
 ```
 
-<a id="session-save"></a>
+<a id="season-save"></a>
 
-### Change the dates of a session
+### Change the dates of a season
 
-`PATCH /api/me/teacher/sessions/{id}`
+`PATCH /api/me/teacher/seasons/{id}`
 
-Needs `MY_SESSIONS_UPDATE`. Fields left out are not changed.
+Needs `MY_SEASONS_UPDATE`. Fields left out are not changed.
 
 #### Request
 
@@ -2947,7 +3048,7 @@ Body:
 | `endDate` | date `2028-09-16` | no |  |
 
 ```http
-PATCH /api/me/teacher/sessions/01a2c44d-ae01-7112-b540-c0cb2328a3cb
+PATCH /api/me/teacher/seasons/01a2c88e-271c-7574-9310-346a3bc9e638
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -2960,7 +3061,7 @@ Content-Type: application/json
 
 #### Response
 
-Status 200: `data` is [SessionResponse](#sessionresponse).
+Status 200: `data` is [SeasonResponse](#seasonresponse).
 
 ```json
 {
@@ -2968,7 +3069,8 @@ Status 200: `data` is [SessionResponse](#sessionresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-ae01-7112-b540-c0cb2328a3cb",
+    "id": "01a2c88e-271c-7574-9310-346a3bc9e638",
+    "center": null,
     "startDate": "2028-09-16",
     "endDate": "2029-06-15",
     "status": "OPEN",
@@ -2983,32 +3085,35 @@ Status 200: `data` is [SessionResponse](#sessionresponse).
 
 | Status | Code | When | Text in English |
 |---|---|---|---|
-| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
-| 400 | `INVALID_SESSION_DATES` | the end is not after the start | The end date must be after the start date |
-| 400 | `SESSION_IN_PAST` | it would have ended | The end date has already passed. Choose a later one |
-| 400 | `INVALID_SLOT` | a single lesson would be outside the dates | Choose either a day of the week or a date within the session, and a time that ends before midnight |
-| 409 | `SESSION_OVERLAP` | another session has some of these days | You already have a session on some of these dates |
-| 409 | `SESSION_ENDED` | its last day has passed | This session has ended, so it can only be read |
+| 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
+| 400 | `INVALID_SEASON_DATES` | the end is not after the start | The end date must be after the start date |
+| 400 | `SEASON_IN_PAST` | it would have ended | The end date has already passed. Choose a later one |
+| 400 | `INVALID_SLOT` | a single lesson would be outside the dates | Choose either a day of the week or a date within the season, and a time that ends before midnight |
+| 409 | `SEASON_HAS_SESSIONS` | a session was held before the new first day | You already held a session before this start date. Choose an earlier one |
+| 409 | `SLOT_TAKEN` | the new dates meet a season with a group at the same time | (Group name) already has a lesson at this time. Each group needs its own slot |
+| 409 | `SEASON_OVERLAP` | another season has some of these days | You already have a season on some of these dates |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
 
 For example, status 404:
 
 ```json
 {
   "success": false,
-  "code": "SESSION_NOT_FOUND",
-  "message": "Session not found",
+  "code": "SEASON_NOT_FOUND",
+  "message": "Season not found",
   "data": null,
   "errors": {}
 }
 ```
 
-<a id="session-delete"></a>
+<a id="season-delete"></a>
 
-### Delete a session without groups
+### Delete a season without groups
 
-`DELETE /api/me/teacher/sessions/{id}`
+`DELETE /api/me/teacher/seasons/{id}`
 
-Needs `MY_SESSIONS_UPDATE`.
+Needs `MY_SEASONS_UPDATE`.
 
 #### Request
 
@@ -3017,7 +3122,7 @@ Needs `MY_SESSIONS_UPDATE`.
 | `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/sessions/01a2c44d-ae01-7112-b540-c0cb2328a3cb
+DELETE /api/me/teacher/seasons/01a2c88e-271c-7574-9310-346a3bc9e638
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3040,17 +3145,18 @@ Status 200: `data` is null.
 
 | Status | Code | When | Text in English |
 |---|---|---|---|
-| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
-| 409 | `SESSION_HAS_GROUPS` | delete its groups first | This session has groups, so it cannot be deleted. Delete them first |
-| 409 | `SESSION_ENDED` | its last day has passed | This session has ended, so it can only be read |
+| 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
+| 409 | `SEASON_HAS_GROUPS` | delete its groups first | This season has groups, so it cannot be deleted. Delete them first |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
 
 For example, status 404:
 
 ```json
 {
   "success": false,
-  "code": "SESSION_NOT_FOUND",
-  "message": "Session not found",
+  "code": "SEASON_NOT_FOUND",
+  "message": "Season not found",
   "data": null,
   "errors": {}
 }
@@ -3058,11 +3164,11 @@ For example, status 404:
 
 <a id="students"></a>
 
-### List my students with their group in a session
+### List my students with their group in a season
 
-`GET /api/me/teacher/sessions/{id}/students`
+`GET /api/me/teacher/seasons/{id}/students`
 
-Needs `MY_SESSIONS_READ` and `MY_STUDENTS_READ`. To choose who goes in a group, send its `grade`: students who have not said what they study are included. `inGroup` is true for only those in a group, and false for only those in none. `search` matches part of the name. In order of name.
+Needs `MY_SEASONS_READ` and `MY_STUDENTS_READ`. To choose who goes in a group, send its `grade`: students who have not said what they study are included. `inGroup` is true for only those in a group, and false for only those in none. `search` matches part of the name. In order of name.
 
 #### Request
 
@@ -3076,14 +3182,14 @@ Needs `MY_SESSIONS_READ` and `MY_STUDENTS_READ`. To choose who goes in a group, 
 | `size` | query | number | no | 20 |
 
 ```http
-GET /api/me/teacher/sessions/01a2c44d-a9ec-7926-ae8d-5c7956200014/students?grade=PREP_3&page=0&size=50
+GET /api/me/teacher/seasons/01a2c88e-2228-7574-aa4c-277a6dc015bd/students?grade=PREP_3&page=0&size=50
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
 
 #### Response
 
-Status 200: `data` is a [page](#page) of [SessionStudentResponse](#sessionstudentresponse).
+Status 200: `data` is a [page](#page) of [SeasonStudentResponse](#seasonstudentresponse).
 
 ```json
 {
@@ -3094,21 +3200,21 @@ Status 200: `data` is a [page](#page) of [SessionStudentResponse](#sessionstuden
     "items": [
       {
         "kind": "CHILD",
-        "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4",
+        "id": "01a2c88e-2254-72ac-b9be-a6bac2b05d87",
         "fullName": "Habiba Nasser",
         "grade": "PREP_3",
         "group": {
-          "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
+          "id": "01a2c88e-2236-737c-9f0f-c314f020e640",
           "name": "Prep 3 A"
         }
       },
       {
         "kind": "CHILD",
-        "id": "01a2c44d-aa43-7600-b87b-01f3532ec3d0",
+        "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
         "fullName": "Laila Hazem",
         "grade": "PREP_3",
         "group": {
-          "id": "01a2c44d-aa3f-72d9-98b7-e029ae85424b",
+          "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
           "name": "Prep 3 Intensive"
         }
       }
@@ -3126,7 +3232,7 @@ Status 200: `data` is a [page](#page) of [SessionStudentResponse](#sessionstuden
 
 | Status | Code | When | Text in English |
 |---|---|---|---|
-| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
 | 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
 
 For example, status 404:
@@ -3134,8 +3240,322 @@ For example, status 404:
 ```json
 {
   "success": false,
-  "code": "SESSION_NOT_FOUND",
-  "message": "Session not found",
+  "code": "SEASON_NOT_FOUND",
+  "message": "Season not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="slots"></a>
+
+### List the slots of a season
+
+`GET /api/me/teacher/seasons/{id}/slots`
+
+Needs `MY_SEASONS_READ`. From Saturday. `group` is null while a slot is free. Only for a season of my own.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+```http
+GET /api/me/teacher/seasons/01a2c88e-2228-7574-aa4c-277a6dc015bd/slots
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a list of [SeasonSlotResponse](#seasonslotresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": [
+    {
+      "id": "01a2c88e-22b2-7f02-9fcd-8a9e9340ef38",
+      "day": "SATURDAY",
+      "date": null,
+      "startTime": "10:00",
+      "minutes": 90,
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      }
+    },
+    {
+      "id": "01a2c88e-22b2-7f3f-a5c3-a6ef26534e36",
+      "day": "SATURDAY",
+      "date": null,
+      "startTime": "13:00",
+      "minutes": 90,
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      }
+    }
+  ],
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SEASON_NOT_FOUND",
+  "message": "Season not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="slots-new"></a>
+
+### Add slots to a season
+
+`POST /api/me/teacher/seasons/{id}/slots`
+
+Needs `MY_SEASONS_UPDATE`. The times when I can teach. They are free until a group takes them. All are added, or none. `SLOT_EXISTS` is for a time that meets another free slot or two in the request, and `SLOT_TAKEN` names the group that already meets then. The answer has only the new slots, from Saturday and not in the order they were sent. Use each `id` in the `slotIds` of a group.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `slots` | list of `SlotRequest` | yes | at least one; at most 50 |
+
+`SlotRequest`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no | for every week; send `day` or `date`, not both |
+| `date` | date `2028-09-16` | no | for one lesson, inside the season |
+| `startTime` | text | yes | `HH:mm`, Egypt time; must end by midnight |
+| `minutes` | number | yes | 15 to 480 |
+
+```http
+POST /api/me/teacher/seasons/01a2c88e-2228-7574-aa4c-277a6dc015bd/slots
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "slots": [
+    {
+      "day": "THURSDAY",
+      "startTime": "06:00",
+      "minutes": 60
+    },
+    {
+      "day": "SUNDAY",
+      "startTime": "06:00",
+      "minutes": 60
+    }
+  ]
+}
+```
+
+#### Response
+
+Status 201: `data` is a list of [SeasonSlotResponse](#seasonslotresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": [
+    {
+      "id": "01a2c88e-26e9-79a1-b90f-ed9e04607ee2",
+      "day": "SUNDAY",
+      "date": null,
+      "startTime": "06:00",
+      "minutes": 60,
+      "group": null
+    },
+    {
+      "id": "01a2c88e-26e9-78b8-8518-6ccd52fe580d",
+      "day": "THURSDAY",
+      "date": null,
+      "startTime": "06:00",
+      "minutes": 60,
+      "group": null
+    }
+  ],
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
+| 400 | `INVALID_SLOT` | both or neither of `day` and `date`, outside the season, or past midnight | Choose either a day of the week or a date within the season, and a time that ends before midnight |
+| 409 | `SLOT_EXISTS` | it meets another free slot, or two in the request meet | There is already a slot at this time |
+| 409 | `SLOT_TAKEN` | names the group that already meets then | (Group name) already has a lesson at this time. Each group needs its own slot |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SEASON_NOT_FOUND",
+  "message": "Season not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="slot-save"></a>
+
+### Change the time of a slot
+
+`PUT /api/me/teacher/slots/{id}`
+
+Needs `MY_SEASONS_UPDATE`. Also moves the group that meets then. Sessions that were held keep their time.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no | for every week; send `day` or `date`, not both |
+| `date` | date `2028-09-16` | no | for one lesson, inside the season |
+| `startTime` | text | yes | `HH:mm`, Egypt time; must end by midnight |
+| `minutes` | number | yes | 15 to 480 |
+
+```http
+PUT /api/me/teacher/slots/01a2c88e-26e9-78b8-8518-6ccd52fe580d
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "day": "MONDAY",
+  "startTime": "06:00",
+  "minutes": 60
+}
+```
+
+#### Response
+
+Status 200: `data` is [SeasonSlotResponse](#seasonslotresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "id": "01a2c88e-26e9-78b8-8518-6ccd52fe580d",
+    "day": "MONDAY",
+    "date": null,
+    "startTime": "06:00",
+    "minutes": 60,
+    "group": null
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SLOT_NOT_FOUND` | no such slot of this teacher | Slot not found in this season |
+| 400 | `INVALID_SLOT` | both or neither of `day` and `date`, outside the season, or past midnight | Choose either a day of the week or a date within the season, and a time that ends before midnight |
+| 409 | `SLOT_EXISTS` | it meets another free slot, or two in the request meet | There is already a slot at this time |
+| 409 | `SLOT_TAKEN` | names the group that already meets then | (Group name) already has a lesson at this time. Each group needs its own slot |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SLOT_NOT_FOUND",
+  "message": "Slot not found in this season",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="slot-delete"></a>
+
+### Delete a free slot
+
+`DELETE /api/me/teacher/slots/{id}`
+
+Needs `MY_SEASONS_UPDATE`. One that a group uses must be taken out of the group first.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+```http
+DELETE /api/me/teacher/slots/01a2c88e-26e9-78b8-8518-6ccd52fe580d
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is null.
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": null,
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SLOT_NOT_FOUND` | no such slot of this teacher | Slot not found in this season |
+| 409 | `SLOT_IN_GROUP` | names the group that uses it | The group (Group name) meets at this time. Take the slot out of the group first |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SLOT_NOT_FOUND",
+  "message": "Slot not found in this season",
   "data": null,
   "errors": {}
 }
@@ -3143,11 +3563,11 @@ For example, status 404:
 
 <a id="group-new"></a>
 
-### Add a group to a session
+### Add a group to a season
 
-`POST /api/me/teacher/sessions/{id}/groups`
+`POST /api/me/teacher/seasons/{id}/groups`
 
-Needs `MY_SESSIONS_UPDATE`. Its grade and place must be in the teacher's profile. Two groups cannot meet at the same time. `SLOT_TAKEN` names the group that already does.
+Needs `MY_SEASONS_UPDATE`. Its grade and place must be in the teacher's profile. It takes one or more free slots of the season, which must be added first. `SLOT_TAKEN` names the group that already meets then.
 
 #### Request
 
@@ -3164,19 +3584,10 @@ Body:
 | `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | yes |  |
 | `centerId` | UUID | no | only for `CENTER`; may be left out when the teacher has one center |
 | `seats` | number | yes | 1 to 500 |
-| `slots` | list of `SlotRequest` | yes | at least one; at most 50 |
-
-`SlotRequest`
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no | for every week; send `day` or `date`, not both |
-| `date` | date `2028-09-16` | no | for one lesson, inside the session |
-| `startTime` | text | yes | `HH:mm`, Egypt time; must end by midnight |
-| `minutes` | number | yes | 15 to 480 |
+| `slotIds` | list of UUID | yes | at least one; at most 50; at least one; each is a slot of this season that no other group has |
 
 ```http
-POST /api/me/teacher/sessions/01a2c44d-a9ec-7926-ae8d-5c7956200014/groups
+POST /api/me/teacher/seasons/01a2c88e-2228-7574-aa4c-277a6dc015bd/groups
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3185,14 +3596,10 @@ Content-Type: application/json
   "name": "Prep 3 B",
   "grade": "PREP_3",
   "place": "CENTER",
-  "centerId": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+  "centerId": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
   "seats": 12,
-  "slots": [
-    {
-      "day": "THURSDAY",
-      "startTime": "08:00",
-      "minutes": 60
-    }
+  "slotIds": [
+    "01a2c88e-26e9-79a1-b90f-ed9e04607ee2"
   ]
 }
 ```
@@ -3207,22 +3614,27 @@ Status 201: `data` is [GroupResponse](#groupresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-ade9-7ee9-b1c3-3337d9f00ec2",
-    "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+    "id": "01a2c88e-2704-71ef-8079-64c81adac480",
+    "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+    "teacher": {
+      "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+      "fullName": "Hala Mostafa"
+    },
     "name": "Prep 3 B",
     "grade": "PREP_3",
     "place": "CENTER",
     "center": {
-      "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+      "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
       "name": "Nile Learning Center"
     },
     "seats": 12,
     "studentCount": 0,
     "slots": [
       {
-        "day": "THURSDAY",
+        "id": "01a2c88e-26e9-79a1-b90f-ed9e04607ee2",
+        "day": "SUNDAY",
         "date": null,
-        "startTime": "08:00",
+        "startTime": "06:00",
         "minutes": 60
       }
     ],
@@ -3243,21 +3655,22 @@ Status 201: `data` is [GroupResponse](#groupresponse).
 
 | Status | Code | When | Text in English |
 |---|---|---|---|
-| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
 | 400 | `GRADE_NOT_TAUGHT` | not in the teacher profile | Add this grade to your profile before creating a group for it |
 | 400 | `PLACE_NOT_TAUGHT` | not in places and prices | Add this place to your places and prices before creating a group there |
 | 400 | `INVALID_CENTER` | not one of their centers, or none sent and they have several | Choose centers from the list |
-| 400 | `INVALID_SLOT` | both or neither of `day` and `date`, outside the session, or past midnight | Choose either a day of the week or a date within the session, and a time that ends before midnight |
-| 409 | `SLOT_TAKEN` | names the group that already meets then | (Group name) already has a lesson at this time. Each group needs its own slot |
-| 409 | `SESSION_ENDED` | its last day has passed | This session has ended, so it can only be read |
+| 404 | `SLOT_NOT_FOUND` | one of `slotIds` is not a slot of this season | Slot not found in this season |
+| 409 | `SLOT_TAKEN` | another group has one of the slots, or meets at that time in another season | (Group name) already has a lesson at this time. Each group needs its own slot |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
 
 For example, status 404:
 
 ```json
 {
   "success": false,
-  "code": "SESSION_NOT_FOUND",
-  "message": "Session not found",
+  "code": "SEASON_NOT_FOUND",
+  "message": "Season not found",
   "data": null,
   "errors": {}
 }
@@ -3269,7 +3682,7 @@ For example, status 404:
 
 `GET /api/me/teacher/groups/{id}`
 
-Needs `MY_SESSIONS_READ`.
+Needs `MY_SEASONS_READ`.
 
 #### Request
 
@@ -3278,7 +3691,7 @@ Needs `MY_SESSIONS_READ`.
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb
+GET /api/me/teacher/groups/01a2c88e-2236-737c-9f0f-c314f020e640
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3294,25 +3707,31 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
   "message": null,
   "data": {
     "group": {
-      "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
-      "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+      "id": "01a2c88e-2236-737c-9f0f-c314f020e640",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "teacher": {
+        "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+        "fullName": "Hala Mostafa"
+      },
       "name": "Prep 3 A",
       "grade": "PREP_3",
       "place": "CENTER",
       "center": {
-        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
         "name": "Nile Learning Center"
       },
       "seats": 12,
       "studentCount": 3,
       "slots": [
         {
+          "id": "01a2c88e-2231-773b-a523-a4c97258ef72",
           "day": "SATURDAY",
           "date": null,
           "startTime": "17:00",
           "minutes": 90
         },
         {
+          "id": "01a2c88e-2231-7b2b-8518-cc12d54b126f",
           "day": "TUESDAY",
           "date": null,
           "startTime": "17:00",
@@ -3331,7 +3750,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
     "students": [
       {
         "kind": "CHILD",
-        "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4",
+        "id": "01a2c88e-2254-72ac-b9be-a6bac2b05d87",
         "fullName": "Habiba Nasser",
         "grade": "PREP_3",
         "paysFor": "FULL_YEAR",
@@ -3340,12 +3759,32 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
       },
       {
         "kind": "CHILD",
-        "id": "01a2c44d-a9fb-7164-aed5-7f522164614f",
+        "id": "01a2c88e-224d-75be-8060-afe0ac970ade",
         "fullName": "Omar Sayed",
         "grade": "PREP_3",
         "paysFor": "ONE_SESSION",
         "paidInCash": false,
         "pricePerSession": 220
+      }
+    ],
+    "progress": {
+      "sessionCount": 4,
+      "attendancePercent": 83
+    },
+    "studentProgress": [
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-2254-72ac-b9be-a6bac2b05d87",
+        "attendedCount": 4,
+        "sessionCount": 4,
+        "quizAverage": 7.0
+      },
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-224d-75be-8060-afe0ac970ade",
+        "attendedCount": 4,
+        "sessionCount": 4,
+        "quizAverage": 7.5
       }
     ]
   },
@@ -3377,7 +3816,7 @@ For example, status 404:
 
 `PATCH /api/me/teacher/groups/{id}`
 
-Needs `MY_SESSIONS_UPDATE`. Fields left out are not changed. When `slots` is sent, it replaces all of them.
+Needs `MY_SEASONS_UPDATE`. Fields left out are not changed. When `slotIds` is sent, it replaces all of them, and slots left out are free again.
 
 #### Request
 
@@ -3394,19 +3833,10 @@ Body:
 | `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
 | `centerId` | UUID | no | only for `CENTER` |
 | `seats` | number | no | 1 to 500 |
-| `slots` | list of `SlotRequest` | no | at least one; at most 50 |
-
-`SlotRequest`
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no | for every week; send `day` or `date`, not both |
-| `date` | date `2028-09-16` | no | for one lesson, inside the session |
-| `startTime` | text | yes | `HH:mm`, Egypt time; must end by midnight |
-| `minutes` | number | yes | 15 to 480 |
+| `slotIds` | list of UUID | no | at least one; at most 50; the full list; slots left out are free again |
 
 ```http
-PATCH /api/me/teacher/groups/01a2c44d-ade9-7ee9-b1c3-3337d9f00ec2
+PATCH /api/me/teacher/groups/01a2c88e-2704-71ef-8079-64c81adac480
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3415,14 +3845,10 @@ Content-Type: application/json
   "name": "Prep 3 B",
   "grade": "PREP_3",
   "place": "CENTER",
-  "centerId": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+  "centerId": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
   "seats": 10,
-  "slots": [
-    {
-      "day": "THURSDAY",
-      "startTime": "08:00",
-      "minutes": 60
-    }
+  "slotIds": [
+    "01a2c88e-26e9-79a1-b90f-ed9e04607ee2"
   ]
 }
 ```
@@ -3437,22 +3863,27 @@ Status 200: `data` is [GroupResponse](#groupresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-ade9-7ee9-b1c3-3337d9f00ec2",
-    "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+    "id": "01a2c88e-2704-71ef-8079-64c81adac480",
+    "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+    "teacher": {
+      "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+      "fullName": "Hala Mostafa"
+    },
     "name": "Prep 3 B",
     "grade": "PREP_3",
     "place": "CENTER",
     "center": {
-      "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+      "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
       "name": "Nile Learning Center"
     },
     "seats": 10,
     "studentCount": 0,
     "slots": [
       {
-        "day": "THURSDAY",
+        "id": "01a2c88e-26e9-79a1-b90f-ed9e04607ee2",
+        "day": "SUNDAY",
         "date": null,
-        "startTime": "08:00",
+        "startTime": "06:00",
         "minutes": 60
       }
     ],
@@ -3477,11 +3908,12 @@ Status 200: `data` is [GroupResponse](#groupresponse).
 | 400 | `GRADE_NOT_TAUGHT` | not in the teacher profile | Add this grade to your profile before creating a group for it |
 | 400 | `PLACE_NOT_TAUGHT` | not in places and prices | Add this place to your places and prices before creating a group there |
 | 400 | `INVALID_CENTER` | not one of their centers, or none sent and they have several | Choose centers from the list |
-| 400 | `INVALID_SLOT` | both or neither of `day` and `date`, outside the session, or past midnight | Choose either a day of the week or a date within the session, and a time that ends before midnight |
-| 409 | `SLOT_TAKEN` | names the group that already meets then | (Group name) already has a lesson at this time. Each group needs its own slot |
+| 404 | `SLOT_NOT_FOUND` | one of `slotIds` is not a slot of this season | Slot not found in this season |
+| 409 | `SLOT_TAKEN` | another group has one of the slots, or meets at that time in another season | (Group name) already has a lesson at this time. Each group needs its own slot |
 | 409 | `GROUP_FULL` | fewer seats than students | There are not enough seats in this group |
 | 409 | `STUDENT_OTHER_GRADE` | a student in it studies in another grade | A group can only have students of its own grade |
-| 409 | `SESSION_ENDED` | its last day has passed | This session has ended, so it can only be read |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
 
 For example, status 404:
 
@@ -3501,7 +3933,7 @@ For example, status 404:
 
 `DELETE /api/me/teacher/groups/{id}`
 
-Needs `MY_SESSIONS_UPDATE`.
+Needs `MY_SEASONS_UPDATE`. Its slots are free again. Refused when it already had a session.
 
 #### Request
 
@@ -3510,7 +3942,7 @@ Needs `MY_SESSIONS_UPDATE`.
 | `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/groups/01a2c44d-ade9-7ee9-b1c3-3337d9f00ec2
+DELETE /api/me/teacher/groups/01a2c88e-2704-71ef-8079-64c81adac480
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3535,7 +3967,9 @@ Status 200: `data` is null.
 |---|---|---|---|
 | 404 | `GROUP_NOT_FOUND` | no such group of this teacher | Group not found |
 | 409 | `GROUP_HAS_STUDENTS` | remove its students first | This group has students, so it cannot be deleted. Remove or move them first |
-| 409 | `SESSION_ENDED` | its last day has passed | This session has ended, so it can only be read |
+| 409 | `GROUP_HAS_SESSIONS` | it was taught, so it stays in the history | This group already held sessions, so it stays in the history and cannot be deleted |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
 
 For example, status 404:
 
@@ -3555,7 +3989,7 @@ For example, status 404:
 
 `PUT /api/me/teacher/groups/{id}/students`
 
-Needs `MY_SESSIONS_UPDATE`. Send everyone: a student left out leaves the group. Choose from `GET /api/me/teacher/sessions/{id}/students`. A student is in one group of a session, so someone from another group moves here and keeps how they pay.
+Needs `MY_SEASONS_UPDATE`. Send everyone: a student left out leaves the group. Choose from `GET /api/me/teacher/seasons/{id}/students`. A student is in one group of a season, so someone from another group moves here and keeps how they pay.
 
 #### Request
 
@@ -3577,7 +4011,7 @@ Body:
 | `id` | UUID | yes |  |
 
 ```http
-PUT /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb/students
+PUT /api/me/teacher/groups/01a2c88e-2236-737c-9f0f-c314f020e640/students
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3586,11 +4020,11 @@ Content-Type: application/json
   "students": [
     {
       "kind": "CHILD",
-      "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4"
+      "id": "01a2c88e-2254-72ac-b9be-a6bac2b05d87"
     },
     {
       "kind": "CHILD",
-      "id": "01a2c44d-a9fb-7164-aed5-7f522164614f"
+      "id": "01a2c88e-224d-75be-8060-afe0ac970ade"
     }
   ]
 }
@@ -3607,25 +4041,31 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
   "message": null,
   "data": {
     "group": {
-      "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
-      "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+      "id": "01a2c88e-2236-737c-9f0f-c314f020e640",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "teacher": {
+        "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+        "fullName": "Hala Mostafa"
+      },
       "name": "Prep 3 A",
       "grade": "PREP_3",
       "place": "CENTER",
       "center": {
-        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
         "name": "Nile Learning Center"
       },
       "seats": 12,
       "studentCount": 3,
       "slots": [
         {
+          "id": "01a2c88e-2231-773b-a523-a4c97258ef72",
           "day": "SATURDAY",
           "date": null,
           "startTime": "17:00",
           "minutes": 90
         },
         {
+          "id": "01a2c88e-2231-7b2b-8518-cc12d54b126f",
           "day": "TUESDAY",
           "date": null,
           "startTime": "17:00",
@@ -3644,7 +4084,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
     "students": [
       {
         "kind": "CHILD",
-        "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4",
+        "id": "01a2c88e-2254-72ac-b9be-a6bac2b05d87",
         "fullName": "Habiba Nasser",
         "grade": "PREP_3",
         "paysFor": "FULL_YEAR",
@@ -3653,12 +4093,32 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
       },
       {
         "kind": "CHILD",
-        "id": "01a2c44d-a9fb-7164-aed5-7f522164614f",
+        "id": "01a2c88e-224d-75be-8060-afe0ac970ade",
         "fullName": "Omar Sayed",
         "grade": "PREP_3",
         "paysFor": "ONE_SESSION",
         "paidInCash": false,
         "pricePerSession": 220
+      }
+    ],
+    "progress": {
+      "sessionCount": 4,
+      "attendancePercent": 83
+    },
+    "studentProgress": [
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-2254-72ac-b9be-a6bac2b05d87",
+        "attendedCount": 4,
+        "sessionCount": 4,
+        "quizAverage": 7.0
+      },
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-224d-75be-8060-afe0ac970ade",
+        "attendedCount": 4,
+        "sessionCount": 4,
+        "quizAverage": 7.5
       }
     ]
   },
@@ -3674,7 +4134,8 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
 | 404 | `NOT_YOUR_STUDENT` | not a student of this teacher | This is not one of your students |
 | 409 | `GROUP_FULL` | more students than seats | There are not enough seats in this group |
 | 409 | `STUDENT_OTHER_GRADE` | they study in another grade | A group can only have students of its own grade |
-| 409 | `SESSION_ENDED` | its last day has passed | This session has ended, so it can only be read |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
 
 For example, status 404:
 
@@ -3694,7 +4155,7 @@ For example, status 404:
 
 `POST /api/me/teacher/groups/{id}/students`
 
-Needs `MY_SESSIONS_UPDATE`. For a student who joined the teacher outside the app. The parent is invited on WhatsApp, and sees the student after signing up with this number. If the number already has a student with this name, that student is added. Only for approved teachers.
+Needs `MY_SEASONS_UPDATE`. For a student who joined the teacher outside the app. The parent is invited on WhatsApp, and sees the student after signing up with this number. If the number already has a student with this name, that student is added. Only for approved teachers.
 
 #### Request
 
@@ -3713,7 +4174,7 @@ Body:
 | `paidInCash` | true or false | no | left out means `false` |
 
 ```http
-POST /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb/students
+POST /api/me/teacher/groups/01a2c88e-2236-737c-9f0f-c314f020e640/students
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3739,7 +4200,7 @@ Status 201: `data` is [NewStudentResponse](#newstudentresponse).
   "data": {
     "student": {
       "kind": "CHILD",
-      "id": "01a2c44d-add5-7aa3-8455-0543fc97f8ae",
+      "id": "01a2c88e-26d6-7960-a9d3-7e1697caa951",
       "fullName": "Yara Hisham",
       "grade": "PREP_3",
       "paysFor": "ONE_SESSION",
@@ -3748,25 +4209,31 @@ Status 201: `data` is [NewStudentResponse](#newstudentresponse).
     },
     "invitationSent": true,
     "group": {
-      "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
-      "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+      "id": "01a2c88e-2236-737c-9f0f-c314f020e640",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "teacher": {
+        "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+        "fullName": "Hala Mostafa"
+      },
       "name": "Prep 3 A",
       "grade": "PREP_3",
       "place": "CENTER",
       "center": {
-        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
         "name": "Nile Learning Center"
       },
       "seats": 12,
       "studentCount": 4,
       "slots": [
         {
+          "id": "01a2c88e-2231-773b-a523-a4c97258ef72",
           "day": "SATURDAY",
           "date": null,
           "startTime": "17:00",
           "minutes": 90
         },
         {
+          "id": "01a2c88e-2231-7b2b-8518-cc12d54b126f",
           "day": "TUESDAY",
           "date": null,
           "startTime": "17:00",
@@ -3797,7 +4264,8 @@ Status 201: `data` is [NewStudentResponse](#newstudentresponse).
 | 409 | `PARENT_NOT_ALLOWED` | the number is of a teacher, center or admin, or a suspended account | This number cannot be used for a parent. Ask them for another one |
 | 409 | `STUDENT_OTHER_GRADE` | a student with this name studies in another grade | A group can only have students of its own grade |
 | 409 | `GROUP_FULL` | no seat left | There are not enough seats in this group |
-| 409 | `SESSION_ENDED` | its last day has passed | This session has ended, so it can only be read |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
 
 For example, status 404:
 
@@ -3817,7 +4285,7 @@ For example, status 404:
 
 `PATCH /api/me/teacher/groups/{id}/students/{kind}/{studentId}`
 
-Needs `MY_SESSIONS_UPDATE`. Fields left out are not changed.
+Needs `MY_SEASONS_UPDATE`. Fields left out are not changed.
 
 #### Request
 
@@ -3835,7 +4303,7 @@ Body:
 | `paidInCash` | true or false | no |  |
 
 ```http
-PATCH /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb/students/CHILD/01a2c44d-aa00-7e00-9236-d5b75a1345c4
+PATCH /api/me/teacher/groups/01a2c88e-2236-737c-9f0f-c314f020e640/students/CHILD/01a2c88e-2254-72ac-b9be-a6bac2b05d87
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3857,7 +4325,7 @@ Status 200: `data` is [GroupStudentResponse](#groupstudentresponse).
   "message": null,
   "data": {
     "kind": "CHILD",
-    "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4",
+    "id": "01a2c88e-2254-72ac-b9be-a6bac2b05d87",
     "fullName": "Habiba Nasser",
     "grade": "PREP_3",
     "paysFor": "TERM",
@@ -3874,7 +4342,8 @@ Status 200: `data` is [GroupStudentResponse](#groupstudentresponse).
 |---|---|---|---|
 | 404 | `GROUP_NOT_FOUND` | no such group of this teacher | Group not found |
 | 404 | `NOT_YOUR_STUDENT` | not in this group | This is not one of your students |
-| 409 | `SESSION_ENDED` | its last day has passed | This session has ended, so it can only be read |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
 
 For example, status 404:
 
@@ -3894,7 +4363,7 @@ For example, status 404:
 
 `DELETE /api/me/teacher/groups/{id}/students/{kind}/{studentId}`
 
-Needs `MY_SESSIONS_UPDATE`. They stay a student of the teacher.
+Needs `MY_SEASONS_UPDATE`. They stay a student of the teacher.
 
 #### Request
 
@@ -3905,7 +4374,7 @@ Needs `MY_SESSIONS_UPDATE`. They stay a student of the teacher.
 | `studentId` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb/students/CHILD/01a2c44d-aa00-7e00-9236-d5b75a1345c4
+DELETE /api/me/teacher/groups/01a2c88e-2236-737c-9f0f-c314f020e640/students/CHILD/01a2c88e-2254-72ac-b9be-a6bac2b05d87
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3930,7 +4399,8 @@ Status 200: `data` is null.
 |---|---|---|---|
 | 404 | `GROUP_NOT_FOUND` | no such group of this teacher | Group not found |
 | 404 | `NOT_YOUR_STUDENT` | not in this group | This is not one of your students |
-| 409 | `SESSION_ENDED` | its last day has passed | This session has ended, so it can only be read |
+| 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
 
 For example, status 404:
 
@@ -3939,6 +4409,1220 @@ For example, status 404:
   "success": false,
   "code": "GROUP_NOT_FOUND",
   "message": "Group not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="sess-today"></a>
+
+### List my sessions of today
+
+`GET /api/me/teacher/sessions/today`
+
+Needs `MY_SESSIONS_READ`. Every slot of today in order of time. `session` is null until it is started. Also has a session that is still running since another day.
+
+#### Request
+
+```http
+GET /api/me/teacher/sessions/today
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a list of [TodaySessionResponse](#todaysessionresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": [
+    {
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      },
+      "grade": "PREP_3",
+      "place": "CENTER",
+      "center": {
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "name": "Nile Learning Center"
+      },
+      "startTime": "10:00",
+      "minutes": 90,
+      "studentCount": 1,
+      "session": null
+    },
+    {
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      },
+      "grade": "PREP_3",
+      "place": "CENTER",
+      "center": {
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "name": "Nile Learning Center"
+      },
+      "startTime": "13:00",
+      "minutes": 90,
+      "studentCount": 1,
+      "session": null
+    }
+  ],
+  "errors": {}
+}
+```
+
+#### Errors
+
+Only the [errors any call can give](#any-error).
+
+<a id="sess-start"></a>
+
+### Start a session
+
+`POST /api/me/teacher/groups/{id}/sessions`
+
+Needs `MY_SESSIONS_UPDATE`. `startTime` is that of one of the group's slots of today. Everyone in the group is expected. Only one session can be running, and each slot can be started once a day. `SESSION_RUNNING` names the group whose session must be ended first. Only for approved teachers. Send the `startTime` that the list of today gave.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `startTime` | text | yes |  |
+
+```http
+POST /api/me/teacher/groups/01a2c88e-22b4-7641-9004-cb252208bf49/sessions
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "startTime": "10:00"
+}
+```
+
+#### Response
+
+Status 201: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "session": {
+      "id": "01a2c88e-2732-7ba5-91b7-a1985446a18d",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      },
+      "grade": "PREP_3",
+      "place": "CENTER",
+      "center": {
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "name": "Nile Learning Center"
+      },
+      "date": "2026-12-30",
+      "startTime": "10:00",
+      "minutes": 90,
+      "status": "RUNNING",
+      "startedAt": "2026-12-30T20:04:49.074296Z",
+      "endedAt": null,
+      "studentCount": 1,
+      "presentCount": 0,
+      "lateCount": 0,
+      "absentCount": 0,
+      "quizTitle": null,
+      "quizAverage": null,
+      "greatCount": 0,
+      "goodCount": 0,
+      "needsCareCount": 0,
+      "topic": null,
+      "homework": null,
+      "homeworkDue": null,
+      "reportSentAt": null
+    },
+    "students": [
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+        "fullName": "Laila Hazem",
+        "attendance": null,
+        "note": null,
+        "mark": null,
+        "behavior": null,
+        "parentNote": null,
+        "paysFor": "TERM",
+        "pricePerSession": 200
+      }
+    ]
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `GROUP_NOT_FOUND` | no such group of this teacher | Group not found |
+| 409 | `SESSION_NOT_TODAY` | no slot of the group starts then today | This group has no session at this time today |
+| 409 | `SESSION_RUNNING` | names the group whose session must be ended first | The session of (Group name) is still running. End it first |
+| 409 | `SESSION_ALREADY_HELD` | this slot was started today | This session was already held today |
+| 409 | `TEACHER_NOT_ACTIVE` | an admin has not approved the teacher | This teacher is not approved yet, or is suspended |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "GROUP_NOT_FOUND",
+  "message": "Group not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="attendance-save"></a>
+
+### Take attendance
+
+`PUT /api/me/teacher/sessions/{id}/attendance`
+
+Needs `MY_SESSIONS_UPDATE`. Can be corrected as often as needed, also after the session has ended, until the season ends. Students left out are not changed. Someone who joined the group after the start is added while the session is running.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `students` | list of `StudentAttendanceRequest` | yes | at least one; at most 500 |
+
+`StudentAttendanceRequest`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | `USER` \| `CHILD` | yes |  |
+| `id` | UUID | yes |  |
+| `attendance` | `PRESENT` \| `LATE` \| `ABSENT` | yes |  |
+| `note` | text | no | up to 500 characters; left out removes it |
+
+```http
+PUT /api/me/teacher/sessions/01a2c88e-273e-74e9-a190-decd525bd612/attendance
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "students": [
+    {
+      "kind": "CHILD",
+      "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+      "attendance": "LATE",
+      "note": "Ten minutes late"
+    }
+  ]
+}
+```
+
+#### Response
+
+Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "session": {
+      "id": "01a2c88e-273e-74e9-a190-decd525bd612",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      },
+      "grade": "PREP_3",
+      "place": "CENTER",
+      "center": {
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "name": "Nile Learning Center"
+      },
+      "date": "2026-12-30",
+      "startTime": "10:00",
+      "minutes": 90,
+      "status": "RUNNING",
+      "startedAt": "2026-12-30T20:04:49.085989Z",
+      "endedAt": null,
+      "studentCount": 1,
+      "presentCount": 0,
+      "lateCount": 1,
+      "absentCount": 0,
+      "quizTitle": null,
+      "quizAverage": null,
+      "greatCount": 0,
+      "goodCount": 0,
+      "needsCareCount": 0,
+      "topic": null,
+      "homework": null,
+      "homeworkDue": null,
+      "reportSentAt": null
+    },
+    "students": [
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+        "fullName": "Laila Hazem",
+        "attendance": "LATE",
+        "note": "Ten minutes late",
+        "mark": null,
+        "behavior": null,
+        "parentNote": null,
+        "paysFor": "TERM",
+        "pricePerSession": 200
+      }
+    ]
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 404 | `NOT_YOUR_STUDENT` | not in this session | This is not one of your students |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SESSION_NOT_FOUND",
+  "message": "Session not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="quiz-save"></a>
+
+### Save the quiz marks of a session
+
+`PUT /api/me/teacher/sessions/{id}/quiz`
+
+Needs `MY_SESSIONS_UPDATE`. Out of 10. Can be corrected like the attendance. Students left out are not changed, and a null `mark` removes one.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `title` | text | no | up to 100 characters; left out removes it |
+| `students` | list of `StudentMarkRequest` | yes | at least one; at most 500 |
+
+`StudentMarkRequest`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | `USER` \| `CHILD` | yes |  |
+| `id` | UUID | yes |  |
+| `mark` | number | no | 0 to 10; null removes it |
+
+```http
+PUT /api/me/teacher/sessions/01a2c88e-273e-74e9-a190-decd525bd612/quiz
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "title": "Similar triangles",
+  "students": [
+    {
+      "kind": "CHILD",
+      "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+      "mark": 8
+    }
+  ]
+}
+```
+
+#### Response
+
+Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "session": {
+      "id": "01a2c88e-273e-74e9-a190-decd525bd612",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      },
+      "grade": "PREP_3",
+      "place": "CENTER",
+      "center": {
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "name": "Nile Learning Center"
+      },
+      "date": "2026-12-30",
+      "startTime": "10:00",
+      "minutes": 90,
+      "status": "RUNNING",
+      "startedAt": "2026-12-30T20:04:49.085989Z",
+      "endedAt": null,
+      "studentCount": 1,
+      "presentCount": 0,
+      "lateCount": 1,
+      "absentCount": 0,
+      "quizTitle": "Similar triangles",
+      "quizAverage": 8.0,
+      "greatCount": 0,
+      "goodCount": 0,
+      "needsCareCount": 0,
+      "topic": null,
+      "homework": null,
+      "homeworkDue": null,
+      "reportSentAt": null
+    },
+    "students": [
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+        "fullName": "Laila Hazem",
+        "attendance": "LATE",
+        "note": "Ten minutes late",
+        "mark": 8,
+        "behavior": null,
+        "parentNote": null,
+        "paysFor": "TERM",
+        "pricePerSession": 200
+      }
+    ]
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 404 | `NOT_YOUR_STUDENT` | not in this session | This is not one of your students |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SESSION_NOT_FOUND",
+  "message": "Session not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="behavior-save"></a>
+
+### Save the behavior in a session
+
+`PUT /api/me/teacher/sessions/{id}/behavior`
+
+Needs `MY_SESSIONS_UPDATE`. Can be corrected like the attendance. Students left out are not changed, and a null `behavior` removes it.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `students` | list of `StudentBehaviorRequest` | yes | at least one; at most 500 |
+
+`StudentBehaviorRequest`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | `USER` \| `CHILD` | yes |  |
+| `id` | UUID | yes |  |
+| `behavior` | `GREAT` \| `GOOD` \| `NEEDS_CARE` | no | null removes it |
+
+```http
+PUT /api/me/teacher/sessions/01a2c88e-273e-74e9-a190-decd525bd612/behavior
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "students": [
+    {
+      "kind": "CHILD",
+      "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+      "behavior": "GREAT"
+    }
+  ]
+}
+```
+
+#### Response
+
+Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "session": {
+      "id": "01a2c88e-273e-74e9-a190-decd525bd612",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      },
+      "grade": "PREP_3",
+      "place": "CENTER",
+      "center": {
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "name": "Nile Learning Center"
+      },
+      "date": "2026-12-30",
+      "startTime": "10:00",
+      "minutes": 90,
+      "status": "RUNNING",
+      "startedAt": "2026-12-30T20:04:49.085989Z",
+      "endedAt": null,
+      "studentCount": 1,
+      "presentCount": 0,
+      "lateCount": 1,
+      "absentCount": 0,
+      "quizTitle": "Similar triangles",
+      "quizAverage": 8.0,
+      "greatCount": 1,
+      "goodCount": 0,
+      "needsCareCount": 0,
+      "topic": null,
+      "homework": null,
+      "homeworkDue": null,
+      "reportSentAt": null
+    },
+    "students": [
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+        "fullName": "Laila Hazem",
+        "attendance": "LATE",
+        "note": "Ten minutes late",
+        "mark": 8,
+        "behavior": "GREAT",
+        "parentNote": null,
+        "paysFor": "TERM",
+        "pricePerSession": 200
+      }
+    ]
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 404 | `NOT_YOUR_STUDENT` | not in this session | This is not one of your students |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SESSION_NOT_FOUND",
+  "message": "Session not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="report-save"></a>
+
+### Send the report of a session to the parents
+
+`PUT /api/me/teacher/sessions/{id}/report`
+
+Needs `MY_SESSIONS_UPDATE`. From then on each parent sees the topic, the homework, and the mark, behavior and note of their own child. Sending it again corrects it. It does not end the session, and no message is sent to the phone yet.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `topic` | text | yes | up to 200 characters; what the lesson covered |
+| `homework` | text | no | up to 500 characters |
+| `homeworkDue` | date `2028-09-16` | no | not before the day of the session |
+| `notes` | list of `ParentNoteRequest` | no | at most 500; for the parent of one student; students left out are not changed |
+
+`ParentNoteRequest`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | `USER` \| `CHILD` | yes |  |
+| `id` | UUID | yes |  |
+| `note` | text | no | up to 500 characters; up to 500 characters; null removes it |
+
+```http
+PUT /api/me/teacher/sessions/01a2c88e-273e-74e9-a190-decd525bd612/report
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "topic": "Similar triangles",
+  "homework": "Workbook page 42, questions 1 to 6",
+  "homeworkDue": "2027-01-03",
+  "notes": [
+    {
+      "kind": "CHILD",
+      "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+      "note": "Solved both proofs alone today."
+    }
+  ]
+}
+```
+
+#### Response
+
+Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "session": {
+      "id": "01a2c88e-273e-74e9-a190-decd525bd612",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      },
+      "grade": "PREP_3",
+      "place": "CENTER",
+      "center": {
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "name": "Nile Learning Center"
+      },
+      "date": "2026-12-30",
+      "startTime": "10:00",
+      "minutes": 90,
+      "status": "ENDED",
+      "startedAt": "2026-12-30T20:04:49.085989Z",
+      "endedAt": "2026-12-30T20:04:49.111673Z",
+      "studentCount": 1,
+      "presentCount": 0,
+      "lateCount": 1,
+      "absentCount": 0,
+      "quizTitle": "Similar triangles",
+      "quizAverage": 8.0,
+      "greatCount": 1,
+      "goodCount": 0,
+      "needsCareCount": 0,
+      "topic": "Similar triangles",
+      "homework": "Workbook page 42, questions 1 to 6",
+      "homeworkDue": "2027-01-03",
+      "reportSentAt": "2026-12-30T20:04:49.118766Z"
+    },
+    "students": [
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+        "fullName": "Laila Hazem",
+        "attendance": "LATE",
+        "note": "Ten minutes late",
+        "mark": 8,
+        "behavior": "GREAT",
+        "parentNote": "Solved both proofs alone today.",
+        "paysFor": "TERM",
+        "pricePerSession": 200
+      }
+    ]
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 404 | `NOT_YOUR_STUDENT` | not in this session | This is not one of your students |
+| 400 | `INVALID_HOMEWORK_DATE` | it is due before the day of the session | The homework cannot be due before the day of the session |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SESSION_NOT_FOUND",
+  "message": "Session not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="sess-end"></a>
+
+### End a session
+
+`POST /api/me/teacher/sessions/{id}/end`
+
+Needs `MY_SESSIONS_UPDATE`. Needs the attendance of every student. Everything in it can still be corrected until the season ends.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+```http
+POST /api/me/teacher/sessions/01a2c88e-273e-74e9-a190-decd525bd612/end
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "session": {
+      "id": "01a2c88e-273e-74e9-a190-decd525bd612",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      },
+      "grade": "PREP_3",
+      "place": "CENTER",
+      "center": {
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "name": "Nile Learning Center"
+      },
+      "date": "2026-12-30",
+      "startTime": "10:00",
+      "minutes": 90,
+      "status": "ENDED",
+      "startedAt": "2026-12-30T20:04:49.085989Z",
+      "endedAt": "2026-12-30T20:04:49.111673Z",
+      "studentCount": 1,
+      "presentCount": 0,
+      "lateCount": 1,
+      "absentCount": 0,
+      "quizTitle": "Similar triangles",
+      "quizAverage": 8.0,
+      "greatCount": 1,
+      "goodCount": 0,
+      "needsCareCount": 0,
+      "topic": null,
+      "homework": null,
+      "homeworkDue": null,
+      "reportSentAt": null
+    },
+    "students": [
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+        "fullName": "Laila Hazem",
+        "attendance": "LATE",
+        "note": "Ten minutes late",
+        "mark": 8,
+        "behavior": "GREAT",
+        "parentNote": null,
+        "paysFor": "TERM",
+        "pricePerSession": 200
+      }
+    ]
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 409 | `ATTENDANCE_MISSING` | a student has no attendance yet | Take the attendance of every student before you end the session |
+| 409 | `SESSION_ENDED` | it has already ended | This session has already ended |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SESSION_NOT_FOUND",
+  "message": "Session not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="sess-cancel"></a>
+
+### Cancel a session started by mistake
+
+`DELETE /api/me/teacher/sessions/{id}`
+
+Needs `MY_SESSIONS_UPDATE`. Only while it is running. The slot can then be started again.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+```http
+DELETE /api/me/teacher/sessions/01a2c88e-2732-7ba5-91b7-a1985446a18d
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is null.
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": null,
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 409 | `SESSION_ENDED` | it has already ended | This session has already ended |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SESSION_NOT_FOUND",
+  "message": "Session not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="sess-list"></a>
+
+### List my sessions
+
+`GET /api/me/teacher/sessions`
+
+Needs `MY_SESSIONS_READ`. Those that were started, the latest first, also of seasons that have ended.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `seasonId` | query | UUID | no |  |
+| `groupId` | query | UUID | no |  |
+| `status` | query | `RUNNING` \| `ENDED` | no |  |
+| `page` | query | number | no | 0 |
+| `size` | query | number | no | 20 |
+
+```http
+GET /api/me/teacher/sessions?seasonId=01a2c88e-2228-7574-aa4c-277a6dc015bd&page=0&size=20
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a [page](#page) of [SessionResponse](#sessionresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "items": [
+      {
+        "id": "01a2c88e-273e-74e9-a190-decd525bd612",
+        "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+        "group": {
+          "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+          "name": "Prep 3 Intensive"
+        },
+        "grade": "PREP_3",
+        "place": "CENTER",
+        "center": {
+          "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+          "name": "Nile Learning Center"
+        },
+        "date": "2026-12-30",
+        "startTime": "10:00",
+        "minutes": 90,
+        "status": "ENDED",
+        "startedAt": "2026-12-30T20:04:49.085989Z",
+        "endedAt": "2026-12-30T20:04:49.111673Z",
+        "studentCount": 1,
+        "presentCount": 0,
+        "lateCount": 1,
+        "absentCount": 0,
+        "quizTitle": "Similar triangles",
+        "quizAverage": 8.0,
+        "greatCount": 1,
+        "goodCount": 0,
+        "needsCareCount": 0,
+        "topic": "Similar triangles",
+        "homework": "Workbook page 42, questions 1 to 6",
+        "homeworkDue": "2027-01-03",
+        "reportSentAt": "2026-12-30T20:04:49.118766Z"
+      },
+      {
+        "id": "01a2c88e-2311-7578-b53f-0170d4b6bb0d",
+        "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+        "group": {
+          "id": "01a2c88e-2236-737c-9f0f-c314f020e640",
+          "name": "Prep 3 A"
+        },
+        "grade": "PREP_3",
+        "place": "CENTER",
+        "center": {
+          "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+          "name": "Nile Learning Center"
+        },
+        "date": "2026-12-29",
+        "startTime": "17:00",
+        "minutes": 90,
+        "status": "ENDED",
+        "startedAt": "2026-12-29T15:00:00Z",
+        "endedAt": "2026-12-29T16:30:00Z",
+        "studentCount": 3,
+        "presentCount": 2,
+        "lateCount": 1,
+        "absentCount": 0,
+        "quizTitle": "Short quiz",
+        "quizAverage": 8.0,
+        "greatCount": 2,
+        "goodCount": 1,
+        "needsCareCount": 0,
+        "topic": "Revision of the last lesson",
+        "homework": "Workbook, the next two pages",
+        "homeworkDue": "2027-01-05",
+        "reportSentAt": "2026-12-29T16:30:00Z"
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 35,
+    "totalPages": 2
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_PAGE",
+  "message": "The page must be 0 or more, and the page size between 1 and 100",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="sess"></a>
+
+### Get a session with its students
+
+`GET /api/me/teacher/sessions/{id}`
+
+Needs `MY_SESSIONS_READ`. Their names and prices are those of the day of the session.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+```http
+GET /api/me/teacher/sessions/01a2c88e-273e-74e9-a190-decd525bd612
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "session": {
+      "id": "01a2c88e-273e-74e9-a190-decd525bd612",
+      "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "group": {
+        "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+        "name": "Prep 3 Intensive"
+      },
+      "grade": "PREP_3",
+      "place": "CENTER",
+      "center": {
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+        "name": "Nile Learning Center"
+      },
+      "date": "2026-12-30",
+      "startTime": "10:00",
+      "minutes": 90,
+      "status": "ENDED",
+      "startedAt": "2026-12-30T20:04:49.085989Z",
+      "endedAt": "2026-12-30T20:04:49.111673Z",
+      "studentCount": 1,
+      "presentCount": 0,
+      "lateCount": 1,
+      "absentCount": 0,
+      "quizTitle": "Similar triangles",
+      "quizAverage": 8.0,
+      "greatCount": 1,
+      "goodCount": 0,
+      "needsCareCount": 0,
+      "topic": "Similar triangles",
+      "homework": "Workbook page 42, questions 1 to 6",
+      "homeworkDue": "2027-01-03",
+      "reportSentAt": "2026-12-30T20:04:49.118766Z"
+    },
+    "students": [
+      {
+        "kind": "CHILD",
+        "id": "01a2c88e-22b7-74b8-af29-18211846acb1",
+        "fullName": "Laila Hazem",
+        "attendance": "LATE",
+        "note": "Ten minutes late",
+        "mark": 8,
+        "behavior": "GREAT",
+        "parentNote": "Solved both proofs alone today.",
+        "paysFor": "TERM",
+        "pricePerSession": 200
+      }
+    ]
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "SESSION_NOT_FOUND",
+  "message": "Session not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="student-attendance"></a>
+
+### Get the attendance of a student
+
+`GET /api/me/teacher/students/{studentId}/attendance`
+
+Needs `MY_SESSIONS_READ`. Only in my sessions, the latest first, with the totals, marks, behavior and reports. `studentId` is of the user or child. Empty for someone who was in none.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `studentId` | path | UUID | yes |  |
+| `page` | query | number | no | 0 |
+| `size` | query | number | no | 20 |
+
+```http
+GET /api/me/teacher/students/01a2c88e-22b7-74b8-af29-18211846acb1/attendance?page=0&size=20
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [AttendanceResponse](#attendanceresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "presentCount": 19,
+    "lateCount": 6,
+    "absentCount": 4,
+    "quizAverage": 7.6,
+    "greatCount": 17,
+    "goodCount": 6,
+    "needsCareCount": 2,
+    "sessions": {
+      "items": [
+        {
+          "id": "01a2c88e-273e-74e9-a190-decd525bd612",
+          "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+          "teacher": {
+            "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+            "fullName": "Hala Mostafa",
+            "subjects": [
+              "MATH",
+              "PHYSICS"
+            ]
+          },
+          "group": {
+            "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+            "name": "Prep 3 Intensive"
+          },
+          "date": "2026-12-30",
+          "startTime": "10:00",
+          "minutes": 90,
+          "status": "ENDED",
+          "attendance": "LATE",
+          "note": "Ten minutes late",
+          "mark": 8,
+          "behavior": "GREAT",
+          "topic": "Similar triangles",
+          "homework": "Workbook page 42, questions 1 to 6",
+          "homeworkDue": "2027-01-03",
+          "parentNote": "Solved both proofs alone today.",
+          "reportSentAt": "2026-12-30T20:04:49.118766Z"
+        },
+        {
+          "id": "01a2c88e-2311-7dc6-b7cb-686989490945",
+          "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+          "teacher": {
+            "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+            "fullName": "Hala Mostafa",
+            "subjects": [
+              "MATH",
+              "PHYSICS"
+            ]
+          },
+          "group": {
+            "id": "01a2c88e-22b4-7641-9004-cb252208bf49",
+            "name": "Prep 3 Intensive"
+          },
+          "date": "2026-12-29",
+          "startTime": "13:00",
+          "minutes": 90,
+          "status": "ENDED",
+          "attendance": "PRESENT",
+          "note": null,
+          "mark": 10,
+          "behavior": "GREAT",
+          "topic": "Revision of the last lesson",
+          "homework": "Workbook, the next two pages",
+          "homeworkDue": "2027-01-05",
+          "parentNote": null,
+          "reportSentAt": "2026-12-29T12:30:00Z"
+        }
+      ],
+      "page": 0,
+      "size": 20,
+      "totalItems": 29,
+      "totalPages": 2
+    }
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_PAGE",
+  "message": "The page must be 0 or more, and the page size between 1 and 100",
   "data": null,
   "errors": {}
 }
@@ -4065,25 +5749,28 @@ For example, status 404:
 | `uploadedAt` | time in UTC | no |  |
 | `checkedAt` | time in UTC | yes | When an admin checked it. Null while it waits |
 
-### SessionResponse
+### SeasonResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `id` | UUID | no |  |
+| `center` | [GroupCenter](#groupcenter) | yes | the center it belongs to; null for one of a teacher |
 | `startDate` | date `2028-09-16` | no |  |
 | `endDate` | date `2028-09-16` | no |  |
 | `status` | `OPEN` \| `SAVED` | no | `SAVED` after its last day: read only |
 | `groupCount` | number | no |  |
 | `studentCount` | number | no |  |
 
-### SessionDetailsResponse
+### SeasonDetailsResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `session` | [SessionResponse](#sessionresponse) | no |  |
+| `season` | [SeasonResponse](#seasonresponse) | no |  |
 | `groups` | list of [GroupResponse](#groupresponse) | no |  |
+| `progress` | [ProgressResponse](#progressresponse) | no |  |
+| `groupProgress` | list of [GroupProgressResponse](#groupprogressresponse) | no | in the same order as `groups` |
 
-### SessionStudentResponse
+### SeasonStudentResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
@@ -4091,14 +5778,26 @@ For example, status 404:
 | `id` | UUID | no |  |
 | `fullName` | text | no |  |
 | `grade` | text | yes | null when they have not said what they study |
-| `group` | [GroupOption](#groupoption) | yes | their group in this session, or null |
+| `group` | [GroupOption](#groupoption) | yes | their group in this season, or null |
+
+### SeasonSlotResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no |  |
+| `date` | date `2028-09-16` | yes | null for a weekly time |
+| `startTime` | text | no |  |
+| `minutes` | number | no |  |
+| `group` | [GroupOption](#groupoption) | yes | null while the slot is free |
 
 ### GroupResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `id` | UUID | no |  |
-| `sessionId` | UUID | no |  |
+| `seasonId` | UUID | no |  |
+| `teacher` | [GroupTeacher](#groupteacher) | no |  |
 | `name` | text | no |  |
 | `grade` | text | no |  |
 | `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
@@ -4114,6 +5813,8 @@ For example, status 404:
 |---|---|---|---|
 | `group` | [GroupResponse](#groupresponse) | no |  |
 | `students` | list of [GroupStudentResponse](#groupstudentresponse) | no |  |
+| `progress` | [ProgressResponse](#progressresponse) | no |  |
+| `studentProgress` | list of [StudentProgressResponse](#studentprogressresponse) | no | in the same order as `students` |
 
 ### NewStudentResponse
 
@@ -4133,7 +5834,70 @@ For example, status 404:
 | `grade` | text | yes |  |
 | `paysFor` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | no |  |
 | `paidInCash` | true or false | no |  |
-| `pricePerSession` | number | yes | from the price of the group and `paysFor`; null when the teacher has not set one |
+| `pricePerSession` | number | yes |  |
+
+### TodaySessionResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `group` | [GroupOption](#groupoption) | no |  |
+| `grade` | text | no |  |
+| `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
+| `center` | [GroupCenter](#groupcenter) | yes |  |
+| `startTime` | text | no |  |
+| `minutes` | number | no |  |
+| `studentCount` | number | no |  |
+| `session` | [SessionResponse](#sessionresponse) | yes | Null until the teacher starts it |
+
+### SessionDetailsResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `session` | [SessionResponse](#sessionresponse) | no |  |
+| `students` | list of [SessionStudentResponse](#sessionstudentresponse) | no |  |
+
+### SessionResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `seasonId` | UUID | no |  |
+| `group` | [GroupOption](#groupoption) | no |  |
+| `grade` | text | no |  |
+| `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
+| `center` | [GroupCenter](#groupcenter) | yes |  |
+| `date` | date `2028-09-16` | no |  |
+| `startTime` | text | no | when it was planned, in Egypt |
+| `minutes` | number | no |  |
+| `status` | `RUNNING` \| `ENDED` | no |  |
+| `startedAt` | time in UTC | no |  |
+| `endedAt` | time in UTC | yes |  |
+| `studentCount` | number | no |  |
+| `presentCount` | number | no |  |
+| `lateCount` | number | no |  |
+| `absentCount` | number | no |  |
+| `quizTitle` | text | yes |  |
+| `quizAverage` | number | yes | Out of 10, with one decimal. Null without marks |
+| `greatCount` | number | no |  |
+| `goodCount` | number | no |  |
+| `needsCareCount` | number | no |  |
+| `topic` | text | yes | What the lesson covered. Null until the report is written |
+| `homework` | text | yes |  |
+| `homeworkDue` | date `2028-09-16` | yes |  |
+| `reportSentAt` | time in UTC | yes | When the parents first got the report. Null until then |
+
+### AttendanceResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `presentCount` | number | no |  |
+| `lateCount` | number | no |  |
+| `absentCount` | number | no |  |
+| `quizAverage` | number | yes | Out of 10, with one decimal. Null without marks |
+| `greatCount` | number | no |  |
+| `goodCount` | number | no |  |
+| `needsCareCount` | number | no |  |
+| `sessions` | [PageResponseStudentSessionResponse](#pageresponsestudentsessionresponse) | no |  |
 
 ### TokenResponse
 
@@ -4194,13 +5958,6 @@ For example, status 404:
 | `term` | number | no |  |
 | `fullYear` | number | no |  |
 
-### GroupOption
-
-| Field | Type | Can be null | Notes |
-|---|---|---|---|
-| `id` | UUID | no |  |
-| `name` | text | no |  |
-
 ### GroupCenter
 
 | Field | Type | Can be null | Notes |
@@ -4208,14 +5965,108 @@ For example, status 404:
 | `id` | UUID | no |  |
 | `name` | text | no |  |
 
+### ProgressResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `sessionCount` | number | no | those that have ended |
+| `attendancePercent` | number | yes | came, also late; null while nobody was expected |
+
+### GroupProgressResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `groupId` | UUID | no |  |
+| `progress` | [ProgressResponse](#progressresponse) | no |  |
+
+### GroupOption
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `name` | text | no |  |
+
+### GroupTeacher
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `fullName` | text | no |  |
+
 ### SlotResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
+| `id` | UUID | no |  |
 | `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no |  |
 | `date` | date `2028-09-16` | yes | null for a weekly time |
 | `startTime` | text | no |  |
 | `minutes` | number | no |  |
+
+### StudentProgressResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `kind` | `USER` \| `CHILD` | no |  |
+| `id` | UUID | no |  |
+| `attendedCount` | number | no | in this season, also late |
+| `sessionCount` | number | no | how many they were expected in |
+| `quizAverage` | number | yes | out of 10; null without marks |
+
+### SessionStudentResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `kind` | `USER` \| `CHILD` | no |  |
+| `id` | UUID | no |  |
+| `fullName` | text | no |  |
+| `attendance` | `PRESENT` \| `LATE` \| `ABSENT` | yes | Null until the teacher takes attendance |
+| `note` | text | yes |  |
+| `mark` | number | yes | Of the quiz, 0 to 10 |
+| `behavior` | `GREAT` \| `GOOD` \| `NEEDS_CARE` | yes |  |
+| `parentNote` | text | yes | The note to the parent in the report |
+| `paysFor` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | no |  |
+| `pricePerSession` | number | yes |  |
+
+### PageResponseStudentSessionResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `items` | list of [StudentSessionResponse](#studentsessionresponse) | no |  |
+| `page` | number | no |  |
+| `size` | number | no |  |
+| `totalItems` | number | no |  |
+| `totalPages` | number | no |  |
+
+### StudentSessionResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `seasonId` | UUID | no |  |
+| `teacher` | [TeacherOption](#teacheroption) | no |  |
+| `group` | [GroupOption](#groupoption) | no |  |
+| `date` | date `2028-09-16` | no |  |
+| `startTime` | text | no |  |
+| `minutes` | number | no |  |
+| `status` | `RUNNING` \| `ENDED` | no |  |
+| `attendance` | `PRESENT` \| `LATE` \| `ABSENT` | yes | Null until the teacher takes attendance |
+| `note` | text | yes | only teachers, centers and admins get it; null for parents |
+| `mark` | number | yes | For students and parents, this and the fields below are null until the report is sent. 0 to 10 |
+| `behavior` | `GREAT` \| `GOOD` \| `NEEDS_CARE` | yes |  |
+| `topic` | text | yes |  |
+| `homework` | text | yes |  |
+| `homeworkDue` | date `2028-09-16` | yes |  |
+| `parentNote` | text | yes | The teacher's note about this student |
+| `reportSentAt` | time in UTC | yes |  |
+
+### TeacherOption
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `fullName` | text | no |  |
+| `subjects` | list of text | no |  |
 
 <a id="missing"></a>
 
@@ -4231,19 +6082,19 @@ Screens of the design that this backend cannot serve yet. No paths are proposed 
 | 3.1 | Notifications | A list of notifications, and push messages |
 | 3.2 to 3.7 | Booking requests | Requests from parents: list, detail, accept, decline with a reason, undo |
 | 4.6 | Ratings and comments | Ratings with replies |
-| 5.4 | Booking slots | The times show, but one cannot be closed to parents |
+| 5.4 | Slots of the season | Turning one off for new bookings. The slots, their groups and free seats work |
 | 5.5, 5.6 | Days off | Days off, and what happens to their lessons |
-| 6.7 | Student record | Attendance, marks and notes. How they pay works |
+| 6.7 | Student record | Payments and comments of the parent. Attendance, marks, behavior and how they pay work |
 | 6.8 | Messages | Messages between teacher and parent |
 | 7.3, 7.4 | Move to a dearer place | The price difference and the parent's approval. The move itself works |
 | 7.5 to 7.9 | Refunds | The amount to refund, and marking it paid. Removing a student works |
-| 8.2 to 8.7 | Teach a lesson | Attendance, quiz, behavior, payment and report for each lesson |
-| 9.2 to 9.5 | Move or cancel a lesson | A change to one lesson of a weekly time |
+| 6.3, 8.1, 8.6, 9.1 | Payment | Who paid for each session, and what is due. The rest of a session works |
+| 9.3 to 9.6 | Move or cancel a session | A change to one planned session of a weekly slot |
 | 10.1 to 10.3 | Earnings | Money received, not paid and to refund |
 | 11.1 | Delete my account | Deleting one's own account. The app stores require it |
 | 11.7 | Report a problem | Sending a problem to support. The app opens phone and WhatsApp instead |
-| 13.3, 13.5 | Invite parents, who is joining | Invitations to the next session, with answers and a last day |
-| 14.1, 14.2, 14.4 | Session history | Lessons, attendance and money of an old session. Its groups and students work |
+| 13.3, 13.5 | Invite parents, who is joining | Invitations to the next season, with answers and a last day |
+| 14.1, 14.2 | Season history | The money, and which sessions are in which term. The rest works |
 
 ### Parent app
 
@@ -4256,8 +6107,9 @@ The parent app has not been moved to this backend, so this compares only the des
 | 2.1 to 2.6 | Log in and reset password | Ready: the same calls as the teacher app |
 | 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
 | 4.1 to 4.8 | Book and pay | Missing: bookings and payments |
-| 5.1 to 5.7 | Follow the child | Missing: notifications, progress, lesson reports, comments and messages |
-| 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times. Attendance is missing |
+| 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, payments, comments and messages |
+| 5.2, 5.4, 5.5 | Child progress, session report | Ready: `GET /api/me/children/{id}/attendance`, except whether it is paid |
+| 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times, and `GET /api/me/children/{id}/attendance` who came |
 | 6.2, 6.3 | Tell about an absence | Missing |
 | 7.1 to 7.4 | Move and refund | Missing |
 | 8.1, 8.2 | Rate the teacher | Missing |
@@ -4270,4 +6122,4 @@ The parent app has not been moved to this backend, so this compares only the des
 | 10.13 | Delete account | Missing. The app stores require it |
 | 11.1 to 11.3 | New school year | Can be built: one `PATCH /api/me/children/{id}` for each child |
 | 11.4, 11.5 | Keep the seat | Missing |
-| 11.6 | Past years | Partly: `study-groups` includes sessions that have ended. Marks and money are missing |
+| 11.6 | Past years | Partly: `study-groups` and `attendance` include seasons that have ended. Money is missing |

@@ -45,7 +45,7 @@ Content-Type: application/json
   "firstName": "Mariam",
   "lastName": "Adel",
   "phone": "+201090000001",
-  "code": "220480",
+  "code": "688296",
   "subjects": [
     "MATH"
   ],
@@ -66,7 +66,7 @@ Status 201: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-abff-7f81-b854-9f4f455f02f3",
+      "id": "01a2c88e-24e2-7dd2-935c-7629d1d312b1",
       "firstName": "Mariam",
       "lastName": "Adel",
       "fullName": "Mariam Adel",
@@ -93,8 +93,8 @@ Status 201: `data` is [AuthResponse](#authresponse).
       "managedCenterId": null,
       "reviewRequestedAt": null,
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:54.366844Z",
-      "createdAt": "2026-12-30T00:15:54.367983Z"
+      "passwordChangedAt": "2026-12-30T20:04:48.481931Z",
+      "createdAt": "2026-12-30T20:04:48.482897Z"
     },
     "tokens": {
       "accessToken": "...",

@@ -106,6 +106,15 @@ class UserService(
 		return applyUpdate(target, request)
 	}
 
+	/** For an admin who changes what this teacher teaches. Returns the same id. */
+	@Transactional(readOnly = true)
+	fun requireTeacher(actorId: UUID, id: UUID): UUID {
+		val teacher = find(id)
+		requireMayEdit(actorId, teacher)
+		if (RoleName.TEACHER !in teacher.roleNames()) throw ConflictException(ErrorCode.NOT_A_TEACHER)
+		return id
+	}
+
 	/** Everyone may edit themselves, but only a super admin may edit admins. */
 	fun requireMayEdit(actorId: UUID, target: User) {
 		if (actorId != target.requireId()) requireMayManage(find(actorId), target)

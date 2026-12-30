@@ -7,7 +7,7 @@ import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.common.Identifiers
 import com.elmistr.backend.entities.Student
 import com.elmistr.backend.entities.TeachingGroup
-import com.elmistr.backend.entities.TeachingSession
+import com.elmistr.backend.entities.Season
 import com.elmistr.backend.entities.User
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeachingPlace
@@ -16,12 +16,15 @@ import com.elmistr.backend.exceptions.NotFoundException
 import com.elmistr.backend.repositories.ChildRepository
 import com.elmistr.backend.repositories.TeacherPriceRepository
 import com.elmistr.backend.repositories.TeachingGroupRepository
-import com.elmistr.backend.repositories.TeachingSessionRepository
+import com.elmistr.backend.repositories.SeasonRepository
 import com.elmistr.backend.repositories.UserRepository
+import com.elmistr.backend.responses.AttendanceResponse
 import com.elmistr.backend.responses.CenterStudentResponse
 import com.elmistr.backend.responses.CenterTeacherResponse
 import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.PageResponse
+import com.elmistr.backend.responses.SeasonDetailsResponse
+import com.elmistr.backend.responses.SeasonResponse
 import com.elmistr.backend.responses.SessionDetailsResponse
 import com.elmistr.backend.responses.SessionResponse
 import com.elmistr.backend.responses.StudentResponse
@@ -43,9 +46,11 @@ class CenterPeopleService(
 	private val prices: TeacherPriceRepository,
 	private val gradeService: GradeService,
 	private val memberships: MembershipService,
-	private val sessions: TeachingSessionRepository,
+	private val seasons: SeasonRepository,
 	private val groups: TeachingGroupRepository,
 	private val groupService: TeachingGroupService,
+	private val seasonService: SeasonService,
+	private val sessions: GroupSessionService,
 ) : BaseService() {
 
 	/** One of its own, or someone in a group that meets there. */
@@ -113,21 +118,21 @@ class CenterPeopleService(
 		return memberships.studentsAtCenter(centerId, page, size, teacherId = id)
 	}
 
-	/** Only the sessions with groups that meet at the center, counting only those groups. */
-	fun sessionsOfTeacher(userId: UUID, id: UUID): List<SessionResponse> {
+	/** Only the seasons with groups that meet at the center, counting only those groups. */
+	fun seasonsOfTeacher(userId: UUID, id: UUID): List<SeasonResponse> {
 		val centerId = centerOf(userId)
 		findTeacher(centerId, id)
-		return sessions.findByTeacherIdOrderByStartDateDesc(id).mapNotNull { session ->
-			session.groupsAt(centerId).ifEmpty { null }?.let(session::toResponse)
+		return seasons.findOfTeacher(id).mapNotNull { season ->
+			season.groupsAt(centerId, id).ifEmpty { null }?.let(season::toResponse)
 		}
 	}
 
-	fun sessionOfTeacher(userId: UUID, id: UUID, sessionId: UUID): SessionDetailsResponse {
+	fun seasonOfTeacher(userId: UUID, id: UUID, seasonId: UUID): SeasonDetailsResponse {
 		val centerId = centerOf(userId)
 		findTeacher(centerId, id)
-		val session = sessions.findByIdAndTeacherId(sessionId, id)?.takeIf { it.groupsAt(centerId).isNotEmpty() }.orNotFound(ErrorCode.SESSION_NOT_FOUND)
-		val groups = session.groupsAt(centerId)
-		return SessionDetailsResponse(session.toResponse(groups), groups.map { it.toResponse(groupService.priceOf(it)) })
+		val season = seasons.findOfTeacher(id).find { it.id == seasonId && it.groupsAt(centerId, id).isNotEmpty() }.orNotFound(ErrorCode.SEASON_NOT_FOUND)
+		val groups = season.groupsAt(centerId, id)
+		return seasonService.details(season, groups, groupService::priceOf)
 	}
 
 	/** With everyone in it, also those who are not students of the center: they come there for this group. */
@@ -135,7 +140,7 @@ class CenterPeopleService(
 		val centerId = centerOf(userId)
 		findTeacher(centerId, id)
 		val group = groups.findOwn(groupId, id)?.takeIf { it.meetsAt(centerId) }.orNotFound(ErrorCode.GROUP_NOT_FOUND)
-		return groupService.details(group)
+		return groupService.details(group, centerId)
 	}
 
 	/** Only the groups that meet at the center. */
@@ -145,8 +150,26 @@ class CenterPeopleService(
 		return groupService.seatsOf(kind, id).filter { it.teachingGroup.meetsAt(centerId) }.map(groupService::toStudyGroup)
 	}
 
+	/** Only those of groups that meet at the center. */
+	fun sessionsOfTeacher(userId: UUID, id: UUID, filter: SessionFilter, page: Int, size: Int): PageResponse<SessionResponse> {
+		val centerId = centerOf(userId)
+		findTeacher(centerId, id)
+		return sessions.list(id, filter, page, size, centerId)
+	}
+
+	fun sessionOfTeacher(userId: UUID, id: UUID, sessionId: UUID): SessionDetailsResponse {
+		val centerId = centerOf(userId)
+		findTeacher(centerId, id)
+		return sessions.get(id, sessionId, centerId)
+	}
+
+	fun attendanceOfStudent(userId: UUID, kind: StudentKind, id: UUID, page: Int, size: Int): AttendanceResponse {
+		student(userId, kind, id)
+		return sessions.ofStudent(kind, id, page, size, withNotes = true, centerId = centerOf(userId))
+	}
+
 	private fun comesTo(centerId: UUID, kind: StudentKind, id: UUID) = groupService.seatsOf(kind, id).any { it.teachingGroup.meetsAt(centerId) }
-	private fun TeachingSession.groupsAt(centerId: UUID) = groups.filter { it.meetsAt(centerId) }
+	private fun Season.groupsAt(centerId: UUID, teacherId: UUID) = groupsOf(teacherId).filter { it.meetsAt(centerId) }
 	private fun TeachingGroup.meetsAt(centerId: UUID) = center?.id == centerId
 
 	private fun centerOf(userId: UUID): UUID = users.findByIdOrNull(userId)?.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND)

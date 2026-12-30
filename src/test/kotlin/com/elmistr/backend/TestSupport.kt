@@ -120,5 +120,11 @@ class ApiClient(private val mvc: MockMvc, private val json: JsonMapper) {
 		mapOf("firstName" to "Center", "lastName" to "Desk", "email" to email, "password" to PASSWORD), token,
 	)
 
+	/** Adds the slots to a season of the teacher first, as a group needs. */
+	fun addSlots(season: UUID, slots: List<Any>, token: String) = call("POST", "/api/me/teacher/seasons/$season/slots", mapOf("slots" to slots), token)
+
+	fun slotIds(season: UUID, slots: List<Any>, token: String): List<String> =
+		if (slots.isEmpty()) emptyList() else addSlots(season, slots, token).expect(201).body!!.values().map { it["id"].asString() }
+
 	companion object { const val PASSWORD = "good-password-1" }
 }

@@ -1,33 +1,68 @@
 package com.elmistr.backend.repositories
 
+import com.elmistr.backend.entities.GroupSlot
 import com.elmistr.backend.entities.GroupStudent
 import com.elmistr.backend.entities.TeachingGroup
-import com.elmistr.backend.entities.TeachingSession
+import com.elmistr.backend.entities.Season
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import java.time.LocalDate
 import java.util.UUID
 
-interface TeachingSessionRepository : JpaRepository<TeachingSession, UUID> {
-	fun findByTeacherIdOrderByStartDateDesc(teacherId: UUID): List<TeachingSession>
-	fun findByIdAndTeacherId(id: UUID, teacherId: UUID): TeachingSession?
+interface SeasonRepository : JpaRepository<Season, UUID> {
+	fun findByTeacherIdOrderByStartDateDesc(teacherId: UUID): List<Season>
+	fun findByCenterIdOrderByStartDateDesc(centerId: UUID): List<Season>
+	fun findByIdAndCenterId(id: UUID, centerId: UUID): Season?
+
+	/** Their own, and those of centers where they teach a group. */
+	@Query("select s from Season s where s.teacherId = :teacherId or exists (select 1 from TeachingGroup g where g.season = s and g.teacher.id = :teacherId) order by s.startDate desc, s.id desc")
+	fun findOfTeacher(teacherId: UUID): List<Season>
 }
 
 interface TeachingGroupRepository : JpaRepository<TeachingGroup, UUID> {
-	@Query("select g from TeachingGroup g where g.id = :id and g.session.teacherId = :teacherId")
+	@Query("select g from TeachingGroup g where g.id = :id and g.teacher.id = :teacherId")
 	fun findOwn(id: UUID, teacherId: UUID): TeachingGroup?
+
+	@Query("select g from TeachingGroup g where g.id = :id and g.season.center.id = :centerId")
+	fun findOfCenter(id: UUID, centerId: UUID): TeachingGroup?
+
+	/** In all seasons, also those of centers. */
+	@Query("select g from TeachingGroup g where g.teacher.id = :teacherId and g.season.endDate >= :start and g.season.startDate <= :end")
+	fun findOfTeacherBetween(teacherId: UUID, start: LocalDate, end: LocalDate): List<TeachingGroup>
+
+	@Query("select distinct g.teacher.id from TeachingGroup g where g.season.id = :seasonId")
+	fun findTeacherIds(seasonId: UUID): List<UUID>
+
+	@Query("select g.teacher.id from TeachingGroup g where g.id = :id and g.season.center.id = :centerId")
+	fun findTeacherId(id: UUID, centerId: UUID): UUID?
 }
 
 interface GroupStudentRepository : JpaRepository<GroupStudent, UUID> {
-	@Query("select s from GroupStudent s where s.user.id = :userId order by s.teachingGroup.session.startDate desc, s.id")
+	@Query("select s from GroupStudent s where s.user.id = :userId order by s.teachingGroup.season.startDate desc, s.id")
 	fun findOfUser(userId: UUID): List<GroupStudent>
 
-	@Query("select s from GroupStudent s where s.child.id = :childId order by s.teachingGroup.session.startDate desc, s.id")
+	@Query("select s from GroupStudent s where s.child.id = :childId order by s.teachingGroup.season.startDate desc, s.id")
 	fun findOfChild(childId: UUID): List<GroupStudent>
 
-	@Query("select s from GroupStudent s where s.user.id = :userId and s.teachingGroup.session.teacherId = :teacherId and s.teachingGroup.session.endDate >= :today")
+	@Query("select s from GroupStudent s where s.user.id = :userId and s.teachingGroup.teacher.id = :teacherId and s.teachingGroup.season.endDate >= :today")
 	fun findOpenOfUser(userId: UUID, teacherId: UUID, today: LocalDate): List<GroupStudent>
 
-	@Query("select s from GroupStudent s where s.child.id = :childId and s.teachingGroup.session.teacherId = :teacherId and s.teachingGroup.session.endDate >= :today")
+	@Query("select s from GroupStudent s where s.child.id = :childId and s.teachingGroup.teacher.id = :teacherId and s.teachingGroup.season.endDate >= :today")
 	fun findOpenOfChild(childId: UUID, teacherId: UUID, today: LocalDate): List<GroupStudent>
+
+	/** Only in seasons that belong to the center. */
+	@Query("select s from GroupStudent s where (s.user.id = :studentId or s.child.id = :studentId) and s.teachingGroup.season.center.id = :centerId and s.teachingGroup.season.endDate >= :today")
+	fun findOpenOfCenter(studentId: UUID, centerId: UUID, today: LocalDate): List<GroupStudent>
+}
+
+interface GroupSlotRepository : JpaRepository<GroupSlot, UUID> {
+	/** Those in no group. */
+	fun findBySeasonIdAndGroupIdIsNull(seasonId: UUID): List<GroupSlot>
+
+	/** In a season of the teacher's own. */
+	@Query("select s from GroupSlot s join fetch s.season season where s.id = :id and season.teacherId = :teacherId")
+	fun findOfTeacher(id: UUID, teacherId: UUID): GroupSlot?
+
+	@Query("select s from GroupSlot s where s.id = :id and s.season.center.id = :centerId")
+	fun findOfCenter(id: UUID, centerId: UUID): GroupSlot?
 }

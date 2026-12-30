@@ -88,9 +88,9 @@ class CenterService(
 			.map { it.toOption() }.toResponse()
 
 	@Transactional(readOnly = true)
-	fun teachers(userId: UUID, id: UUID, page: Int, size: Int): PageResponse<UserResponse> {
+	fun teachers(userId: UUID, id: UUID, search: String?, page: Int, size: Int): PageResponse<UserResponse> {
 		find(userId, id)
-		return users.findByCenter(id, "", pageOf(page, size, null, sortable, Sort.by("firstName", "lastName"))).map { it.toResponse() }.toResponse()
+		return users.findByCenter(id, search.orEmpty().trim().lowercase(), pageOf(page, size, null, sortable, Sort.by("firstName", "lastName"))).map { it.toResponse() }.toResponse()
 	}
 
 	@Transactional(readOnly = true)

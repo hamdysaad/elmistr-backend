@@ -42,19 +42,19 @@ Status 200: `data` is a list of [TeacherFileResponse](#teacherfileresponse).
   "message": null,
   "data": [
     {
-      "id": "01a2c44d-ac34-72f5-a480-48b857944bc2",
+      "id": "01a2c88e-2519-7662-98e2-739f95ba39ea",
       "kind": "PHOTO",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-30T00:15:54.420142Z",
+      "uploadedAt": "2026-12-30T20:04:48.537354Z",
       "checkedAt": null
     },
     {
-      "id": "01a2c44d-ac3c-75d7-8b9e-084dd5ef76cc",
+      "id": "01a2c88e-2520-7824-a9af-c8fdd59c5049",
       "kind": "ID_FRONT",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-30T00:15:54.428326Z",
+      "uploadedAt": "2026-12-30T20:04:48.544477Z",
       "checkedAt": null
     }
   ],
@@ -81,7 +81,7 @@ Needs `MY_DOCUMENTS_READ`. The only answer that is not the base response: the by
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/files/01a2c44d-ac34-72f5-a480-48b857944bc2
+GET /api/me/teacher/files/01a2c88e-2519-7662-98e2-739f95ba39ea
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -155,11 +155,11 @@ Status 201: `data` is [TeacherFileResponse](#teacherfileresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-ac34-72f5-a480-48b857944bc2",
+    "id": "01a2c88e-2519-7662-98e2-739f95ba39ea",
     "kind": "PHOTO",
     "contentType": "image/jpeg",
     "sizeBytes": 663,
-    "uploadedAt": "2026-12-30T00:15:54.420142Z",
+    "uploadedAt": "2026-12-30T20:04:48.537354Z",
     "checkedAt": null
   },
   "errors": {}
@@ -202,7 +202,7 @@ Needs `MY_DOCUMENTS_UPDATE`. The photo and ID can only be replaced.
 | `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/files/01a2c44d-ac42-76f9-bce7-a202d422b758
+DELETE /api/me/teacher/files/01a2c88e-2526-7ce1-a950-b0ff4c579691
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -279,7 +279,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-abff-7f81-b854-9f4f455f02f3",
+    "id": "01a2c88e-24e2-7dd2-935c-7629d1d312b1",
     "firstName": "Mariam",
     "lastName": "Adel",
     "fullName": "Mariam Adel",
@@ -307,10 +307,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-30T00:15:54.458614Z",
+    "reviewRequestedAt": "2026-12-30T20:04:48.575631Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:54.366844Z",
-    "createdAt": "2026-12-30T00:15:54.367983Z"
+    "passwordChangedAt": "2026-12-30T20:04:48.481931Z",
+    "createdAt": "2026-12-30T20:04:48.482897Z"
   },
   "errors": {}
 }
@@ -412,7 +412,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+            "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -420,23 +420,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
+                "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22260,
-                "uploadedAt": "2026-12-30T00:15:52.180880Z"
+                "sizeBytes": 20738,
+                "uploadedAt": "2026-12-30T20:04:46.104631Z"
               },
               {
-                "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
+                "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 20579,
-                "uploadedAt": "2026-12-30T00:15:52.236437Z"
+                "sizeBytes": 22217,
+                "uploadedAt": "2026-12-30T20:04:46.176056Z"
               }
             ]
           },
           {
-            "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
+            "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -444,18 +444,18 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c44d-a89f-7ff7-a18a-973806e40f7d",
+                "id": "01a2c88e-20d7-7d43-876e-f86b5a3da064",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 21688,
-                "uploadedAt": "2026-12-30T00:15:53.503933Z"
+                "sizeBytes": 22145,
+                "uploadedAt": "2026-12-30T20:04:47.447760Z"
               },
               {
-                "id": "01a2c44d-a8b5-7e72-97b1-6f3237eff80f",
+                "id": "01a2c88e-20eb-7e5e-afb9-aea3a5acc947",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22555,
-                "uploadedAt": "2026-12-30T00:15:53.525830Z"
+                "sizeBytes": 22673,
+                "uploadedAt": "2026-12-30T20:04:47.467824Z"
               }
             ]
           }

@@ -1,5 +1,6 @@
 package com.elmistr.backend.controllers
 
+import com.elmistr.backend.enums.SessionStatus
 import com.elmistr.backend.responses.BaseResponse
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RequestPart
@@ -23,13 +24,17 @@ import com.elmistr.backend.responses.CenterTeacherResponse
 import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.CenterStudentResponse
 import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.responses.AttendanceResponse
 import com.elmistr.backend.responses.CenterResponse
 import com.elmistr.backend.responses.PageResponse
+import com.elmistr.backend.responses.SeasonDetailsResponse
+import com.elmistr.backend.responses.SeasonResponse
 import com.elmistr.backend.responses.SessionDetailsResponse
 import com.elmistr.backend.responses.SessionResponse
 import com.elmistr.backend.responses.TeacherOption
 import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.CenterService
+import com.elmistr.backend.services.SessionFilter
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.security.access.prepost.PreAuthorize
@@ -76,16 +81,16 @@ class MyCenterController(private val centers: CenterService, private val people:
 		@RequestParam(defaultValue = "20") size: Int,
 	): BaseResponse<PageResponse<StudentResponse>> = ok(people.studentsOfTeacher(jwt.userId, id, page, size))
 
-	@Operation(summary = "List the sessions a teacher has at my center", description = "The latest first. Counts only the groups that meet at my center.")
-	@GetMapping("/teachers/{id}/sessions")
+	@Operation(summary = "List the seasons a teacher has at my center", description = "The latest first. Counts only the groups that meet at my center.")
+	@GetMapping("/teachers/{id}/seasons")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
-	fun teacherSessions(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<List<SessionResponse>> = ok(people.sessionsOfTeacher(jwt.userId, id))
+	fun teacherSeasons(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<List<SeasonResponse>> = ok(people.seasonsOfTeacher(jwt.userId, id))
 
-	@Operation(summary = "Get a teacher's session with its groups at my center")
-	@GetMapping("/teachers/{id}/sessions/{sessionId}")
+	@Operation(summary = "Get a teacher's season with its groups at my center")
+	@GetMapping("/teachers/{id}/seasons/{seasonId}")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
-	fun teacherSession(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable sessionId: UUID): BaseResponse<SessionDetailsResponse> =
-		ok(people.sessionOfTeacher(jwt.userId, id, sessionId))
+	fun teacherSeason(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable seasonId: UUID): BaseResponse<SeasonDetailsResponse> =
+		ok(people.seasonOfTeacher(jwt.userId, id, seasonId))
 
 	@Operation(
 		summary = "Get a teacher's group at my center with its students",
@@ -96,13 +101,43 @@ class MyCenterController(private val centers: CenterService, private val people:
 	fun teacherGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable groupId: UUID): BaseResponse<GroupDetailsResponse> =
 		ok(people.groupOfTeacher(jwt.userId, id, groupId))
 
+	@Operation(summary = "List a teacher's sessions at my center", description = "The lessons that were started, the latest first.")
+	@GetMapping("/teachers/{id}/sessions")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
+	fun teacherSessions(
+		@AuthenticationPrincipal jwt: Jwt,
+		@PathVariable id: UUID,
+		@RequestParam(required = false) seasonId: UUID?,
+		@RequestParam(required = false) groupId: UUID?,
+		@RequestParam(required = false) status: SessionStatus?,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+	): BaseResponse<PageResponse<SessionResponse>> = ok(people.sessionsOfTeacher(jwt.userId, id, SessionFilter(seasonId, groupId, status), page, size))
+
+	@Operation(summary = "Get a teacher's session at my center with the attendance of its students")
+	@GetMapping("/teachers/{id}/sessions/{sessionId}")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
+	fun teacherSession(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable sessionId: UUID): BaseResponse<SessionDetailsResponse> =
+		ok(people.sessionOfTeacher(jwt.userId, id, sessionId))
+
+	@Operation(summary = "Get the attendance of a student at my center", description = "Only sessions of groups that meet here, the latest first, with the totals.")
+	@GetMapping("/students/{kind}/{id}/attendance")
+	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
+	fun studentAttendance(
+		@AuthenticationPrincipal jwt: Jwt,
+		@PathVariable kind: StudentKind,
+		@PathVariable id: UUID,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+	): BaseResponse<AttendanceResponse> = ok(people.attendanceOfStudent(jwt.userId, kind, id, page, size))
+
 	@Operation(summary = "Get a student of my center", description = "Also someone who only comes for a group that meets here, with `ownStudent` false. Without contact details.")
 	@GetMapping("/students/{kind}/{id}")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
 	fun student(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: UUID): BaseResponse<CenterStudentResponse> =
 		ok(people.student(jwt.userId, kind, id))
 
-	@Operation(summary = "List the groups a student is in at my center", description = "With the teacher and session of each. The latest first, also in sessions that have ended.")
+	@Operation(summary = "List the groups a student is in at my center", description = "With the teacher and season of each. The latest first, also in seasons that have ended.")
 	@GetMapping("/students/{kind}/{id}/study-groups")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
 	fun studentGroups(@AuthenticationPrincipal jwt: Jwt, @PathVariable kind: StudentKind, @PathVariable id: UUID): BaseResponse<List<StudyGroupResponse>> =

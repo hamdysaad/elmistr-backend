@@ -16,6 +16,8 @@ enum class Permission {
 	/** The subjects and grades of a teacher. */
 	TEACHING_UPDATE,
 	CHILD_READ,
+	/** The seasons of any teacher or center, with their slots, groups and who is in them. */
+	SEASON_UPDATE,
 	/** Who learns with which teachers and at which centers. */
 	MEMBERSHIP_READ,
 	MEMBERSHIP_UPDATE,
@@ -61,7 +63,10 @@ enum class Permission {
 	MY_TEACHING_UPDATE,
 	MY_DOCUMENTS_READ,
 	MY_DOCUMENTS_UPDATE,
-	/** Only for teachers: their sessions with the groups, slots and students in them. */
+	/** Only for teachers: their seasons with the groups, slots and students in them. */
+	MY_SEASONS_READ,
+	MY_SEASONS_UPDATE,
+	/** Only for teachers: starting and ending sessions, with attendance. */
 	MY_SESSIONS_READ,
 	MY_SESSIONS_UPDATE,
 	MY_STUDENTS_READ,

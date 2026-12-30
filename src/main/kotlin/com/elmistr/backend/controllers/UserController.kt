@@ -1,6 +1,7 @@
 package com.elmistr.backend.controllers
 
 import com.elmistr.backend.enums.RoleName
+import com.elmistr.backend.enums.SessionStatus
 import com.elmistr.backend.enums.UserStatus
 import com.elmistr.backend.requests.CreateUserRequest
 import com.elmistr.backend.requests.RejectTeacherRequest
@@ -40,15 +41,20 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.responses.AttendanceResponse
 import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.MembershipsResponse
+import com.elmistr.backend.responses.SeasonDetailsResponse
+import com.elmistr.backend.responses.SeasonResponse
 import com.elmistr.backend.responses.SessionDetailsResponse
 import com.elmistr.backend.responses.SessionResponse
 import com.elmistr.backend.responses.StudentResponse
 import com.elmistr.backend.responses.StudyGroupResponse
+import com.elmistr.backend.services.GroupSessionService
 import com.elmistr.backend.services.MembershipService
 import com.elmistr.backend.services.TeachingGroupService
-import com.elmistr.backend.services.TeachingSessionService
+import com.elmistr.backend.services.SeasonService
+import com.elmistr.backend.services.SessionFilter
 import org.springframework.web.bind.annotation.DeleteMapping
 import java.util.UUID
 
@@ -62,8 +68,9 @@ class UserController(
 	private val teacherProfiles: TeacherProfileService,
 	private val placesAndPrices: PlacesAndPricesService,
 	private val memberships: MembershipService,
-	private val sessions: TeachingSessionService,
+	private val seasons: SeasonService,
 	private val groups: TeachingGroupService,
+	private val sessions: GroupSessionService,
 ) : BaseController() {
 
 	@Operation(summary = "Search users", description = "`search` matches part of the name, email or phone number. " +
@@ -113,22 +120,48 @@ class UserController(
 	@PreAuthorize("hasAuthority('USER_READ')")
 	fun placesAndPrices(@PathVariable id: UUID): BaseResponse<PlacesAndPricesResponse> = ok(placesAndPrices.get(id))
 
-	@Operation(summary = "List a teacher's sessions", description = "The latest first. Empty for someone who is not a teacher.")
-	@GetMapping("/{id}/sessions")
+	@Operation(summary = "List a teacher's seasons", description = "The latest first. Empty for someone who is not a teacher.")
+	@GetMapping("/{id}/seasons")
 	@PreAuthorize("hasAuthority('USER_READ')")
-	fun sessions(@PathVariable id: UUID): BaseResponse<List<SessionResponse>> = ok(sessions.listForAdmin(id))
+	fun seasons(@PathVariable id: UUID): BaseResponse<List<SeasonResponse>> = ok(seasons.listForAdmin(id))
 
-	@Operation(summary = "Get a teacher's session with its groups")
-	@GetMapping("/{id}/sessions/{sessionId}")
+	@Operation(summary = "Get a teacher's season with its groups")
+	@GetMapping("/{id}/seasons/{seasonId}")
 	@PreAuthorize("hasAuthority('USER_READ')")
-	fun session(@PathVariable id: UUID, @PathVariable sessionId: UUID): BaseResponse<SessionDetailsResponse> = ok(sessions.get(id, sessionId))
+	fun season(@PathVariable id: UUID, @PathVariable seasonId: UUID): BaseResponse<SeasonDetailsResponse> = ok(seasons.get(id, seasonId))
 
 	@Operation(summary = "Get a teacher's group with its students")
 	@GetMapping("/{id}/groups/{groupId}")
 	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
 	fun group(@PathVariable id: UUID, @PathVariable groupId: UUID): BaseResponse<GroupDetailsResponse> = ok(groups.get(id, groupId))
 
-	@Operation(summary = "List the groups a user is in", description = "With the teacher and session of each. The latest first, also in sessions that have ended.")
+	@Operation(summary = "List a teacher's sessions", description = "The lessons that were started, the latest first.")
+	@GetMapping("/{id}/sessions")
+	@PreAuthorize("hasAuthority('USER_READ')")
+	fun sessions(
+		@PathVariable id: UUID,
+		@RequestParam(required = false) seasonId: UUID?,
+		@RequestParam(required = false) groupId: UUID?,
+		@RequestParam(required = false) status: SessionStatus?,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+	): BaseResponse<PageResponse<SessionResponse>> = ok(sessions.listForAdmin(id, SessionFilter(seasonId, groupId, status), page, size))
+
+	@Operation(summary = "Get a teacher's session with the attendance of its students")
+	@GetMapping("/{id}/sessions/{sessionId}")
+	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
+	fun session(@PathVariable id: UUID, @PathVariable sessionId: UUID): BaseResponse<SessionDetailsResponse> = ok(sessions.get(id, sessionId))
+
+	@Operation(summary = "Get the attendance of a user who studies", description = "Their sessions with all teachers, the latest first, with the totals.")
+	@GetMapping("/{id}/attendance")
+	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
+	fun attendance(
+		@PathVariable id: UUID,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+	): BaseResponse<AttendanceResponse> = ok(sessions.ofStudent(StudentKind.USER, id, page, size, withNotes = true))
+
+	@Operation(summary = "List the groups a user is in", description = "With the teacher and season of each. The latest first, also in seasons that have ended.")
 	@GetMapping("/{id}/study-groups")
 	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
 	fun studyGroups(@PathVariable id: UUID): BaseResponse<List<StudyGroupResponse>> = ok(groups.ofStudent(StudentKind.USER, id))
@@ -227,12 +260,13 @@ class UserController(
 	fun removeCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable centerId: UUID): BaseResponse<Void> =
 		done { memberships.removeCenter(jwt.userId, StudentKind.USER, id, centerId) }
 
-	@Operation(summary = "List a teacher's students", description = "Users and children, in order of name.")
+	@Operation(summary = "List a teacher's students", description = "`search` matches part of the name. Users and children, in order of name.")
 	@GetMapping("/{id}/students")
 	@PreAuthorize("hasAuthority('MEMBERSHIP_READ')")
 	fun students(
 		@PathVariable id: UUID,
+		@RequestParam(required = false) search: String?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<StudentResponse>> = ok(memberships.studentsOfTeacher(id, page, size))
+	): BaseResponse<PageResponse<StudentResponse>> = ok(memberships.studentsOfTeacher(id, search, page, size))
 }

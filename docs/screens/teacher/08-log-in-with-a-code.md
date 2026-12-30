@@ -36,7 +36,7 @@ Content-Type: application/json
 
 {
   "phone": "+447700900101",
-  "code": "566969",
+  "code": "743229",
   "deviceName": "iPhone 17"
 }
 ```
@@ -52,7 +52,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-a48b-7b53-acb7-6306ee3a2f67",
+      "id": "01a2c88e-1cc3-7014-a958-f3c0c54bea3a",
       "firstName": "طارق",
       "lastName": "فؤاد",
       "fullName": "طارق فؤاد",
@@ -80,10 +80,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "TEACHER_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-30T00:15:52.524310Z",
+      "reviewRequestedAt": "2026-12-30T20:04:46.465799Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:52.457473Z",
-      "createdAt": "2026-12-30T00:15:52.459722Z"
+      "passwordChangedAt": "2026-12-30T20:04:46.400671Z",
+      "createdAt": "2026-12-30T20:04:46.403021Z"
     },
     "tokens": {
       "accessToken": "...",

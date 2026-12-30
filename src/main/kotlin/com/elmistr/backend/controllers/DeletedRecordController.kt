@@ -36,8 +36,8 @@ class DeletedRecordController(private val records: DeletedRecordService) : BaseC
 
 	@Operation(
 		summary = "Restore a deleted record",
-		description = "A child gets back their teachers and centers, but not their groups. A session comes back without its groups, which are restored one by one after it. " +
-			"The accounts of a center stay suspended. Refused while the session, center or grade it belongs to is deleted, or if its dates or time are taken.",
+		description = "A child gets back their teachers and centers, but not their groups. A season comes back without its groups, which are restored one by one after it. " +
+			"The accounts of a center stay suspended. Refused while the season, center or grade it belongs to is deleted, or if its dates or time are taken.",
 	)
 	@PostMapping("/{kind}/{id}/restore")
 	@PreAuthorize("hasAuthority('RECORD_RESTORE')")

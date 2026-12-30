@@ -18,8 +18,10 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.responses.AttendanceResponse
 import com.elmistr.backend.responses.MembershipsResponse
 import com.elmistr.backend.security.userId
+import com.elmistr.backend.services.GroupSessionService
 import com.elmistr.backend.services.MembershipService
 import com.elmistr.backend.services.TeachingGroupService
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -32,7 +34,12 @@ import java.util.UUID
 @Tag(name = "Children")
 @RestController
 @RequestMapping("/api/children")
-class ChildrenController(private val children: ChildService, private val memberships: MembershipService, private val groups: TeachingGroupService) : BaseController() {
+class ChildrenController(
+	private val children: ChildService,
+	private val memberships: MembershipService,
+	private val groups: TeachingGroupService,
+	private val sessions: GroupSessionService,
+) : BaseController() {
 
 	@Operation(summary = "List the children of all users", description = PAGING + " Sort by `name` or `createdAt`. Newest first by default.")
 	@GetMapping
@@ -49,10 +56,19 @@ class ChildrenController(private val children: ChildService, private val members
 	@PreAuthorize("hasAuthority('CHILD_READ')")
 	fun get(@PathVariable id: UUID): BaseResponse<ChildDetailsResponse> = ok(children.getForAdmin(id))
 
-	@Operation(summary = "List the groups a child is in", description = "With the teacher and session of each. The latest first, also in sessions that have ended.")
+	@Operation(summary = "List the groups a child is in", description = "With the teacher and season of each. The latest first, also in seasons that have ended.")
 	@GetMapping("/{id}/study-groups")
 	@PreAuthorize("hasAuthority('CHILD_READ') and hasAuthority('MEMBERSHIP_READ')")
 	fun studyGroups(@PathVariable id: UUID): BaseResponse<List<StudyGroupResponse>> = ok(groups.ofStudent(StudentKind.CHILD, id))
+
+	@Operation(summary = "Get the attendance of a child", description = "Their sessions with all teachers, the latest first, with the totals.")
+	@GetMapping("/{id}/attendance")
+	@PreAuthorize("hasAuthority('CHILD_READ') and hasAuthority('MEMBERSHIP_READ')")
+	fun attendance(
+		@PathVariable id: UUID,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+	): BaseResponse<AttendanceResponse> = ok(sessions.ofStudent(StudentKind.CHILD, id, page, size, withNotes = true))
 
 	@Operation(summary = "List the teachers and centers a child learns with")
 	@GetMapping("/{id}/memberships")

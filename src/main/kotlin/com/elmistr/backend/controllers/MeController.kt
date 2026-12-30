@@ -26,9 +26,12 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.*
 import java.util.Locale
+import java.util.UUID
 import com.elmistr.backend.responses.MembershipsResponse
 import com.elmistr.backend.responses.StudyGroupResponse
 import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.responses.AttendanceResponse
+import com.elmistr.backend.services.GroupSessionService
 import com.elmistr.backend.services.MembershipService
 import com.elmistr.backend.services.TeachingGroupService
 
@@ -42,6 +45,7 @@ class MeController(
 	private val refreshTokens: RefreshTokenService,
 	private val memberships: MembershipService,
 	private val groups: TeachingGroupService,
+	private val sessions: GroupSessionService,
 ) : BaseController() {
 	@Operation(summary = "Get my account")
 	@GetMapping
@@ -110,8 +114,18 @@ class MeController(
 	@PreAuthorize("hasAuthority('MY_MEMBERSHIPS_READ')")
 	fun memberships(@AuthenticationPrincipal jwt: Jwt): BaseResponse<MembershipsResponse> = ok(memberships.ofUser(jwt.userId))
 
-	@Operation(summary = "List the groups I am in", description = "With the teacher, session, lesson times and price of each. The latest first, also in sessions that have ended.")
+	@Operation(summary = "List the groups I am in", description = "With the teacher, season, lesson times and price of each. The latest first, also in seasons that have ended.")
 	@GetMapping("/study-groups")
 	@PreAuthorize("hasAuthority('MY_MEMBERSHIPS_READ')")
 	fun studyGroups(@AuthenticationPrincipal jwt: Jwt): BaseResponse<List<StudyGroupResponse>> = ok(groups.ofStudent(StudentKind.USER, jwt.userId))
+
+	@Operation(summary = "Get my attendance", description = "For a user who studies: the sessions with all teachers, the latest first, with the totals. With `teacherId`, only those with that teacher. The marks, behavior and report of a session show once the teacher has sent its report.")
+	@GetMapping("/attendance")
+	@PreAuthorize("hasAuthority('MY_MEMBERSHIPS_READ')")
+	fun attendance(
+		@AuthenticationPrincipal jwt: Jwt,
+		@RequestParam(required = false) teacherId: UUID?,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+	): BaseResponse<AttendanceResponse> = ok(sessions.ofStudent(StudentKind.USER, jwt.userId, page, size, withNotes = false, teacherId = teacherId))
 }

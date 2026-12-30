@@ -109,7 +109,7 @@ Content-Type: application/json
   "firstName": "Salma",
   "lastName": "Adel",
   "phone": "+201090000002",
-  "code": "532775",
+  "code": "612177",
   "password": "secret-2027",
   "acceptTerms": true,
   "deviceName": "iPhone 17"
@@ -127,7 +127,7 @@ Status 201: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-af1b-7b7c-8d05-63765e03c58a",
+      "id": "01a2c88e-2898-7b26-b688-02c34485268e",
       "firstName": "Salma",
       "lastName": "Adel",
       "fullName": "Salma Adel",
@@ -152,8 +152,8 @@ Status 201: `data` is [AuthResponse](#authresponse).
       "managedCenterId": null,
       "reviewRequestedAt": null,
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:55.162821Z",
-      "createdAt": "2026-12-30T00:15:55.163732Z"
+      "passwordChangedAt": "2026-12-30T20:04:49.431793Z",
+      "createdAt": "2026-12-30T20:04:49.432734Z"
     },
     "tokens": {
       "accessToken": "...",

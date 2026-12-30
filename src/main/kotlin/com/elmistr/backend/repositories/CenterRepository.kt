@@ -24,6 +24,7 @@ interface CenterRepository : BaseRepository<Center> {
 			union all select center_id from user_centers where center_id = :id
 			union all select cc.center_id from child_centers cc join children c on c.id = cc.child_id where cc.center_id = :id and c.deleted_at is null
 			union all select center_id from teaching_groups where center_id = :id and deleted_at is null
+			union all select center_id from seasons where center_id = :id and deleted_at is null
 		) uses
 		""",
 		nativeQuery = true,

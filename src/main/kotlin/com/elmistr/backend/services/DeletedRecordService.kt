@@ -6,14 +6,14 @@ import com.elmistr.backend.entities.Grade
 import com.elmistr.backend.entities.KeptEntity
 import com.elmistr.backend.entities.Subject
 import com.elmistr.backend.entities.TeachingGroup
-import com.elmistr.backend.entities.TeachingSession
+import com.elmistr.backend.entities.Season
 import com.elmistr.backend.enums.DeletedKind
 import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.exceptions.NotFoundException
 import com.elmistr.backend.repositories.CenterRepository
 import com.elmistr.backend.repositories.GradeRepository
-import com.elmistr.backend.repositories.TeachingSessionRepository
+import com.elmistr.backend.repositories.SeasonRepository
 import com.elmistr.backend.repositories.getId
 import com.elmistr.backend.repositories.getIdOrNull
 import com.elmistr.backend.responses.AuditPerson
@@ -38,8 +38,9 @@ import java.util.UUID
 class DeletedRecordService(
 	private val jdbc: JdbcClient,
 	private val entities: EntityManager,
-	private val sessions: TeachingSessionRepository,
-	private val sessionService: TeachingSessionService,
+	private val seasons: SeasonRepository,
+	private val seasonService: SeasonService,
+	private val slots: SlotService,
 	private val centers: CenterRepository,
 	private val grades: GradeRepository,
 	transaction: TransactionTemplate,
@@ -67,7 +68,7 @@ class DeletedRecordService(
 	fun restore(kind: DeletedKind, id: UUID) {
 		when (kind) {
 			DeletedKind.CHILD -> restoreChild(id)
-			DeletedKind.SESSION -> restoreSession(id)
+			DeletedKind.SEASON -> restoreSeason(id)
 			DeletedKind.GROUP -> restoreGroup(id)
 			DeletedKind.CENTER -> inTransaction { bringBack("centers", Center::class, id, ErrorCode.CENTER_NOT_FOUND) }
 			DeletedKind.GRADE -> inTransaction { bringBack("grades", Grade::class, id, ErrorCode.GRADE_NOT_FOUND) }
@@ -83,31 +84,52 @@ class DeletedRecordService(
 		requireGrade(child.grade)
 	}
 
-	private fun restoreSession(id: UUID) {
-		// Read before the transaction, where locking the teacher must come first.
-		val teacherId = idOf("teacher_id", "teaching_sessions", id).orNotFound(ErrorCode.SESSION_NOT_FOUND)
+	private fun restoreSeason(id: UUID) {
+		val owner = ownerOf(id)
 		inTransaction {
-			sessionService.lock(teacherId)
-			val session = bringBack("teaching_sessions", TeachingSession::class, id, ErrorCode.SESSION_NOT_FOUND)
-			val others = sessions.findByTeacherIdOrderByStartDateDesc(teacherId).filter { it !== session }
-			if (others.any { it.startDate <= session.endDate && session.startDate <= it.endDate }) throw ConflictException(ErrorCode.RESTORE_DATES_TAKEN)
+			lock(owner, owner.teacherId)
+			val season = bringBack("seasons", Season::class, id, ErrorCode.SEASON_NOT_FOUND)
+			if (seasonService.others(season).any { it.startDate <= season.endDate && season.startDate <= it.endDate }) {
+				throw ConflictException(ErrorCode.RESTORE_DATES_TAKEN)
+			}
 		}
 	}
 
+	private class SeasonOwner(val teacherId: UUID?, val centerId: UUID?)
+
+	/** Read before the transaction, where locking them must come first. */
+	private fun ownerOf(seasonId: UUID): SeasonOwner =
+		SeasonOwner(idOf("teacher_id", "seasons", seasonId), idOf("center_id", "seasons", seasonId))
+			.takeIf { it.teacherId != null || it.centerId != null }.orNotFound(ErrorCode.SEASON_NOT_FOUND)
+
+	private fun lock(owner: SeasonOwner, teacherId: UUID?) {
+		owner.centerId?.let(seasonService::lockCenter)
+		teacherId?.let(seasonService::lock)
+	}
+
 	private fun restoreGroup(id: UUID) {
-		val sessionId = idOf("session_id", "teaching_groups", id).orNotFound(ErrorCode.GROUP_NOT_FOUND)
-		val teacherId = idOf("teacher_id", "teaching_sessions", sessionId).orNotFound(ErrorCode.SESSION_NOT_FOUND)
+		val seasonId = idOf("season_id", "teaching_groups", id).orNotFound(ErrorCode.GROUP_NOT_FOUND)
+		val teacherId = idOf("teacher_id", "teaching_groups", id).orNotFound(ErrorCode.GROUP_NOT_FOUND)
+		val owner = ownerOf(seasonId)
 		inTransaction {
-			sessionService.lock(teacherId)
-			if (!sessions.existsById(sessionId)) throw ConflictException(ErrorCode.RESTORE_SESSION_FIRST)
+			lock(owner, teacherId)
+			if (!seasons.existsById(seasonId)) throw ConflictException(ErrorCode.RESTORE_SEASON_FIRST)
 			// Before the group is loaded, because its center would be missing.
 			idOf("center_id", "teaching_groups", id)?.let {
 				if (centers.findSharedByIdIn(setOf(it)).isEmpty()) throw ConflictException(ErrorCode.RESTORE_CENTER_FIRST)
 			}
 			val group = bringBack("teaching_groups", TeachingGroup::class, id, ErrorCode.GROUP_NOT_FOUND)
 			requireGrade(group.grade)
-			group.session.groups.find { other -> other !== group && other.slots.any { slot -> group.slots.any(slot::overlaps) } }
+			seasonService.findClash(group, group.slots, group.season.startDate, group.season.endDate)
 				?.let { throw ConflictException(ErrorCode.RESTORE_SLOT_TAKEN, it.name) }
+			// The free ones that took the place of its own.
+			val free = slots.free(group.season).toMutableList()
+			for (slot in group.slots) {
+				// A center can have others at the same time, for other teachers.
+				val replaced = if (owner.centerId == null) free.filter(slot::overlaps) else listOfNotNull(free.find(slot::sameTimeAs))
+				replaced.forEach(slots::remove)
+				free -= replaced.toSet()
+			}
 		}
 	}
 
@@ -129,16 +151,16 @@ class DeletedRecordService(
 
 	/** Every kind with the same columns. */
 	private fun query(kind: DeletedKind, catalogName: String): String {
-		fun columns(name: String, code: String = "''", owner: String? = null, session: String? = null) = """
+		fun columns(name: String, code: String = "''", owner: String? = null, season: String? = null) = """
 			select r.id as id, $name as name, $code as code, r.deleted_at as deleted_at, r.updated_by as updated_by,
 				${owner?.let { "$it.id" } ?: "null"} as owner_id, ${owner?.let(::fullName) ?: "null"} as owner,
-				${session?.let { "$it.start_date" } ?: "null"} as start_date, ${session?.let { "$it.end_date" } ?: "null"} as end_date
+				${season?.let { "$it.start_date" } ?: "null"} as start_date, ${season?.let { "$it.end_date" } ?: "null"} as end_date
 		"""
 		return when (kind) {
 			DeletedKind.CHILD -> "${columns(fullName("r"), owner = "o")} from children r join users o on o.id = r.user_id"
-			DeletedKind.SESSION -> "${columns("null", owner = "o", session = "r")} from teaching_sessions r join users o on o.id = r.teacher_id"
+			DeletedKind.SEASON -> "${columns("c.name", owner = "o", season = "r")} from seasons r left join users o on o.id = r.teacher_id left join centers c on c.id = r.center_id"
 			DeletedKind.GROUP ->
-				"${columns("r.name", owner = "o", session = "s")} from teaching_groups r join teaching_sessions s on s.id = r.session_id join users o on o.id = s.teacher_id"
+				"${columns("r.name", owner = "o", season = "s")} from teaching_groups r join seasons s on s.id = r.season_id join users o on o.id = r.teacher_id"
 			DeletedKind.CENTER -> "${columns("r.name")} from centers r"
 			DeletedKind.GRADE -> "${columns(catalogName, "r.code")} from grades r"
 			DeletedKind.SUBJECT -> "${columns(catalogName, "r.code")} from subjects r"

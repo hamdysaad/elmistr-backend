@@ -17,6 +17,7 @@ import com.elmistr.backend.repositories.TeachingGroupRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.GroupStudentsRequest
 import com.elmistr.backend.requests.NewStudentRequest
+import com.elmistr.backend.requests.StudentReference
 import com.elmistr.backend.requests.UpdateGroupStudentRequest
 import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.GroupStudentResponse
@@ -30,7 +31,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 
-/** Who is in a teacher's groups. A student is in at most one group of a session. */
+/** Who is in a teacher's groups. A student is in at most one group of each teacher in a season. */
 @Service
 class GroupStudentService(
 	private val groups: TeachingGroupRepository,
@@ -44,17 +45,21 @@ class GroupStudentService(
 	@param:Qualifier("applicationTaskExecutor") private val executor: TaskExecutor,
 ) : TransactionalService(transaction) {
 
-	/** Someone who is in another group of the session moves here, and keeps how they pay. */
+	/** Someone who is in another group of the season moves here, and keeps how they pay. */
 	fun replace(teacherId: UUID, groupId: UUID, request: GroupStudentsRequest): GroupDetailsResponse = inTransaction {
-		val group = groupService.findOpen(teacherId, groupId)
+		replace(groupService.findOpen(teacherId, groupId), request) { findOwn(teacherId, it.kind, it.id) }
+	}
+
+	/** [find] is for those who are not in it yet, and refuses anyone who may not be added. The teacher must be locked. */
+	fun replace(group: TeachingGroup, request: GroupStudentsRequest, find: (StudentReference) -> Student): GroupDetailsResponse {
 		val wanted = request.students.toSet()
 		group.students.removeIf { seat -> wanted.none { seat.isFor(it.kind, it.id) } }
 		for (student in wanted) if (group.students.none { it.isFor(student.kind, student.id) }) {
-			take(group, findOwn(teacherId, student.kind, student.id))
+			take(group, find(student))
 		}
 		requireSeats(group)
 		groups.flush()
-		groupService.details(group)
+		return groupService.details(group)
 	}
 
 	/**
@@ -93,11 +98,14 @@ class GroupStudentService(
 	}
 
 	fun update(teacherId: UUID, groupId: UUID, kind: StudentKind, id: UUID, request: UpdateGroupStudentRequest): GroupStudentResponse = inTransaction {
-		val group = groupService.findOpen(teacherId, groupId)
+		update(groupService.findOpen(teacherId, groupId), kind, id, request)
+	}
+
+	fun update(group: TeachingGroup, kind: StudentKind, id: UUID, request: UpdateGroupStudentRequest): GroupStudentResponse {
 		val seat = group.students.find { it.isFor(kind, id) }.orNotFound(ErrorCode.NOT_YOUR_STUDENT)
 		request.paysFor?.let { seat.paysFor = it }
 		request.paidInCash?.let { seat.paidInCash = it }
-		seat.toResponse(groupService.priceOf(group))
+		return seat.toResponse(groupService.priceOf(group))
 	}
 
 	/** They only leave the group, and stay a student of the teacher. */
@@ -123,7 +131,7 @@ class GroupStudentService(
 	private fun take(group: TeachingGroup, student: Student): GroupStudent {
 		val seat = GroupStudent(group, student as? User, student as? Child)
 		if (!groupService.fits(seat.studentGrade, group.grade)) throw ConflictException(ErrorCode.STUDENT_OTHER_GRADE)
-		for (other in group.session.groups) if (other !== group) {
+		for (other in group.season.groupsOf(group.teacher.requireId())) if (other !== group) {
 			val left = other.students.find { it.isFor(seat.kind, seat.studentId) } ?: continue
 			seat.paysFor = left.paysFor
 			seat.paidInCash = left.paidInCash

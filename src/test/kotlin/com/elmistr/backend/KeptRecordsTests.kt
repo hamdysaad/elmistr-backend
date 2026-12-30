@@ -45,17 +45,17 @@ class KeptRecordsTests {
 	private fun total(path: String, token: String = root) = api.call("GET", path, token = token).expect(200).body!!["totalItems"].asInt()
 
 	private inner class Lesson(val teacher: Person, val center: UUID, seats: Int = 5) {
-		val session: UUID
+		val season: UUID
 		val group: UUID
 
 		init {
 			api.call("PATCH", "/api/me/teacher/profile", mapOf("grades" to listOf("PREP_3")), teacher.token).expect(200)
 			api.call("PUT", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
 			val dates = mapOf("startDate" to "${LocalDate.now()}", "endDate" to "${LocalDate.now().plusDays(90)}")
-			session = api.call("POST", "/api/me/teacher/sessions", dates, teacher.token).id()
-			group = api.call("POST", "/api/me/teacher/sessions/$session/groups", mapOf(
+			season = api.call("POST", "/api/me/teacher/seasons", dates, teacher.token).id()
+			group = api.call("POST", "/api/me/teacher/seasons/$season/groups", mapOf(
 				"name" to "A", "grade" to "PREP_3", "place" to "CENTER", "seats" to seats,
-				"slots" to listOf(mapOf("day" to "SUNDAY", "startTime" to "17:00", "minutes" to 60), mapOf("day" to "MONDAY", "startTime" to "17:00", "minutes" to 60)),
+				"slotIds" to api.slotIds(season, listOf(mapOf("day" to "SUNDAY", "startTime" to "17:00", "minutes" to 60), mapOf("day" to "MONDAY", "startTime" to "17:00", "minutes" to 60)), teacher.token),
 			), teacher.token).id()
 		}
 
@@ -77,7 +77,7 @@ class KeptRecordsTests {
 		val deskToken = api.call("POST", "/api/auth/login", mapOf("identifier" to desk, "password" to ApiClient.PASSWORD)).expect(200).access
 		fun lists() = listOf(
 			total("/api/centers/$center/students"), total("/api/users/${teacher.id}/students"), total("/api/me/students", teacher.token), total("/api/me/students", deskToken),
-			total("/api/me/teacher/sessions/${lesson.session}/students", teacher.token), total("/api/me/children", parent.token),
+			total("/api/me/teacher/seasons/${lesson.season}/students", teacher.token), total("/api/me/children", parent.token),
 			api.call("GET", "/api/centers/$center", token = root).body!!["studentCount"].asInt(),
 			api.call("GET", "/api/me/center", token = deskToken).body!!["studentCount"].asInt(),
 			api.call("GET", "/api/me/teacher/groups/${lesson.group}", token = teacher.token).expect(200).body!!["students"].size(),
@@ -102,7 +102,7 @@ class KeptRecordsTests {
 	}
 
 	@Test
-	fun `deleted groups, sessions and centers stay with their slots and images`() {
+	fun `deleted groups, seasons and centers stay with their slots and images`() {
 		val center = api.createCenter("Kept center", root)
 		val lesson = Lesson(signIn("TEACHER"), center)
 		val teacher = lesson.teacher
@@ -112,19 +112,21 @@ class KeptRecordsTests {
 		db.update("insert into center_media (id, center_id, kind, storage_key, content_type, size_bytes, uploaded_at, created_at, updated_at) values (?, ?, 'IMAGE', 'kept', 'image/jpeg', 1, current_timestamp, current_timestamp, current_timestamp)", "${UUID.randomUUID()}", "$center")
 
 		api.call("DELETE", "/api/me/teacher/groups/${lesson.group}", token = teacher.token).expect(200)
-		assertEquals(0, api.call("GET", "/api/me/teacher/sessions/${lesson.session}", token = teacher.token).expect(200).body!!["groups"].size())
+		assertEquals(0, api.call("GET", "/api/me/teacher/seasons/${lesson.season}", token = teacher.token).expect(200).body!!["groups"].size())
 		// Its time is free again.
-		val again = mapOf("name" to "A", "grade" to "PREP_3", "place" to "CENTER", "seats" to 5, "slots" to listOf(mapOf("day" to "SUNDAY", "startTime" to "17:00", "minutes" to 60)))
+		val free = api.call("GET", "/api/me/teacher/seasons/${lesson.season}/slots", token = teacher.token).expect(200).body!!.values()
+		assertTrue(free.size == 2 && free.all { it["group"].isNull })
+		val again = mapOf("name" to "A", "grade" to "PREP_3", "place" to "CENTER", "seats" to 5, "slotIds" to listOf(free.first { it["day"].asString() == "SUNDAY" }["id"].asString()))
 		api.call("PUT", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
-		val second = api.call("POST", "/api/me/teacher/sessions/${lesson.session}/groups", again, teacher.token).id()
+		val second = api.call("POST", "/api/me/teacher/seasons/${lesson.season}/groups", again, teacher.token).id()
 		api.call("DELETE", "/api/me/teacher/groups/$second", token = teacher.token).expect(200)
 
-		api.call("DELETE", "/api/me/teacher/sessions/${lesson.session}", token = teacher.token).expect(200)
-		assertEquals(0, api.call("GET", "/api/me/teacher/sessions", token = teacher.token).expect(200).body!!.size())
-		api.call("GET", "/api/me/teacher/sessions/${lesson.session}", token = teacher.token).expect(404, "SESSION_NOT_FOUND")
+		api.call("DELETE", "/api/me/teacher/seasons/${lesson.season}", token = teacher.token).expect(200)
+		assertEquals(0, api.call("GET", "/api/me/teacher/seasons", token = teacher.token).expect(200).body!!.size())
+		api.call("GET", "/api/me/teacher/seasons/${lesson.season}", token = teacher.token).expect(404, "SEASON_NOT_FOUND")
 		// So are its dates.
 		val dates = mapOf("startDate" to "${LocalDate.now()}", "endDate" to "${LocalDate.now().plusDays(90)}")
-		api.call("POST", "/api/me/teacher/sessions", dates, teacher.token).expect(201)
+		api.call("POST", "/api/me/teacher/seasons", dates, teacher.token).expect(201)
 
 		api.call("DELETE", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
 		api.call("DELETE", "/api/centers/$center", token = root).expect(200)
@@ -134,7 +136,7 @@ class KeptRecordsTests {
 		api.call("PUT", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(404, "CENTER_NOT_FOUND")
 		api.createCenterAccount(center, Unique.email(), root).expect(404, "CENTER_NOT_FOUND")
 
-		assertEquals(listOf(teacher.id, teacher.id), listOf(deletedBy("teaching_groups", lesson.group), deletedBy("teaching_sessions", lesson.session)))
+		assertEquals(listOf(teacher.id, teacher.id), listOf(deletedBy("teaching_groups", lesson.group), deletedBy("seasons", lesson.season)))
 		assertTrue(deletedBy("centers", center) != null)
 		assertEquals(listOf(2, 1), listOf(count("group_slots where group_id = ?", lesson.group), count("center_media where center_id = ?", center)))
 	}
@@ -200,39 +202,43 @@ class KeptRecordsTests {
 	}
 
 	@Test
-	fun `a session, its group and their center are restored in that order`() {
+	fun `a season, its group and their center are restored in that order`() {
 		val center = api.createCenter("Restore center", root)
 		val desk = api.createCenterAccount(center, Unique.email(), root).expect(201).userId
 		val lesson = Lesson(signIn("TEACHER"), center)
 		val teacher = lesson.teacher
 		fun own(method: String, path: String, body: Any? = null) = api.call(method, "/api/me/teacher/$path", body, teacher.token)
 		own("DELETE", "groups/${lesson.group}").expect(200)
-		own("DELETE", "sessions/${lesson.session}").expect(200)
+		own("DELETE", "seasons/${lesson.season}").expect(200)
 		api.call("DELETE", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
 		api.call("DELETE", "/api/centers/$center", token = root).expect(200)
 		val group = deleted("GROUP").single { it["id"].uuid() == lesson.group }
 		assertEquals(listOf("A", "Test User", "${LocalDate.now()}"), listOf(group["name"], group["owner"]["fullName"], group["startDate"]).map { it.asString() })
-		assertTrue(deleted("SESSION", "test user").single { it["id"].uuid() == lesson.session }["name"].isNull)
+		assertTrue(deleted("SEASON", "test user").single { it["id"].uuid() == lesson.season }["name"].isNull)
 
-		restore("GROUP", lesson.group).expect(409, "RESTORE_SESSION_FIRST")
+		restore("GROUP", lesson.group).expect(409, "RESTORE_SEASON_FIRST")
 		val dates = mapOf("startDate" to "${LocalDate.now()}", "endDate" to "${LocalDate.now().plusDays(9)}")
-		val other = own("POST", "sessions", dates).id()
-		restore("SESSION", lesson.session).expect(409, "RESTORE_DATES_TAKEN")
-		own("DELETE", "sessions/$other").expect(200)
-		restore("SESSION", lesson.session).expect(200)
+		val other = own("POST", "seasons", dates).id()
+		restore("SEASON", lesson.season).expect(409, "RESTORE_DATES_TAKEN")
+		own("DELETE", "seasons/$other").expect(200)
+		restore("SEASON", lesson.season).expect(200)
 		restore("GROUP", lesson.group).expect(409, "RESTORE_CENTER_FIRST")
 		restore("CENTER", center).expect(200)
 		val accounts = api.call("GET", "/api/centers/$center/accounts", token = root).expect(200).body!!
 		assertEquals(listOf("$desk", "SUSPENDED"), listOf("id", "status").map { accounts[0][it].asString() })
 
 		api.call("PUT", "/api/centers/$center/teachers/${teacher.id}", token = root).expect(200)
-		val sameTime = mapOf("name" to "B", "grade" to "PREP_3", "place" to "CENTER", "seats" to 5, "slots" to listOf(mapOf("day" to "MONDAY", "startTime" to "17:30", "minutes" to 60)))
-		val busy = own("POST", "sessions/${lesson.session}/groups", sameTime).id()
+		val monday = own("GET", "seasons/${lesson.season}/slots").expect(200).body!!.values().first { it["day"].asString() == "MONDAY" }["id"].asString()
+		own("PUT", "slots/$monday", mapOf("day" to "MONDAY", "startTime" to "17:30", "minutes" to 60)).expect(200)
+		val sameTime = mapOf("name" to "B", "grade" to "PREP_3", "place" to "CENTER", "seats" to 5, "slotIds" to listOf(monday))
+		val busy = own("POST", "seasons/${lesson.season}/groups", sameTime).id()
 		assertEquals("B now has a lesson at the same time, so this group cannot be restored", restore("GROUP", lesson.group).expect(409, "RESTORE_SLOT_TAKEN").body!!["message"].asString())
 		own("DELETE", "groups/$busy").expect(200)
 		restore("GROUP", lesson.group).expect(200)
 		val back = own("GET", "groups/${lesson.group}").expect(200).body!!["group"]
 		assertEquals(listOf(2, "Restore center"), listOf(back["slots"].size(), back["center"]["name"].asString()))
+		// The free slots that took their place are gone.
+		assertTrue(own("GET", "seasons/${lesson.season}/slots").expect(200).body!!.values().let { all -> all.size == 2 && all.all { it["group"]["name"].asString() == "A" } })
 	}
 
 	@Test
@@ -243,7 +249,7 @@ class KeptRecordsTests {
 			restore("CENTER", UNKNOWN, token).expect(403)
 		}
 		restore("CENTER", UNKNOWN).expect(404, "CENTER_NOT_FOUND")
-		restore("SESSION", UNKNOWN).expect(404, "SESSION_NOT_FOUND")
+		restore("SEASON", UNKNOWN).expect(404, "SEASON_NOT_FOUND")
 		restore("GROUP", UNKNOWN).expect(404, "GROUP_NOT_FOUND")
 		api.call("GET", "/api/deleted/USER", token = root).expect(400)
 		for (kind in listOf("CENTER", "SUBJECT")) deleted(kind)

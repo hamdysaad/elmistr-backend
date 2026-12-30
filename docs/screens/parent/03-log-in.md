@@ -69,7 +69,7 @@ Status 200: `data` is [MobileAuthResponse](#mobileauthresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-a798-73fb-881f-b66051257889",
+      "id": "01a2c88e-1fcf-7d0a-ac3a-43619936e4ad",
       "firstName": "Nadia",
       "lastName": "Kamel",
       "fullName": "Nadia Kamel",
@@ -207,7 +207,7 @@ Content-Type: application/json
 
 {
   "phone": "+447700900108",
-  "code": "796188",
+  "code": "316069",
   "deviceName": "iPhone 17"
 }
 ```
@@ -223,7 +223,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-a798-73fb-881f-b66051257889",
+      "id": "01a2c88e-1fcf-7d0a-ac3a-43619936e4ad",
       "firstName": "Nadia",
       "lastName": "Kamel",
       "fullName": "Nadia Kamel",
@@ -248,8 +248,8 @@ Status 200: `data` is [AuthResponse](#authresponse).
       "managedCenterId": null,
       "reviewRequestedAt": null,
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:53.238040Z",
-      "createdAt": "2026-12-30T00:15:53.240262Z"
+      "passwordChangedAt": "2026-12-30T20:04:47.182043Z",
+      "createdAt": "2026-12-30T20:04:47.183827Z"
     },
     "tokens": {
       "accessToken": "...",

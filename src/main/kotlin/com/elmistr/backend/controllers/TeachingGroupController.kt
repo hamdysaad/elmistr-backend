@@ -34,34 +34,34 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.Locale
 import java.util.UUID
 
-@Tag(name = "Teaching groups", description = "The groups in a teacher's own sessions. Add one with `POST /api/me/teacher/sessions/{id}/groups`.")
+@Tag(name = "Teaching groups", description = "The groups of a teacher. Those in the season of a center can only be read. Add one with `POST /api/me/teacher/seasons/{id}/groups`.")
 @RestController
 @RequestMapping("/api/me/teacher/groups")
 class TeachingGroupController(private val groups: TeachingGroupService, private val students: GroupStudentService) : BaseController() {
 
 	@Operation(summary = "Get a group with its students")
 	@GetMapping("/{id}")
-	@PreAuthorize("hasAuthority('MY_SESSIONS_READ')")
+	@PreAuthorize("hasAuthority('MY_SEASONS_READ')")
 	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<GroupDetailsResponse> = ok(groups.get(jwt.userId, id))
 
-	@Operation(summary = "Update a group", description = "Fields left out are not changed. When `slots` is sent, it replaces all of them.")
+	@Operation(summary = "Update a group", description = "Fields left out are not changed. When `slotIds` is sent, it replaces all of them, and slots left out are free again.")
 	@PatchMapping("/{id}")
-	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_SEASONS_UPDATE')")
 	fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: UpdateGroupRequest): BaseResponse<GroupResponse> =
 		ok(groups.update(jwt.userId, id, request))
 
-	@Operation(summary = "Delete a group without students")
+	@Operation(summary = "Delete a group without students", description = "Its slots are free again. Refused when it already had a session.")
 	@DeleteMapping("/{id}")
-	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_SEASONS_UPDATE')")
 	fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<Void> = done { groups.delete(jwt.userId, id) }
 
 	@Operation(
 		summary = "Save who is in a group",
-		description = "Send everyone: a student left out leaves the group. Choose from `GET /api/me/teacher/sessions/{id}/students`. " +
-			"A student is in one group of a session, so someone from another group moves here and keeps how they pay.",
+		description = "Send everyone: a student left out leaves the group. Choose from `GET /api/me/teacher/seasons/{id}/students`. " +
+			"A student is in one group of a season, so someone from another group moves here and keeps how they pay.",
 	)
 	@PutMapping("/{id}/students")
-	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_SEASONS_UPDATE')")
 	fun replaceStudents(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: GroupStudentsRequest): BaseResponse<GroupDetailsResponse> =
 		ok(students.replace(jwt.userId, id, request))
 
@@ -72,14 +72,14 @@ class TeachingGroupController(private val groups: TeachingGroupService, private 
 	)
 	@PostMapping("/{id}/students")
 	@ResponseStatus(HttpStatus.CREATED)
-	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_SEASONS_UPDATE')")
 	fun addStudent(
 		@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: NewStudentRequest, @Parameter(hidden = true) locale: Locale,
 	): BaseResponse<NewStudentResponse> = ok(students.add(jwt.userId, id, request, locale.language))
 
 	@Operation(summary = "Change how a student pays", description = "Fields left out are not changed.")
 	@PatchMapping("/{id}/students/{kind}/{studentId}")
-	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_SEASONS_UPDATE')")
 	fun updateStudent(
 		@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable kind: StudentKind, @PathVariable studentId: UUID,
 		@Valid @RequestBody request: UpdateGroupStudentRequest,
@@ -87,7 +87,7 @@ class TeachingGroupController(private val groups: TeachingGroupService, private 
 
 	@Operation(summary = "Remove a student from a group", description = "They stay a student of the teacher.")
 	@DeleteMapping("/{id}/students/{kind}/{studentId}")
-	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	@PreAuthorize("hasAuthority('MY_SEASONS_UPDATE')")
 	fun removeStudent(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable kind: StudentKind, @PathVariable studentId: UUID): BaseResponse<Void> =
 		done { students.remove(jwt.userId, id, kind, studentId) }
 }

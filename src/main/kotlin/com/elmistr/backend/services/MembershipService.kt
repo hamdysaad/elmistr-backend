@@ -1,7 +1,7 @@
 package com.elmistr.backend.services
 
 import com.elmistr.backend.entities.Student
-import com.elmistr.backend.entities.TeachingSession
+import com.elmistr.backend.entities.Season
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.UserStatus
@@ -65,12 +65,12 @@ class MembershipService(
 		student.touch()
 	}
 
-	/** Also takes them out of the groups of that teacher, except in sessions that have ended. The records of the groups stay. */
+	/** Also takes them out of the groups of that teacher, except in seasons that have ended. The records of the groups stay. */
 	fun removeTeacher(actorId: UUID, kind: StudentKind, studentId: UUID, teacherId: UUID) {
 		val student = lock(actorId, kind, studentId)
 		if (!student.teachers.removeIf { it.id == teacherId }) return
 		student.touch()
-		val today = TeachingSession.today()
+		val today = Season.today()
 		groupStudents.deleteAll(
 			if (kind == StudentKind.USER) groupStudents.findOpenOfUser(studentId, teacherId, today) else groupStudents.findOpenOfChild(studentId, teacherId, today),
 		)
@@ -85,24 +85,27 @@ class MembershipService(
 		student.touch()
 	}
 
+	/** Also takes them out of the groups in the center's own seasons, except in those that have ended. */
 	fun removeCenter(actorId: UUID, kind: StudentKind, studentId: UUID, centerId: UUID) {
 		val student = lock(actorId, kind, studentId)
-		if (student.studyCenters.removeIf { it.id == centerId }) student.touch()
+		if (!student.studyCenters.removeIf { it.id == centerId }) return
+		student.touch()
+		groupStudents.deleteAll(groupStudents.findOpenOfCenter(studentId, centerId, Season.today()))
 	}
 
 	@Transactional(readOnly = true)
-	fun studentsOfTeacher(id: UUID, page: Int, size: Int): PageResponse<StudentResponse> {
+	fun studentsOfTeacher(id: UUID, search: String?, page: Int, size: Int): PageResponse<StudentResponse> {
 		if (!users.existsById(id)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
-		return students("teachers", "teacher_id", id, page, size)
+		return students("teachers", "teacher_id", id, page, size, search)
 	}
 
 	@Transactional(readOnly = true)
-	fun studentsOfCenter(id: UUID, page: Int, size: Int): PageResponse<StudentResponse> {
+	fun studentsOfCenter(id: UUID, search: String?, page: Int, size: Int): PageResponse<StudentResponse> {
 		if (!centers.existsById(id)) throw NotFoundException(ErrorCode.CENTER_NOT_FOUND)
-		return students("centers", "center_id", id, page, size)
+		return students("centers", "center_id", id, page, size, search)
 	}
 
-	/** Its own, and those in groups that meet there until their session ends. With [teacherId], only the ones of that teacher. */
+	/** Its own, and those in groups that meet there until their season ends. With [teacherId], only the ones of that teacher. */
 	@Transactional(readOnly = true)
 	fun studentsAtCenter(id: UUID, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: UUID? = null): PageResponse<StudentResponse> =
 		students("centers", "center_id", id, page, size, search, sort, teacherId, withGroups = true)
@@ -145,8 +148,8 @@ class MembershipService(
 		fun inGroups(kind: String) = if (!withGroups) "" else """
 			union all
 			select gs.${kind}_id, 0 from group_students gs
-			join teaching_groups g on g.id = gs.group_id join teaching_sessions ts on ts.id = g.session_id
-			where g.center_id = :id and gs.left_at is null and ts.end_date >= :today and gs.${kind}_id is not null ${if (teacherId == null) "" else "and ts.teacher_id = :teacher"}
+			join teaching_groups g on g.id = gs.group_id join seasons ts on ts.id = g.season_id
+			where g.center_id = :id and gs.left_at is null and ts.end_date >= :today and gs.${kind}_id is not null ${if (teacherId == null) "" else "and g.teacher_id = :teacher"}
 		"""
 		// Everyone once, also when they are in several groups.
 		fun members(kind: String) = """
@@ -164,7 +167,7 @@ class MembershipService(
 			) s where locate(:search, lower(name)) > 0
 		"""
 		val text = search.orEmpty().trim().lowercase()
-		val params = mapOf("id" to id.toString(), "search" to text, "today" to TeachingSession.today()) + (teacherId?.let { mapOf("teacher" to it.toString()) } ?: emptyMap())
+		val params = mapOf("id" to id.toString(), "search" to text, "today" to Season.today()) + (teacherId?.let { mapOf("teacher" to it.toString()) } ?: emptyMap())
 		val total = jdbc.sql("select count(*) $matching").params(params).query(Long::class.java).single()
 		val found = jdbc.sql("select * $matching order by $order limit :size offset :offset")
 			.params(params).param("size", size).param("offset", pageable.offset).query { row, _ ->

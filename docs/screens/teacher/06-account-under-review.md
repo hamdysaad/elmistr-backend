@@ -2,7 +2,7 @@
 
 Teacher app, design screen 1.7. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-Shown while `reviewRequestedAt` is set. The teacher may open the app and prepare sessions, but cannot add new students yet.
+Shown while `reviewRequestedAt` is set. The teacher may open the app and prepare seasons, but cannot add new students yet.
 
 ## Calls
 
@@ -38,7 +38,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+    "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -67,10 +67,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
+    "reviewRequestedAt": "2026-12-30T20:04:46.340697Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
-    "createdAt": "2026-12-30T00:15:52.296349Z"
+    "passwordChangedAt": "2026-12-30T20:04:46.232546Z",
+    "createdAt": "2026-12-30T20:04:46.234563Z"
   },
   "errors": {}
 }

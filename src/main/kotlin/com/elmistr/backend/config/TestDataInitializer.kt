@@ -1,12 +1,15 @@
 package com.elmistr.backend.config
 
 import com.elmistr.backend.entities.Center
+import com.elmistr.backend.entities.GroupSession
 import com.elmistr.backend.entities.GroupSlot
 import com.elmistr.backend.entities.GroupStudent
 import com.elmistr.backend.entities.Student
 import com.elmistr.backend.entities.TeachingGroup
-import com.elmistr.backend.entities.TeachingSession
+import com.elmistr.backend.entities.Season
 import com.elmistr.backend.entities.User
+import com.elmistr.backend.enums.Attendance
+import com.elmistr.backend.enums.Behavior
 import com.elmistr.backend.enums.BookingLength
 import com.elmistr.backend.enums.Relation
 import com.elmistr.backend.enums.RoleName
@@ -16,11 +19,11 @@ import com.elmistr.backend.enums.TeachingPlace
 import com.elmistr.backend.enums.UserStatus
 import com.elmistr.backend.repositories.CenterRepository
 import com.elmistr.backend.repositories.TeachingGroupRepository
-import com.elmistr.backend.repositories.TeachingSessionRepository
+import com.elmistr.backend.repositories.SeasonRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.CreateChildRequest
 import com.elmistr.backend.requests.CreateGroupRequest
-import com.elmistr.backend.requests.CreateSessionRequest
+import com.elmistr.backend.requests.CreateSeasonRequest
 import com.elmistr.backend.requests.GroupStudentsRequest
 import com.elmistr.backend.requests.NewStudentRequest
 import com.elmistr.backend.requests.PlaceRequest
@@ -37,7 +40,7 @@ import com.elmistr.backend.services.PlacesAndPricesService
 import com.elmistr.backend.services.TeacherProfileService
 import com.elmistr.backend.services.TeacherReviewService
 import com.elmistr.backend.services.TeachingGroupService
-import com.elmistr.backend.services.TeachingSessionService
+import com.elmistr.backend.services.SeasonService
 import com.elmistr.backend.services.UserService
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
@@ -55,15 +58,23 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import javax.imageio.ImageIO
 import com.elmistr.backend.enums.CenterMediaKind
 import com.elmistr.backend.enums.StudentKind
+import com.elmistr.backend.exceptions.ApiException
 import com.elmistr.backend.repositories.CenterMediaRepository
 import com.elmistr.backend.repositories.ChildRepository
+import com.elmistr.backend.repositories.GroupSessionRepository
+import com.elmistr.backend.requests.CreateCenterGroupRequest
+import com.elmistr.backend.requests.CreateSlotsRequest
+import com.elmistr.backend.responses.toResponse
 import com.elmistr.backend.services.CenterService
 import com.elmistr.backend.services.CenterMediaService
+import com.elmistr.backend.services.CenterSeasonService
 import com.elmistr.backend.services.MembershipService
+import com.elmistr.backend.services.SlotService
 import org.springframework.core.io.ByteArrayResource
 import java.util.UUID
 
@@ -92,11 +103,14 @@ class TestDataInitializer(
 	private val centerService: CenterService,
 	private val childRepository: ChildRepository,
 	private val memberships: MembershipService,
-	private val sessionRepository: TeachingSessionRepository,
+	private val seasonRepository: SeasonRepository,
 	private val groupRepository: TeachingGroupRepository,
-	private val sessions: TeachingSessionService,
+	private val seasons: SeasonService,
 	private val groups: TeachingGroupService,
 	private val groupStudents: GroupStudentService,
+	private val sessionRepository: GroupSessionRepository,
+	private val centerSeasons: CenterSeasonService,
+	private val slotService: SlotService,
 	private val transaction: TransactionTemplate,
 ) : ApplicationRunner {
 	private val log = LoggerFactory.getLogger(javaClass)
@@ -108,6 +122,21 @@ class TestDataInitializer(
 		if (users.findByPhone(BUSY_PHONE) == null) {
 			transaction.executeWithoutResult { manySlots() }
 			log.info("Created the test groups with many slots")
+		}
+		val desk = users.findByEmail("center1@example.com")?.takeIf { it.managedCenterId != null }
+		if (desk != null && seasonRepository.findByCenterIdOrderByStartDateDesc(checkNotNull(desk.managedCenterId)).isEmpty()) {
+			centerSeason(desk)
+			log.info("Created the test season of a center")
+		}
+		val secondDesk = users.findByEmail("center2@example.com")?.takeIf { it.managedCenterId != null }
+		if (secondDesk != null && seasonRepository.findByCenterIdOrderByStartDateDesc(checkNotNull(secondDesk.managedCenterId)).isEmpty()) {
+			secondCenterSeason(secondDesk)
+			desk?.let(::freeSlots)
+			log.info("Created the test season of the second center, and free slots")
+		}
+		if (sessionRepository.count() == 0L) {
+			transaction.executeWithoutResult { heldSessions() }
+			log.info("Created the test sessions with attendance")
 		}
 	}
 
@@ -205,16 +234,16 @@ class TestDataInitializer(
 	}
 
 	/**
-	 * Sessions with groups: one that has ended, those going on now, and one that is still empty. Some students were added by
+	 * Seasons with groups: one that has ended, those going on now, and one that is still empty. Some students were added by
 	 * their teacher, so their parents are invited but have not signed up. Dates are around the day this runs.
 	 */
 	private fun teaching() {
-		val today = TeachingSession.today()
+		val today = Season.today()
 		val nile = centers.findAll().find { it.name == "Nile Learning Center" }
 		val nour = centers.findAll().find { it.name == "سنتر النور" }
 		val nextMonday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
 
-		session(1, today.minusMonths(3), today.plusMonths(5)) {
+		season(1, today.minusMonths(3), today.plusMonths(5)) {
 			group("Prep 3 A", "PREP_3", TeachingPlace.CENTER, nile, 12, weekly(DayOfWeek.SATURDAY, 17), weekly(DayOfWeek.TUESDAY, 17)) {
 				assign("parent1", "Ziad", BookingLength.TERM, paid = true)
 				invite("Omar", "Sayed", INVITED_PHONE, BookingLength.ONE_SESSION, paid = false)
@@ -227,7 +256,7 @@ class TestDataInitializer(
 		}
 		ended(1, today.minusMonths(15), today.minusMonths(6), "Prep 2 A", "PREP_2", nile, "parent1", "Ziad")
 
-		session(2, today.minusMonths(2), today.plusMonths(6)) {
+		season(2, today.minusMonths(2), today.plusMonths(6)) {
 			group("خامسة ابتدائي", "PRIMARY_5", TeachingPlace.TEACHER_HOME, null, 6, weekly(DayOfWeek.SUNDAY, 15)) {
 				assign("parent1", "Malak", BookingLength.ONE_SESSION, paid = false)
 			}
@@ -236,7 +265,7 @@ class TestDataInitializer(
 			}
 		}
 
-		session(3, today.minusMonths(1), today.plusMonths(7)) {
+		season(3, today.minusMonths(1), today.plusMonths(7)) {
 			group("Secondary 3 English", "SEC_3", TeachingPlace.CENTER, nile, 20, weekly(DayOfWeek.FRIDAY, 18, 120)) {
 				assign("parent3", "Adam", BookingLength.FULL_YEAR, paid = true)
 				assign("student1", null, BookingLength.ONE_SESSION, paid = false)
@@ -244,7 +273,7 @@ class TestDataInitializer(
 		}
 
 		// Ziad is also in a group of teacher 1: a student can be in one of each teacher.
-		session(9, today.minusMonths(3), today.plusMonths(5)) {
+		season(9, today.minusMonths(3), today.plusMonths(5)) {
 			group("Prep 3 Maths", "PREP_3", TeachingPlace.CENTER, nour, 15, weekly(DayOfWeek.MONDAY, 18)) {
 				assign("parent1", "Ziad", BookingLength.SEVERAL_SESSIONS, paid = false)
 			}
@@ -252,14 +281,14 @@ class TestDataInitializer(
 				invite("Mariam", "Ashraf", "+447700900143", BookingLength.ONE_SESSION, paid = false)
 			}
 		}
-		if (hasSession(9)) sessions.create(checkNotNull(activeTeacher(9)), CreateSessionRequest(today.plusMonths(6), today.plusMonths(14)))
+		if (hasSeason(9)) seasons.create(checkNotNull(activeTeacher(9)), CreateSeasonRequest(today.plusMonths(6), today.plusMonths(14)))
 	}
 
-	/** Groups with many slots, added to the sessions going on now. What is already there stays as it is. */
+	/** Groups with many slots, added to the seasons going on now. What is already there stays as it is. */
 	private fun manySlots() {
 		val nile = centers.findAll().find { it.name == "Nile Learning Center" }
 		val nour = centers.findAll().find { it.name == "سنتر النور" }
-		val nextFriday = TeachingSession.today().with(TemporalAdjusters.next(DayOfWeek.FRIDAY))
+		val nextFriday = Season.today().with(TemporalAdjusters.next(DayOfWeek.FRIDAY))
 
 		addTo(1) {
 			val twiceADay = DayOfWeek.entries.flatMap { listOf(weekly(it, 10), weekly(it, 13)) }
@@ -288,37 +317,147 @@ class TestDataInitializer(
 		}
 	}
 
-	private fun addTo(teacher: Int, groups: SessionPlan.() -> Unit) {
-		val id = activeTeacher(teacher) ?: return
-		val today = TeachingSession.today()
-		val now = sessionRepository.findByTeacherIdOrderByStartDateDesc(id).find { today in it.startDate..it.endDate } ?: return
-		SessionPlan(id, now.requireId()).groups()
+	/** The lessons of the last two weeks in the groups with students. Saved directly, because a teacher can only start one of today. */
+	private fun heldSessions() {
+		val today = Season.today()
+		var turn = 0
+		for (teacherId in listOf(1, 2, 3, 9).mapNotNull(::activeTeacher)) {
+			val taught = groupRepository.findOfTeacherBetween(teacherId, today, today).filter { it.students.isNotEmpty() }
+			for (daysAgo in 14L downTo 1L) for (group in taught) {
+				val date = today.minusDays(daysAgo)
+				if (date < group.season.startDate) continue
+				val price = groups.priceOf(group)
+				for (slot in group.slots.filter { it.onlyOn == date || (it.onlyOn == null && it.weekday == date.dayOfWeek) }) {
+					val start = date.atTime(slot.startMinute / 60, slot.startMinute % 60).atZone(ZoneId.of("Africa/Cairo")).toInstant()
+					val session = GroupSession(group, date, slot.startMinute, slot.minutes, start, endedAt = start.plusSeconds(slot.minutes * 60L))
+					for (seat in group.students) {
+						val student = session.add(seat, seat.toResponse(price).pricePerSession)
+						turn++
+						student.attendance = if (turn % 7 == 0) Attendance.ABSENT else if (turn % 5 == 0) Attendance.LATE else Attendance.PRESENT
+						if (turn % 14 == 0) student.note = "Ill, the parent called"
+						if (student.attendance != Attendance.ABSENT) {
+							student.mark = 5 + turn % 6
+							student.behavior = if (turn % 11 == 0) Behavior.NEEDS_CARE else if (turn % 3 == 0) Behavior.GOOD else Behavior.GREAT
+							if (turn % 4 == 0) student.parentNote = "Worked well today. Please practice the steps at home."
+						}
+					}
+					session.quizTitle = "Short quiz"
+					session.topic = "Revision of the last lesson"
+					session.homework = "Workbook, the next two pages"
+					session.homeworkDue = date.plusDays(7)
+					session.reportSentAt = session.endedAt
+					sessionRepository.save(session)
+				}
+			}
+		}
 	}
 
-	private fun hasSession(number: Int) = activeTeacher(number)?.let { sessionRepository.findByTeacherIdOrderByStartDateDesc(it).size == 1 } == true
-
-	/** Skipped for a teacher who already has sessions, so nothing that someone made is touched. */
-	private fun session(teacher: Int, start: LocalDate, end: LocalDate, groups: SessionPlan.() -> Unit) {
-		val id = activeTeacher(teacher) ?: return
-		if (sessionRepository.findByTeacherIdOrderByStartDateDesc(id).isNotEmpty()) return
-		SessionPlan(id, sessions.create(id, CreateSessionRequest(start, end)).id).groups()
+	private fun centerSeason(desk: User) {
+		val today = Season.today()
+		CenterPlan(desk, today.minusMonths(2), today.plusMonths(6)).apply {
+			group(9, "Nile Prep 3 Maths", "PREP_3", 12, DayOfWeek.SUNDAY, DayOfWeek.WEDNESDAY, students = listOf("parent1" to "Ziad"))
+			group(3, "Nile Secondary 3 Speaking", "SEC_3", 12, DayOfWeek.TUESDAY, students = listOf("parent3" to "Adam", "student1" to null))
+		}
+		addFreeSlots(1, weekly(DayOfWeek.SUNDAY, 8), weekly(DayOfWeek.THURSDAY, 8))
 	}
 
-	private inner class SessionPlan(val teacherId: UUID, val sessionId: UUID) {
+	private fun secondCenterSeason(desk: User) {
+		val today = Season.today()
+		CenterPlan(desk, today.minusMonths(1), today.plusMonths(8)).apply {
+			group(9, "Nour Prep 3 Maths", "PREP_3", 12, DayOfWeek.MONDAY, DayOfWeek.THURSDAY, students = listOf("parent1" to "Ziad"))
+			group(1, "Nour Prep 1 Physics", "PREP_1", 12, DayOfWeek.MONDAY, students = emptyList())
+			// Two at the same time, for two teachers.
+			free(weekly(DayOfWeek.TUESDAY, 12, 60), weekly(DayOfWeek.TUESDAY, 12, 60), weekly(DayOfWeek.SATURDAY, 13), once(today.plusDays(10), 15))
+		}
+	}
+
+	/** To make groups with, in the season of the first center and in those of teachers. */
+	private fun freeSlots(desk: User) {
+		val today = Season.today()
+		val centerId = checkNotNull(desk.managedCenterId)
+		seasonRepository.findByCenterIdOrderByStartDateDesc(centerId).find { today in it.startDate..it.endDate }?.let { season ->
+			attempt("the free slots of a center") {
+				val slots = listOf(weekly(DayOfWeek.SATURDAY, 12, 60), weekly(DayOfWeek.MONDAY, 12, 60), weekly(DayOfWeek.FRIDAY, 16), once(today.plusDays(7), 21, 60))
+				centerSeasons.addSlots(centerId, season.requireId(), CreateSlotsRequest(slots))
+			}
+		}
+		addFreeSlots(2, weekly(DayOfWeek.FRIDAY, 15), weekly(DayOfWeek.MONDAY, 18))
+		addFreeSlots(3, weekly(DayOfWeek.SATURDAY, 10), weekly(DayOfWeek.WEDNESDAY, 10), once(today.plusDays(7), 8, 60))
+		addFreeSlots(9, weekly(DayOfWeek.FRIDAY, 10), weekly(DayOfWeek.SUNDAY, 9))
+	}
+
+	private fun addFreeSlots(teacher: Int, vararg slots: SlotRequest) {
+		val today = Season.today()
+		val teacherId = transaction.execute { activeTeacher(teacher) } ?: return
+		val own = seasonRepository.findByTeacherIdOrderByStartDateDesc(teacherId).find { today in it.startDate..it.endDate } ?: return
+		attempt("the free slots of teacher $teacher") { slotService.add(teacherId, own.requireId(), CreateSlotsRequest(slots.toList())) }
+	}
+
+	/** Each part is saved on its own: someone may have changed the data, so one that no longer fits is skipped. */
+	private fun attempt(part: String, save: () -> Unit) {
+		try {
+			save()
+		} catch (e: ApiException) {
+			log.info("Skipped {}: {}", part, e.code)
+		}
+	}
+
+	/** A new season of the center that [desk] signs in for. */
+	private inner class CenterPlan(private val desk: User, start: LocalDate, end: LocalDate) {
+		private val centerId = checkNotNull(desk.managedCenterId)
+		private val season = centerSeasons.create(centerId, CreateSeasonRequest(start, end)).id
+
+		fun free(vararg slots: SlotRequest) = attempt("the free slots of a center") { add(slots.toList()) }
+
+		/** Its slots come first, as in the dashboard. */
+		fun group(teacher: Int, name: String, grade: String, hour: Int, vararg days: DayOfWeek, students: List<Pair<String, String?>>) {
+			val teacherId = transaction.execute { activeTeacher(teacher) } ?: return
+			attempt(name) {
+				val request = CreateCenterGroupRequest(teacherId, name, grade, 20, add(days.map { weekly(it, hour, 60) }))
+				val group = centerSeasons.createGroup(centerId, season, request).id
+				val chosen = students.mapNotNull { (mailbox, childName) ->
+					val user = users.findByEmail("$mailbox@example.com") ?: return@mapNotNull null
+					if (childName == null) StudentReference(StudentKind.USER, user.requireId())
+					else findChild(user, childName)?.let { StudentReference(StudentKind.CHILD, it.requireId()) }
+				}
+				centerSeasons.replaceStudents(desk.requireId(), centerId, group, GroupStudentsRequest(chosen))
+			}
+		}
+
+		private fun add(slots: List<SlotRequest>) = centerSeasons.addSlots(centerId, season, CreateSlotsRequest(slots)).map { it.id }.toSet()
+	}
+
+	private fun addTo(teacher: Int, groups: SeasonPlan.() -> Unit) {
+		val id = activeTeacher(teacher) ?: return
+		val today = Season.today()
+		val now = seasonRepository.findByTeacherIdOrderByStartDateDesc(id).find { today in it.startDate..it.endDate } ?: return
+		SeasonPlan(id, now.requireId()).groups()
+	}
+
+	private fun hasSeason(number: Int) = activeTeacher(number)?.let { seasonRepository.findByTeacherIdOrderByStartDateDesc(it).size == 1 } == true
+
+	/** Skipped for a teacher who already has seasons, so nothing that someone made is touched. */
+	private fun season(teacher: Int, start: LocalDate, end: LocalDate, groups: SeasonPlan.() -> Unit) {
+		val id = activeTeacher(teacher) ?: return
+		if (seasonRepository.findByTeacherIdOrderByStartDateDesc(id).isNotEmpty()) return
+		SeasonPlan(id, seasons.create(id, CreateSeasonRequest(start, end)).id).groups()
+	}
+
+	private inner class SeasonPlan(val teacherId: UUID, val seasonId: UUID) {
 		/** Skipped when it is already there, or the teacher no longer teaches this grade or at this place. Slots that no longer fit are left out. */
 		fun group(name: String, grade: String, place: TeachingPlace, center: Center?, seats: Int, vararg slots: SlotRequest, students: GroupPlan.() -> Unit) {
 			val teacher = users.findById(teacherId).orElseThrow()
 			val centerFits = place != TeachingPlace.CENTER || (center != null && teacher.centers.any { it.id == center.id })
 			if (grade !in teacher.grades || teacher.teachingPlaces.none { it.place == place } || !centerFits) return
-			val session = sessionRepository.findById(sessionId).orElseThrow()
-			val taken = session.groups.flatMap { it.slots }
+			val season = seasonRepository.findById(seasonId).orElseThrow()
+			val taken = slotService.of(season).keys
 			val free = slots.filter { slot ->
-				val wanted = GroupSlot(slot.day ?: checkNotNull(slot.date).dayOfWeek, slot.date, slot.startTime.hour * 60, slot.minutes)
-				taken.none(wanted::overlaps) && (slot.date == null || slot.date in session.startDate..session.endDate)
+				val wanted = GroupSlot(season, slot.day ?: checkNotNull(slot.date).dayOfWeek, slot.date, slot.startTime.hour * 60, slot.minutes)
+				taken.none(wanted::overlaps) && (slot.date == null || slot.date in season.startDate..season.endDate)
 			}
-			if (free.isEmpty() || session.groups.any { it.name == name }) return
-			val request = CreateGroupRequest(name, grade, place, center?.id, seats, free)
-			GroupPlan(teacherId, groups.create(teacherId, sessionId, request).id, grade).students()
+			if (free.isEmpty() || season.groups.any { it.name == name }) return
+			val request = CreateGroupRequest(name, grade, place, center?.id, seats, slotService.add(teacherId, seasonId, CreateSlotsRequest(free)).map { it.id }.toSet())
+			GroupPlan(teacherId, groups.create(teacherId, seasonId, request).id, grade).students()
 		}
 	}
 
@@ -343,14 +482,14 @@ class TestDataInitializer(
 		}
 	}
 
-	/** Saved directly, because a teacher cannot create a session in the past. */
+	/** Saved directly, because a teacher cannot create a season in the past. */
 	private fun ended(teacher: Int, start: LocalDate, end: LocalDate, name: String, grade: String, center: Center?, mailbox: String, childName: String) {
 		val teacherId = activeTeacher(teacher) ?: return
 		val child = users.findByEmail("$mailbox@example.com")?.let { findChild(it, childName) }
-		if (center == null || child == null || sessionRepository.findByTeacherIdOrderByStartDateDesc(teacherId).any { it.startDate <= end }) return
-		val session = sessionRepository.saveAndFlush(TeachingSession(teacherId, start, end))
-		val group = TeachingGroup(session, name, grade, TeachingPlace.CENTER, center, seats = 12)
-		group.slots += GroupSlot(DayOfWeek.SATURDAY, null, 17 * 60, 90)
+		if (center == null || child == null || seasonRepository.findByTeacherIdOrderByStartDateDesc(teacherId).any { it.startDate <= end }) return
+		val season = seasonRepository.saveAndFlush(Season(teacherId, start, end))
+		val group = TeachingGroup(season, users.findById(teacherId).orElseThrow(), name, grade, TeachingPlace.CENTER, center, seats = 12)
+		group.slots += GroupSlot(season, DayOfWeek.SATURDAY, null, 17 * 60, 90)
 		group.students += GroupStudent(group, null, child, BookingLength.FULL_YEAR, paidInCash = true)
 		groupRepository.saveAndFlush(group)
 	}
@@ -358,7 +497,7 @@ class TestDataInitializer(
 	private fun findChild(user: User, firstName: String) = childRepository.findByUserIdOrderById(user.requireId()).find { it.firstName == firstName }
 
 	private fun weekly(day: DayOfWeek, hour: Int, minutes: Int = 90) = SlotRequest(day, null, LocalTime.of(hour, 0), minutes)
-	private fun once(date: LocalDate, hour: Int) = SlotRequest(null, date, LocalTime.of(hour, 0), 90)
+	private fun once(date: LocalDate, hour: Int, minutes: Int = 90) = SlotRequest(null, date, LocalTime.of(hour, 0), minutes)
 
 	/** Someone who signs in for a center. */
 	private fun centerAccount(firstName: String, lastName: String, mailbox: String, centerName: String, phone: Int) {

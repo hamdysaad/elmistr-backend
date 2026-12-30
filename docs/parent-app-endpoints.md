@@ -14,6 +14,13 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 
 > This describes the code of 30 December 2026. **[screens](screens/README.md#parent-app)** has the same details as one file for each screen. The teacher app: [teacher-app-endpoints.md](teacher-app-endpoints.md).
 
+## Seasons and sessions
+
+- A **season** is a period with a first and a last day, such as a school year, with the groups of a teacher or a center. `SAVED` means that it has ended.
+- A **session** is one lesson of a group. The teacher starts it, takes attendance and ends it. Parents can only look. They see the marks, behavior and report once the teacher has sent the report, and never the teacher's own notes on the attendance.
+
+> **Changed on 30 December 2026.** In `study-groups`, `session` and `sessionId` are now `season` and `seasonId`.
+
 ## Rules for every call
 
 | | |
@@ -59,8 +66,8 @@ An error in the fields:
   "data": null,
   "errors": {
     "acceptTerms": "must be accepted to create an account",
-    "password": "must be at least 8 characters with a number, and not too long",
-    "firstName": "is required"
+    "firstName": "is required",
+    "password": "must be at least 8 characters with a number, and not too long"
   }
 }
 ```
@@ -134,14 +141,23 @@ Then they log in again: every sign-in has ended.
 
 ### Children
 
+#### Child progress and session report (5.2, 5.4, 5.5)
+
+| When | Calls |
+|---|---|
+| Opens | [`GET /api/me/children`](#children)<br>[`GET /api/me/children/{id}/study-groups`](#child-groups) |
+| For each teacher, with `teacherId` | [`GET /api/me/children/{id}/attendance`](#child-attendance) |
+
+The marks, behavior, topic, homework and note of a session are null until the teacher has sent its report. The answer has everything that the session report (5.5) shows, except the payment and the comment.
+
 #### Children's timetable (6.1)
 
 | When | Calls |
 |---|---|
 | Opens | [`GET /api/me/children`](#children) |
-| For each child | [`GET /api/me/children/{id}/study-groups`](#child-groups) |
+| For each child: the lesson times, and who came | [`GET /api/me/children/{id}/study-groups`](#child-groups)<br>[`GET /api/me/children/{id}/attendance`](#child-attendance) |
 
-The lesson times are the `slots` of each group whose session is `OPEN`. Attendance has no endpoint yet.
+The lesson times are the `slots` of each group whose season is `OPEN`.
 
 #### A child's teachers and centers
 
@@ -174,9 +190,9 @@ There is no single call for all children. Keeping the seat (11.4, 11.5) has no e
 | When | Calls |
 |---|---|
 | Opens | [`GET /api/me/children`](#children) |
-| For each child | [`GET /api/me/children/{id}/study-groups`](#child-groups) |
+| For each child | [`GET /api/me/children/{id}/study-groups`](#child-groups)<br>[`GET /api/me/children/{id}/attendance`](#child-attendance) |
 
-Sessions with `status` `SAVED` have ended. Marks and money have no endpoint yet.
+Seasons with `status` `SAVED` have ended. Money has no endpoint yet.
 
 ### A user who studies
 
@@ -186,6 +202,7 @@ Sessions with `status` `SAVED` have ended. Marks and money have no endpoint yet.
 |---|---|
 | Save my grade | [`PATCH /api/me`](#me-save) |
 | My groups and lesson times | [`GET /api/me/study-groups`](#my-groups) |
+| My attendance | [`GET /api/me/attendance`](#my-attendance) |
 | My teachers and centers | [`GET /api/me/memberships`](#my-teachers) |
 
 Not a screen of the design. For a user who is a student themselves and not a parent. An empty `grade` means that they do not study.
@@ -310,7 +327,7 @@ Content-Type: application/json
   "firstName": "Salma",
   "lastName": "Adel",
   "phone": "+201090000002",
-  "code": "532775",
+  "code": "612177",
   "password": "secret-2027",
   "acceptTerms": true,
   "deviceName": "iPhone 17"
@@ -328,7 +345,7 @@ Status 201: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-af1b-7b7c-8d05-63765e03c58a",
+      "id": "01a2c88e-2898-7b26-b688-02c34485268e",
       "firstName": "Salma",
       "lastName": "Adel",
       "fullName": "Salma Adel",
@@ -353,8 +370,8 @@ Status 201: `data` is [AuthResponse](#authresponse).
       "managedCenterId": null,
       "reviewRequestedAt": null,
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:55.162821Z",
-      "createdAt": "2026-12-30T00:15:55.163732Z"
+      "passwordChangedAt": "2026-12-30T20:04:49.431793Z",
+      "createdAt": "2026-12-30T20:04:49.432734Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -484,7 +501,7 @@ Status 200: `data` is [MobileAuthResponse](#mobileauthresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-a798-73fb-881f-b66051257889",
+      "id": "01a2c88e-1fcf-7d0a-ac3a-43619936e4ad",
       "firstName": "Nadia",
       "lastName": "Kamel",
       "fullName": "Nadia Kamel",
@@ -558,7 +575,7 @@ Content-Type: application/json
 
 {
   "phone": "+447700900108",
-  "code": "796188",
+  "code": "316069",
   "deviceName": "iPhone 17"
 }
 ```
@@ -574,7 +591,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-a798-73fb-881f-b66051257889",
+      "id": "01a2c88e-1fcf-7d0a-ac3a-43619936e4ad",
       "firstName": "Nadia",
       "lastName": "Kamel",
       "fullName": "Nadia Kamel",
@@ -599,8 +616,8 @@ Status 200: `data` is [AuthResponse](#authresponse).
       "managedCenterId": null,
       "reviewRequestedAt": null,
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:53.238040Z",
-      "createdAt": "2026-12-30T00:15:53.240262Z"
+      "passwordChangedAt": "2026-12-30T20:04:47.182043Z",
+      "createdAt": "2026-12-30T20:04:47.183827Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -717,7 +734,7 @@ Content-Type: application/json
 
 {
   "identifier": "+201090000001",
-  "code": "751930"
+  "code": "197442"
 }
 ```
 
@@ -897,7 +914,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+      "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
       "firstName": "Hala",
       "lastName": "Mostafa",
       "fullName": "Hala Mostafa",
@@ -926,10 +943,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "STUDENT_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
+      "reviewRequestedAt": "2026-12-30T20:04:46.340697Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
-      "createdAt": "2026-12-30T00:15:52.296349Z"
+      "passwordChangedAt": "2026-12-30T20:04:46.232546Z",
+      "createdAt": "2026-12-30T20:04:46.234563Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -1032,7 +1049,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a798-73fb-881f-b66051257889",
+    "id": "01a2c88e-1fcf-7d0a-ac3a-43619936e4ad",
     "firstName": "Nadia",
     "lastName": "Kamel",
     "fullName": "Nadia Kamel",
@@ -1057,8 +1074,8 @@ Status 200: `data` is [UserResponse](#userresponse).
     "managedCenterId": null,
     "reviewRequestedAt": null,
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:53.238040Z",
-    "createdAt": "2026-12-30T00:15:53.240262Z"
+    "passwordChangedAt": "2026-12-30T20:04:47.182043Z",
+    "createdAt": "2026-12-30T20:04:47.183827Z"
   },
   "errors": {}
 }
@@ -1112,7 +1129,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a798-73fb-881f-b66051257889",
+    "id": "01a2c88e-1fcf-7d0a-ac3a-43619936e4ad",
     "firstName": "Nadia",
     "lastName": "Kamel",
     "fullName": "Nadia Kamel",
@@ -1137,8 +1154,8 @@ Status 200: `data` is [UserResponse](#userresponse).
     "managedCenterId": null,
     "reviewRequestedAt": null,
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:53.238040Z",
-    "createdAt": "2026-12-30T00:15:53.240262Z"
+    "passwordChangedAt": "2026-12-30T20:04:47.182043Z",
+    "createdAt": "2026-12-30T20:04:47.183827Z"
   },
   "errors": {}
 }
@@ -1253,7 +1270,7 @@ Content-Type: application/json
 
 {
   "phone": "+201090000008",
-  "code": "205528"
+  "code": "405933"
 }
 ```
 
@@ -1267,7 +1284,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a798-73fb-881f-b66051257889",
+    "id": "01a2c88e-1fcf-7d0a-ac3a-43619936e4ad",
     "firstName": "Nadia",
     "lastName": "Kamel",
     "fullName": "Nadia Kamel",
@@ -1292,8 +1309,8 @@ Status 200: `data` is [UserResponse](#userresponse).
     "managedCenterId": null,
     "reviewRequestedAt": null,
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:53.238040Z",
-    "createdAt": "2026-12-30T00:15:53.240262Z"
+    "passwordChangedAt": "2026-12-30T20:04:47.182043Z",
+    "createdAt": "2026-12-30T20:04:47.183827Z"
   },
   "errors": {}
 }
@@ -1409,13 +1426,13 @@ Status 200: `data` is a list of [DeviceResponse](#deviceresponse).
   "message": null,
   "data": [
     {
-      "id": "aaa68196-367a-4120-bf08-0c990421146b",
+      "id": "0519304d-615a-46dc-a51a-f750e8130d4a",
       "name": "iPhone 17",
       "platform": "IOS",
       "osVersion": "19.1",
       "appVersion": "1.4.0",
-      "signedInAt": "2026-12-30T18:29:57.875882Z",
-      "lastUsedAt": "2026-12-30T18:29:57.887388Z",
+      "signedInAt": "2026-12-30T20:04:48.806638Z",
+      "lastUsedAt": "2026-12-30T20:04:48.819905Z",
       "current": true
     }
   ],
@@ -1442,7 +1459,7 @@ Any signed-in account. It loses access within 15 minutes, when its access token 
 | `id` | path | text | yes |  |
 
 ```http
-DELETE /api/me/devices/f468f929-6717-4723-b6d9-f68aeed973af
+DELETE /api/me/devices/0a47047b-2c5c-4e1a-8ab5-a09c2aec236d
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -1515,7 +1532,7 @@ Status 200: `data` is a [page](#page) of [ChildResponse](#childresponse).
   "data": {
     "items": [
       {
-        "id": "01a2c44d-a79a-7628-8a5e-5e5cd2957251",
+        "id": "01a2c88e-1fd1-78dd-94ac-a26d96f0cbb6",
         "firstName": "Ziad",
         "lastName": "Hassan",
         "grade": "PREP_3",
@@ -1523,7 +1540,7 @@ Status 200: `data` is a [page](#page) of [ChildResponse](#childresponse).
         "school": "Nile Language School"
       },
       {
-        "id": "01a2c44d-a79c-785e-82c2-3c54994dcb71",
+        "id": "01a2c88e-1fd3-71a5-ab6a-7a3833e5de97",
         "firstName": "Malak",
         "lastName": "Hassan",
         "grade": "PRIMARY_5",
@@ -1604,7 +1621,7 @@ Status 201: `data` is [ChildResponse](#childresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-af24-7f99-ac6b-600e82bd0809",
+    "id": "01a2c88e-28a2-7d26-a1d6-836a71e36454",
     "firstName": "Omar",
     "lastName": "Adel",
     "grade": "PREP_1",
@@ -1639,7 +1656,7 @@ For example, status 400:
 
 `GET /api/me/children/{id}/study-groups`
 
-Needs `MY_MEMBERSHIPS_READ`. With the teacher, session, lesson times and price of each. The latest first, also in sessions that have ended.
+Needs `MY_MEMBERSHIPS_READ`. With the teacher, season, lesson times and price of each. The latest first, also in seasons that have ended.
 
 #### Request
 
@@ -1648,7 +1665,7 @@ Needs `MY_MEMBERSHIPS_READ`. With the teacher, session, lesson times and price o
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/children/01a2c44d-a79a-7628-8a5e-5e5cd2957251/study-groups
+GET /api/me/children/01a2c88e-1fd1-78dd-94ac-a26d96f0cbb6/study-groups
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -1665,39 +1682,105 @@ Status 200: `data` is a list of [StudyGroupResponse](#studygroupresponse).
   "data": [
     {
       "teacher": {
-        "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+        "id": "01a2c88e-2127-7ef1-a819-7f684de69de3",
+        "fullName": "Nour Samir",
+        "subjects": [
+          "ENGLISH",
+          "MATH"
+        ]
+      },
+      "season": {
+        "id": "01a2c88e-22e4-7acc-b8db-c9c79c11d57e",
+        "startDate": "2026-10-30",
+        "endDate": "2027-06-30",
+        "status": "OPEN"
+      },
+      "group": {
+        "id": "01a2c88e-22eb-71be-934f-fe7df27cca6a",
+        "seasonId": "01a2c88e-22e4-7acc-b8db-c9c79c11d57e",
+        "teacher": {
+          "id": "01a2c88e-2127-7ef1-a819-7f684de69de3",
+          "fullName": "Nour Samir"
+        },
+        "name": "Nile Prep 3 Maths",
+        "grade": "PREP_3",
+        "place": "CENTER",
+        "center": {
+          "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+          "name": "Nile Learning Center"
+        },
+        "seats": 20,
+        "studentCount": 1,
+        "slots": [
+          {
+            "id": "01a2c88e-22eb-72bc-bb6c-20f6acebe00d",
+            "day": "SUNDAY",
+            "date": null,
+            "startTime": "12:00",
+            "minutes": 90
+          },
+          {
+            "id": "01a2c88e-22eb-732f-bca0-434b5efa6487",
+            "day": "WEDNESDAY",
+            "date": null,
+            "startTime": "12:00",
+            "minutes": 90
+          }
+        ],
+        "price": {
+          "grade": "PREP_3",
+          "place": "CENTER",
+          "oneSession": 160,
+          "severalSessions": 150,
+          "term": 140,
+          "fullYear": 130
+        }
+      },
+      "paysFor": "ONE_SESSION",
+      "paidInCash": false,
+      "pricePerSession": 160
+    },
+    {
+      "teacher": {
+        "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
         "fullName": "Hala Mostafa",
         "subjects": [
           "MATH",
           "PHYSICS"
         ]
       },
-      "session": {
-        "id": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+      "season": {
+        "id": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
         "startDate": "2026-09-30",
         "endDate": "2027-05-30",
         "status": "OPEN"
       },
       "group": {
-        "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
-        "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+        "id": "01a2c88e-2236-737c-9f0f-c314f020e640",
+        "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+        "teacher": {
+          "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+          "fullName": "Hala Mostafa"
+        },
         "name": "Prep 3 A",
         "grade": "PREP_3",
         "place": "CENTER",
         "center": {
-          "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+          "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
           "name": "Nile Learning Center"
         },
         "seats": 12,
         "studentCount": 3,
         "slots": [
           {
+            "id": "01a2c88e-2231-773b-a523-a4c97258ef72",
             "day": "SATURDAY",
             "date": null,
             "startTime": "17:00",
             "minutes": 90
           },
           {
+            "id": "01a2c88e-2231-7b2b-8518-cc12d54b126f",
             "day": "TUESDAY",
             "date": null,
             "startTime": "17:00",
@@ -1716,54 +1799,6 @@ Status 200: `data` is a list of [StudyGroupResponse](#studygroupresponse).
       "paysFor": "TERM",
       "paidInCash": true,
       "pricePerSession": 200
-    },
-    {
-      "teacher": {
-        "id": "01a2c44d-a8ee-76e1-b47d-6f31bfbc42ce",
-        "fullName": "Nour Samir",
-        "subjects": [
-          "ENGLISH",
-          "MATH"
-        ]
-      },
-      "session": {
-        "id": "01a2c44d-aa25-783d-82ec-0ba61d3d8daf",
-        "startDate": "2026-09-30",
-        "endDate": "2027-05-30",
-        "status": "OPEN"
-      },
-      "group": {
-        "id": "01a2c44d-aa26-7e24-9b82-bfb50f3efedd",
-        "sessionId": "01a2c44d-aa25-783d-82ec-0ba61d3d8daf",
-        "name": "Prep 3 Maths",
-        "grade": "PREP_3",
-        "place": "CENTER",
-        "center": {
-          "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
-          "name": "سنتر النور"
-        },
-        "seats": 15,
-        "studentCount": 1,
-        "slots": [
-          {
-            "day": "MONDAY",
-            "date": null,
-            "startTime": "18:00",
-            "minutes": 90
-          }
-        ],
-        "price": {
-          "grade": "PREP_3",
-          "place": "CENTER",
-          "oneSession": 160,
-          "severalSessions": 150,
-          "term": 140,
-          "fullYear": 130
-        }
-      },
-      "paysFor": "SEVERAL_SESSIONS",
-      "paidInCash": false,
-      "pricePerSession": 150
     }
   ],
   "errors": {}
@@ -1775,6 +1810,136 @@ Status 200: `data` is a list of [StudyGroupResponse](#studygroupresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `CHILD_NOT_FOUND` | no such child of this user | Child not found |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "CHILD_NOT_FOUND",
+  "message": "Child not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="child-attendance"></a>
+
+### Get the attendance of my child
+
+`GET /api/me/children/{id}/attendance`
+
+Needs `MY_MEMBERSHIPS_READ`. The sessions with all teachers, the latest first, with the totals. With `teacherId`, only those with that teacher. The marks, behavior and report of a session show once the teacher has sent its report.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+| `teacherId` | query | UUID | no |  |
+| `page` | query | number | no | 0 |
+| `size` | query | number | no | 20 |
+
+```http
+GET /api/me/children/01a2c88e-1fd1-78dd-94ac-a26d96f0cbb6/attendance?page=0&size=20
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [AttendanceResponse](#attendanceresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "presentCount": 6,
+    "lateCount": 1,
+    "absentCount": 3,
+    "quizAverage": 7.9,
+    "greatCount": 5,
+    "goodCount": 2,
+    "needsCareCount": 0,
+    "sessions": {
+      "items": [
+        {
+          "id": "01a2c88e-2311-7578-b53f-0170d4b6bb0d",
+          "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+          "teacher": {
+            "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+            "fullName": "Hala Mostafa",
+            "subjects": [
+              "MATH",
+              "PHYSICS"
+            ]
+          },
+          "group": {
+            "id": "01a2c88e-2236-737c-9f0f-c314f020e640",
+            "name": "Prep 3 A"
+          },
+          "date": "2026-12-29",
+          "startTime": "17:00",
+          "minutes": 90,
+          "status": "ENDED",
+          "attendance": "PRESENT",
+          "note": null,
+          "mark": 7,
+          "behavior": "GREAT",
+          "topic": "Revision of the last lesson",
+          "homework": "Workbook, the next two pages",
+          "homeworkDue": "2027-01-05",
+          "parentNote": null,
+          "reportSentAt": "2026-12-29T16:30:00Z"
+        },
+        {
+          "id": "01a2c88e-232f-7ba1-82df-b8f201591ed0",
+          "seasonId": "01a2c88e-228d-742d-86c1-30951416fcd5",
+          "teacher": {
+            "id": "01a2c88e-2127-7ef1-a819-7f684de69de3",
+            "fullName": "Nour Samir",
+            "subjects": [
+              "ENGLISH",
+              "MATH"
+            ]
+          },
+          "group": {
+            "id": "01a2c88e-2292-7445-94ef-9e5615377eb5",
+            "name": "Prep 3 Maths"
+          },
+          "date": "2026-12-28",
+          "startTime": "18:00",
+          "minutes": 90,
+          "status": "ENDED",
+          "attendance": "PRESENT",
+          "note": null,
+          "mark": 9,
+          "behavior": "GREAT",
+          "topic": "Revision of the last lesson",
+          "homework": "Workbook, the next two pages",
+          "homeworkDue": "2027-01-04",
+          "parentNote": "Worked well today. Please practice the steps at home.",
+          "reportSentAt": "2026-12-28T17:30:00Z"
+        }
+      ],
+      "page": 0,
+      "size": 20,
+      "totalItems": 10,
+      "totalPages": 1
+    }
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `CHILD_NOT_FOUND` | no such child of this user | Child not found |
+| 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
 
 For example, status 404:
 
@@ -1803,7 +1968,7 @@ Needs `MY_MEMBERSHIPS_READ`. A photo or video of a center opens with `GET /api/c
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/children/01a2c44d-a79a-7628-8a5e-5e5cd2957251/memberships
+GET /api/me/children/01a2c88e-1fd1-78dd-94ac-a26d96f0cbb6/memberships
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -1820,7 +1985,7 @@ Status 200: `data` is [MembershipsResponse](#membershipsresponse).
   "data": {
     "teachers": [
       {
-        "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+        "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
         "fullName": "Hala Mostafa",
         "subjects": [
           "MATH",
@@ -1828,7 +1993,7 @@ Status 200: `data` is [MembershipsResponse](#membershipsresponse).
         ]
       },
       {
-        "id": "01a2c44d-a8ee-76e1-b47d-6f31bfbc42ce",
+        "id": "01a2c88e-2127-7ef1-a819-7f684de69de3",
         "fullName": "Nour Samir",
         "subjects": [
           "ENGLISH",
@@ -1838,7 +2003,7 @@ Status 200: `data` is [MembershipsResponse](#membershipsresponse).
     ],
     "centers": [
       {
-        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
         "name": "Nile Learning Center",
         "address": "12 Tahrir Street, Dokki, Giza",
         "lat": 30.0385,
@@ -1846,23 +2011,23 @@ Status 200: `data` is [MembershipsResponse](#membershipsresponse).
         "active": true,
         "media": [
           {
-            "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
+            "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 22145,
-            "uploadedAt": "2026-12-30T14:10:15.170594Z"
+            "sizeBytes": 20738,
+            "uploadedAt": "2026-12-30T20:04:46.104631Z"
           },
           {
-            "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
+            "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 21800,
-            "uploadedAt": "2026-12-30T14:10:15.221165Z"
+            "sizeBytes": 22217,
+            "uploadedAt": "2026-12-30T20:04:46.176056Z"
           }
         ]
       },
       {
-        "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
+        "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
         "name": "سنتر النور",
         "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
         "lat": 30.0626,
@@ -1870,18 +2035,18 @@ Status 200: `data` is [MembershipsResponse](#membershipsresponse).
         "active": true,
         "media": [
           {
-            "id": "01a2c44d-a89f-7ff7-a18a-973806e40f7d",
+            "id": "01a2c88e-20d7-7d43-876e-f86b5a3da064",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 21701,
-            "uploadedAt": "2026-12-30T14:10:16.475179Z"
+            "sizeBytes": 22145,
+            "uploadedAt": "2026-12-30T20:04:47.447760Z"
           },
           {
-            "id": "01a2c44d-a8b5-7e72-97b1-6f3237eff80f",
+            "id": "01a2c88e-20eb-7e5e-afb9-aea3a5acc947",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 22453,
-            "uploadedAt": "2026-12-30T14:10:16.493415Z"
+            "sizeBytes": 22673,
+            "uploadedAt": "2026-12-30T20:04:47.467824Z"
           }
         ]
       }
@@ -1934,7 +2099,7 @@ Body:
 | `school` | text | no | up to 150 characters |
 
 ```http
-PATCH /api/me/children/01a2c44d-af24-7f99-ac6b-600e82bd0809
+PATCH /api/me/children/01a2c88e-28a2-7d26-a1d6-836a71e36454
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -1954,7 +2119,7 @@ Status 200: `data` is [ChildResponse](#childresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-af24-7f99-ac6b-600e82bd0809",
+    "id": "01a2c88e-28a2-7d26-a1d6-836a71e36454",
     "firstName": "Omar",
     "lastName": "Adel",
     "grade": "PREP_2",
@@ -1999,7 +2164,7 @@ Needs `MY_CHILDREN_DELETE`. The child also leaves their groups. An admin can res
 | `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/children/01a2c44d-af24-7f99-ac6b-600e82bd0809
+DELETE /api/me/children/01a2c88e-28a2-7d26-a1d6-836a71e36454
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2051,7 +2216,7 @@ Needs `MY_CHILDREN_READ`.
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/children/01a2c44d-a79a-7628-8a5e-5e5cd2957251
+GET /api/me/children/01a2c88e-1fd1-78dd-94ac-a26d96f0cbb6
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2066,7 +2231,7 @@ Status 200: `data` is [ChildResponse](#childresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a79a-7628-8a5e-5e5cd2957251",
+    "id": "01a2c88e-1fd1-78dd-94ac-a26d96f0cbb6",
     "firstName": "Ziad",
     "lastName": "Hassan",
     "grade": "PREP_3",
@@ -2101,7 +2266,7 @@ For example, status 404:
 
 `GET /api/me/study-groups`
 
-Needs `MY_MEMBERSHIPS_READ`. With the teacher, session, lesson times and price of each. The latest first, also in sessions that have ended. For a user who studies, with a `grade` of their own.
+Needs `MY_MEMBERSHIPS_READ`. With the teacher, season, lesson times and price of each. The latest first, also in seasons that have ended. For a user who studies, with a `grade` of their own.
 
 #### Request
 
@@ -2123,37 +2288,95 @@ Status 200: `data` is a list of [StudyGroupResponse](#studygroupresponse).
   "data": [
     {
       "teacher": {
-        "id": "01a2c749-8b90-7ccc-a7fc-02508c27318f",
+        "id": "01a2c88e-1d40-7112-893c-cbd62cb1ceca",
         "fullName": "Dina Rashad",
         "subjects": [
           "ENGLISH",
           "FRENCH"
         ]
       },
-      "session": {
-        "id": "01a2c749-908a-71a5-9ba1-e1c44a8c30c8",
+      "season": {
+        "id": "01a2c88e-227f-706a-a30e-aedea81cf301",
         "startDate": "2026-11-30",
         "endDate": "2027-07-30",
         "status": "OPEN"
       },
       "group": {
-        "id": "01a2c749-908b-7aed-945b-3c95a1f41b93",
-        "sessionId": "01a2c749-908a-71a5-9ba1-e1c44a8c30c8",
+        "id": "01a2c88e-2282-7e20-a7f2-7ce37cfc9cb6",
+        "seasonId": "01a2c88e-227f-706a-a30e-aedea81cf301",
+        "teacher": {
+          "id": "01a2c88e-1d40-7112-893c-cbd62cb1ceca",
+          "fullName": "Dina Rashad"
+        },
         "name": "Secondary 3 English",
         "grade": "SEC_3",
         "place": "CENTER",
         "center": {
-          "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+          "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
           "name": "Nile Learning Center"
         },
         "seats": 20,
         "studentCount": 2,
         "slots": [
           {
+            "id": "01a2c88e-2281-7381-ab1c-0f7ef4925242",
             "day": "FRIDAY",
             "date": null,
             "startTime": "18:00",
             "minutes": 120
+          }
+        ],
+        "price": {
+          "grade": "SEC_3",
+          "place": "CENTER",
+          "oneSession": 290,
+          "severalSessions": 280,
+          "term": 270,
+          "fullYear": 260
+        }
+      },
+      "paysFor": "ONE_SESSION",
+      "paidInCash": false,
+      "pricePerSession": 290
+    },
+    {
+      "teacher": {
+        "id": "01a2c88e-1d40-7112-893c-cbd62cb1ceca",
+        "fullName": "Dina Rashad",
+        "subjects": [
+          "ENGLISH",
+          "FRENCH"
+        ]
+      },
+      "season": {
+        "id": "01a2c88e-22e4-7acc-b8db-c9c79c11d57e",
+        "startDate": "2026-10-30",
+        "endDate": "2027-06-30",
+        "status": "OPEN"
+      },
+      "group": {
+        "id": "01a2c88e-22f4-79a5-9332-7dab915b2ee1",
+        "seasonId": "01a2c88e-22e4-7acc-b8db-c9c79c11d57e",
+        "teacher": {
+          "id": "01a2c88e-1d40-7112-893c-cbd62cb1ceca",
+          "fullName": "Dina Rashad"
+        },
+        "name": "Nile Secondary 3 Speaking",
+        "grade": "SEC_3",
+        "place": "CENTER",
+        "center": {
+          "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+          "name": "Nile Learning Center"
+        },
+        "seats": 20,
+        "studentCount": 2,
+        "slots": [
+          {
+            "id": "01a2c88e-22f4-7a83-ab22-b45d887453d4",
+            "day": "TUESDAY",
+            "date": null,
+            "startTime": "12:00",
+            "minutes": 90
           }
         ],
         "price": {
@@ -2177,6 +2400,134 @@ Status 200: `data` is a list of [StudyGroupResponse](#studygroupresponse).
 #### Errors
 
 Only the [errors any call can give](#any-error).
+
+<a id="my-attendance"></a>
+
+### Get my attendance
+
+`GET /api/me/attendance`
+
+Needs `MY_MEMBERSHIPS_READ`. For a user who studies: the sessions with all teachers, the latest first, with the totals. With `teacherId`, only those with that teacher. The marks, behavior and report of a session show once the teacher has sent its report.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `teacherId` | query | UUID | no |  |
+| `page` | query | number | no | 0 |
+| `size` | query | number | no | 20 |
+
+```http
+GET /api/me/attendance?page=0&size=20
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [AttendanceResponse](#attendanceresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "presentCount": 2,
+    "lateCount": 1,
+    "absentCount": 1,
+    "quizAverage": 7.0,
+    "greatCount": 2,
+    "goodCount": 1,
+    "needsCareCount": 0,
+    "sessions": {
+      "items": [
+        {
+          "id": "01a2c88e-2323-72ed-a0f7-dcb7dfbf7957",
+          "seasonId": "01a2c88e-22e4-7acc-b8db-c9c79c11d57e",
+          "teacher": {
+            "id": "01a2c88e-1d40-7112-893c-cbd62cb1ceca",
+            "fullName": "Dina Rashad",
+            "subjects": [
+              "ENGLISH",
+              "FRENCH"
+            ]
+          },
+          "group": {
+            "id": "01a2c88e-22f4-79a5-9332-7dab915b2ee1",
+            "name": "Nile Secondary 3 Speaking"
+          },
+          "date": "2026-12-29",
+          "startTime": "12:00",
+          "minutes": 90,
+          "status": "ENDED",
+          "attendance": "ABSENT",
+          "note": null,
+          "mark": null,
+          "behavior": null,
+          "topic": "Revision of the last lesson",
+          "homework": "Workbook, the next two pages",
+          "homeworkDue": "2027-01-05",
+          "parentNote": null,
+          "reportSentAt": "2026-12-29T11:30:00Z"
+        },
+        {
+          "id": "01a2c88e-2320-7dce-9e81-28661bc8779d",
+          "seasonId": "01a2c88e-227f-706a-a30e-aedea81cf301",
+          "teacher": {
+            "id": "01a2c88e-1d40-7112-893c-cbd62cb1ceca",
+            "fullName": "Dina Rashad",
+            "subjects": [
+              "ENGLISH",
+              "FRENCH"
+            ]
+          },
+          "group": {
+            "id": "01a2c88e-2282-7e20-a7f2-7ce37cfc9cb6",
+            "name": "Secondary 3 English"
+          },
+          "date": "2026-12-25",
+          "startTime": "18:00",
+          "minutes": 120,
+          "status": "ENDED",
+          "attendance": "PRESENT",
+          "note": null,
+          "mark": 5,
+          "behavior": "GOOD",
+          "topic": "Revision of the last lesson",
+          "homework": "Workbook, the next two pages",
+          "homeworkDue": "2027-01-01",
+          "parentNote": null,
+          "reportSentAt": "2026-12-25T18:00:00Z"
+        }
+      ],
+      "page": 0,
+      "size": 20,
+      "totalItems": 4,
+      "totalPages": 1
+    }
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_PAGE",
+  "message": "The page must be 0 or more, and the page size between 1 and 100",
+  "data": null,
+  "errors": {}
+}
+```
 
 <a id="my-teachers"></a>
 
@@ -2206,7 +2557,7 @@ Status 200: `data` is [MembershipsResponse](#membershipsresponse).
   "data": {
     "teachers": [
       {
-        "id": "01a2c749-8b90-7ccc-a7fc-02508c27318f",
+        "id": "01a2c88e-1d40-7112-893c-cbd62cb1ceca",
         "fullName": "Dina Rashad",
         "subjects": [
           "ENGLISH",
@@ -2214,7 +2565,7 @@ Status 200: `data` is [MembershipsResponse](#membershipsresponse).
         ]
       },
       {
-        "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+        "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
         "fullName": "Hala Mostafa",
         "subjects": [
           "MATH",
@@ -2224,7 +2575,7 @@ Status 200: `data` is [MembershipsResponse](#membershipsresponse).
     ],
     "centers": [
       {
-        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+        "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
         "name": "Nile Learning Center",
         "address": "12 Tahrir Street, Dokki, Giza",
         "lat": 30.0385,
@@ -2232,18 +2583,18 @@ Status 200: `data` is [MembershipsResponse](#membershipsresponse).
         "active": true,
         "media": [
           {
-            "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
+            "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 22145,
-            "uploadedAt": "2026-12-30T14:10:15.170594Z"
+            "sizeBytes": 20738,
+            "uploadedAt": "2026-12-30T20:04:46.104631Z"
           },
           {
-            "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
+            "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 21800,
-            "uploadedAt": "2026-12-30T14:10:15.221165Z"
+            "sizeBytes": 22217,
+            "uploadedAt": "2026-12-30T20:04:46.176056Z"
           }
         ]
       }
@@ -2354,11 +2705,24 @@ Only the [errors any call can give](#any-error).
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `teacher` | [TeacherOption](#teacheroption) | no |  |
-| `session` | [SessionOption](#sessionoption) | no |  |
+| `season` | [SeasonOption](#seasonoption) | no |  |
 | `group` | [GroupResponse](#groupresponse) | no |  |
 | `paysFor` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | no |  |
 | `paidInCash` | true or false | no |  |
 | `pricePerSession` | number | yes |  |
+
+### AttendanceResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `presentCount` | number | no |  |
+| `lateCount` | number | no |  |
+| `absentCount` | number | no |  |
+| `quizAverage` | number | yes | Out of 10, with one decimal. Null without marks |
+| `greatCount` | number | no |  |
+| `goodCount` | number | no |  |
+| `needsCareCount` | number | no |  |
+| `sessions` | [PageResponseStudentSessionResponse](#pageresponsestudentsessionresponse) | no |  |
 
 ### MembershipsResponse
 
@@ -2404,7 +2768,7 @@ Only the [errors any call can give](#any-error).
 | `fullName` | text | no |  |
 | `subjects` | list of text | no |  |
 
-### SessionOption
+### SeasonOption
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
@@ -2418,7 +2782,8 @@ Only the [errors any call can give](#any-error).
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `id` | UUID | no |  |
-| `sessionId` | UUID | no |  |
+| `seasonId` | UUID | no |  |
+| `teacher` | [GroupTeacher](#groupteacher) | no |  |
 | `name` | text | no |  |
 | `grade` | text | no |  |
 | `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
@@ -2427,6 +2792,16 @@ Only the [errors any call can give](#any-error).
 | `studentCount` | number | no |  |
 | `slots` | list of [SlotResponse](#slotresponse) | no |  |
 | `price` | [PriceResponse](#priceresponse) | yes | null when no price is set for this grade and place |
+
+### PageResponseStudentSessionResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `items` | list of [StudentSessionResponse](#studentsessionresponse) | no |  |
+| `page` | number | no |  |
+| `size` | number | no |  |
+| `totalItems` | number | no |  |
+| `totalPages` | number | no |  |
 
 ### CenterOption
 
@@ -2440,6 +2815,13 @@ Only the [errors any call can give](#any-error).
 | `active` | true or false | no |  |
 | `media` | list of [CenterMediaResponse](#centermediaresponse) | no |  |
 
+### GroupTeacher
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `fullName` | text | no |  |
+
 ### GroupCenter
 
 | Field | Type | Can be null | Notes |
@@ -2451,6 +2833,7 @@ Only the [errors any call can give](#any-error).
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
+| `id` | UUID | no |  |
 | `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no |  |
 | `date` | date `2028-09-16` | yes | null for a weekly time |
 | `startTime` | text | no |  |
@@ -2467,6 +2850,28 @@ Only the [errors any call can give](#any-error).
 | `term` | number | no |  |
 | `fullYear` | number | no |  |
 
+### StudentSessionResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `seasonId` | UUID | no |  |
+| `teacher` | [TeacherOption](#teacheroption) | no |  |
+| `group` | [GroupOption](#groupoption) | no |  |
+| `date` | date `2028-09-16` | no |  |
+| `startTime` | text | no |  |
+| `minutes` | number | no |  |
+| `status` | `RUNNING` \| `ENDED` | no |  |
+| `attendance` | `PRESENT` \| `LATE` \| `ABSENT` | yes | Null until the teacher takes attendance |
+| `note` | text | yes | only teachers, centers and admins get it; null for parents |
+| `mark` | number | yes | For students and parents, this and the fields below are null until the report is sent. 0 to 10 |
+| `behavior` | `GREAT` \| `GOOD` \| `NEEDS_CARE` | yes |  |
+| `topic` | text | yes |  |
+| `homework` | text | yes |  |
+| `homeworkDue` | date `2028-09-16` | yes |  |
+| `parentNote` | text | yes | The teacher's note about this student |
+| `reportSentAt` | time in UTC | yes |  |
+
 ### CenterMediaResponse
 
 | Field | Type | Can be null | Notes |
@@ -2476,6 +2881,13 @@ Only the [errors any call can give](#any-error).
 | `contentType` | text | no |  |
 | `sizeBytes` | number | no |  |
 | `uploadedAt` | time in UTC | no |  |
+
+### GroupOption
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `name` | text | no |  |
 
 <a id="missing"></a>
 
@@ -2488,8 +2900,8 @@ Screens of the design that this backend cannot serve yet, or only in part. No pa
 | 1.1 to 1.4 | Create an account | Ready: `POST /api/auth/codes`, `POST /api/auth/register/user`. The text of the terms is missing |
 | 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
 | 4.1 to 4.8 | Book and pay | Missing: bookings and payments |
-| 5.1 to 5.7 | Follow the child | Missing: notifications, progress, lesson reports, comments and messages |
-| 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times. Attendance is missing |
+| 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, payments, comments and messages |
+| 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times, and `GET /api/me/children/{id}/attendance` who came |
 | 6.2, 6.3 | Tell about an absence | Missing |
 | 7.1 to 7.4 | Move and refund | Missing |
 | 8.1, 8.2 | Rate the teacher | Missing |
@@ -2499,6 +2911,6 @@ Screens of the design that this backend cannot serve yet, or only in part. No pa
 | 10.11, 10.12 | Help, report a problem | Missing: sending a problem |
 | 10.13 | Delete account | Missing. The app stores require it |
 | 11.4, 11.5 | Keep the seat | Missing |
-| 11.6 | Past years | Partly: `study-groups` includes sessions that have ended. Marks and money are missing |
+| 11.6 | Past years | Partly: `study-groups` and `attendance` include seasons that have ended. Money is missing |
 
 Signing in with Google, Apple or Facebook (`POST /api/auth/social`, and `POST /api/me/social-accounts` to link an account) is built but off until an admin of the server configures it.

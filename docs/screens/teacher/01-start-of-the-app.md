@@ -2,14 +2,14 @@
 
 Teacher app. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-The file is read for the photo only, and a session with its groups once for each one that is `OPEN`. Other screens show these answers without asking again.
+The file is read for the photo only, and a season with its groups once for each one that is `OPEN`. Other screens show these answers without asking again.
 
 ## Calls
 
 | When | Endpoints |
 |---|---|
 | The phone was signed in before | [`GET /api/me`](#me) |
-| After signing in, on every start: the shared data | [`GET /api/grades/options`](#grades)<br>[`GET /api/subjects/options`](#subjects)<br>[`GET /api/me/teacher/profile`](#profile)<br>[`GET /api/me/teacher/places-and-prices`](#places)<br>[`GET /api/me/teacher/files`](#files)<br>[`GET /api/me/teacher/files/{id}`](#file)<br>[`GET /api/me/teacher/sessions`](#sessions)<br>[`GET /api/me/teacher/sessions/{id}`](#session) |
+| After signing in, on every start: the shared data | [`GET /api/grades/options`](#grades)<br>[`GET /api/subjects/options`](#subjects)<br>[`GET /api/me/teacher/profile`](#profile)<br>[`GET /api/me/teacher/places-and-prices`](#places)<br>[`GET /api/me/teacher/files`](#files)<br>[`GET /api/me/teacher/files/{id}`](#file)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 
 ## Endpoints
 
@@ -39,7 +39,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+    "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -68,10 +68,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
+    "reviewRequestedAt": "2026-12-30T20:04:46.340697Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
-    "createdAt": "2026-12-30T00:15:52.296349Z"
+    "passwordChangedAt": "2026-12-30T20:04:46.232546Z",
+    "createdAt": "2026-12-30T20:04:46.234563Z"
   },
   "errors": {}
 }
@@ -247,7 +247,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+            "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -255,23 +255,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
+                "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22260,
-                "uploadedAt": "2026-12-30T00:15:52.180880Z"
+                "sizeBytes": 20738,
+                "uploadedAt": "2026-12-30T20:04:46.104631Z"
               },
               {
-                "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
+                "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 20579,
-                "uploadedAt": "2026-12-30T00:15:52.236437Z"
+                "sizeBytes": 22217,
+                "uploadedAt": "2026-12-30T20:04:46.176056Z"
               }
             ]
           },
           {
-            "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
+            "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -279,18 +279,18 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c44d-a89f-7ff7-a18a-973806e40f7d",
+                "id": "01a2c88e-20d7-7d43-876e-f86b5a3da064",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 21688,
-                "uploadedAt": "2026-12-30T00:15:53.503933Z"
+                "sizeBytes": 22145,
+                "uploadedAt": "2026-12-30T20:04:47.447760Z"
               },
               {
-                "id": "01a2c44d-a8b5-7e72-97b1-6f3237eff80f",
+                "id": "01a2c88e-20eb-7e5e-afb9-aea3a5acc947",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22555,
-                "uploadedAt": "2026-12-30T00:15:53.525830Z"
+                "sizeBytes": 22673,
+                "uploadedAt": "2026-12-30T20:04:47.467824Z"
               }
             ]
           }
@@ -359,19 +359,19 @@ Status 200: `data` is a list of [TeacherFileResponse](#teacherfileresponse).
   "message": null,
   "data": [
     {
-      "id": "01a2c44d-ac34-72f5-a480-48b857944bc2",
+      "id": "01a2c88e-2519-7662-98e2-739f95ba39ea",
       "kind": "PHOTO",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-30T00:15:54.420142Z",
+      "uploadedAt": "2026-12-30T20:04:48.537354Z",
       "checkedAt": null
     },
     {
-      "id": "01a2c44d-ac3c-75d7-8b9e-084dd5ef76cc",
+      "id": "01a2c88e-2520-7824-a9af-c8fdd59c5049",
       "kind": "ID_FRONT",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-30T00:15:54.428326Z",
+      "uploadedAt": "2026-12-30T20:04:48.544477Z",
       "checkedAt": null
     }
   ],
@@ -398,7 +398,7 @@ Needs `MY_DOCUMENTS_READ`. The only answer that is not the base response: the by
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/files/01a2c44d-ac34-72f5-a480-48b857944bc2
+GET /api/me/teacher/files/01a2c88e-2519-7662-98e2-739f95ba39ea
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -432,25 +432,25 @@ For example, status 404:
 }
 ```
 
-<a id="sessions"></a>
+<a id="seasons"></a>
 
-### List my sessions
+### List my seasons
 
-`GET /api/me/teacher/sessions`
+`GET /api/me/teacher/seasons`
 
-Needs `MY_SESSIONS_READ`. The latest first.
+Needs `MY_SEASONS_READ`. The latest first, also those of centers where I teach a group.
 
 #### Request
 
 ```http
-GET /api/me/teacher/sessions
+GET /api/me/teacher/seasons
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
 
 #### Response
 
-Status 200: `data` is a list of [SessionResponse](#sessionresponse).
+Status 200: `data` is a list of [SeasonResponse](#seasonresponse).
 
 ```json
 {
@@ -459,7 +459,8 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
   "message": null,
   "data": [
     {
-      "id": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+      "id": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "center": null,
       "startDate": "2026-09-30",
       "endDate": "2027-05-30",
       "status": "OPEN",
@@ -467,7 +468,8 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
       "studentCount": 6
     },
     {
-      "id": "01a2c44d-aa0e-705e-b94c-1eeefa5520e6",
+      "id": "01a2c88e-2267-7b12-b842-056f36b97cc5",
+      "center": null,
       "startDate": "2025-09-30",
       "endDate": "2026-06-30",
       "status": "SAVED",
@@ -483,13 +485,13 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
 
 Only the [errors any call can give](../README.md#any-error).
 
-<a id="session"></a>
+<a id="season"></a>
 
-### Get a session with its groups
+### Get a season with its groups
 
-`GET /api/me/teacher/sessions/{id}`
+`GET /api/me/teacher/seasons/{id}`
 
-Needs `MY_SESSIONS_READ`.
+Needs `MY_SEASONS_READ`.
 
 #### Request
 
@@ -498,14 +500,14 @@ Needs `MY_SESSIONS_READ`.
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/sessions/01a2c44d-a9ec-7926-ae8d-5c7956200014
+GET /api/me/teacher/seasons/01a2c88e-2228-7574-aa4c-277a6dc015bd
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
 
 #### Response
 
-Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
+Status 200: `data` is [SeasonDetailsResponse](#seasondetailsresponse).
 
 ```json
 {
@@ -513,8 +515,9 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
   "code": null,
   "message": null,
   "data": {
-    "session": {
-      "id": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+    "season": {
+      "id": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+      "center": null,
       "startDate": "2026-09-30",
       "endDate": "2027-05-30",
       "status": "OPEN",
@@ -523,25 +526,31 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
     },
     "groups": [
       {
-        "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
-        "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+        "id": "01a2c88e-2236-737c-9f0f-c314f020e640",
+        "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+        "teacher": {
+          "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+          "fullName": "Hala Mostafa"
+        },
         "name": "Prep 3 A",
         "grade": "PREP_3",
         "place": "CENTER",
         "center": {
-          "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+          "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
           "name": "Nile Learning Center"
         },
         "seats": 12,
         "studentCount": 3,
         "slots": [
           {
+            "id": "01a2c88e-2231-773b-a523-a4c97258ef72",
             "day": "SATURDAY",
             "date": null,
             "startTime": "17:00",
             "minutes": 90
           },
           {
+            "id": "01a2c88e-2231-7b2b-8518-cc12d54b126f",
             "day": "TUESDAY",
             "date": null,
             "startTime": "17:00",
@@ -558,25 +567,31 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
         }
       },
       {
-        "id": "01a2c44d-aa04-73ae-b892-240fdd923039",
-        "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
+        "id": "01a2c88e-225b-7445-80af-0212bf968af7",
+        "seasonId": "01a2c88e-2228-7574-aa4c-277a6dc015bd",
+        "teacher": {
+          "id": "01a2c88e-1c1a-787a-b6a5-103b70db7ecb",
+          "fullName": "Hala Mostafa"
+        },
         "name": "Prep 2 B",
         "grade": "PREP_2",
         "place": "CENTER",
         "center": {
-          "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
+          "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
           "name": "سنتر النور"
         },
         "seats": 10,
         "studentCount": 1,
         "slots": [
           {
+            "id": "01a2c88e-2259-744d-b3af-19354caa6350",
             "day": "SUNDAY",
             "date": null,
             "startTime": "16:00",
             "minutes": 90
           },
           {
+            "id": "01a2c88e-2259-7526-b439-71a96046f579",
             "day": "MONDAY",
             "date": "2027-01-04",
             "startTime": "16:00",
@@ -592,6 +607,26 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
           "fullYear": 170
         }
       }
+    ],
+    "progress": {
+      "sessionCount": 34,
+      "attendancePercent": 86
+    },
+    "groupProgress": [
+      {
+        "groupId": "01a2c88e-2236-737c-9f0f-c314f020e640",
+        "progress": {
+          "sessionCount": 4,
+          "attendancePercent": 83
+        }
+      },
+      {
+        "groupId": "01a2c88e-225b-7445-80af-0212bf968af7",
+        "progress": {
+          "sessionCount": 2,
+          "attendancePercent": 100
+        }
+      }
     ]
   },
   "errors": {}
@@ -602,15 +637,15 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 
 | Status | Code | When | Text in English |
 |---|---|---|---|
-| 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
 
 For example, status 404:
 
 ```json
 {
   "success": false,
-  "code": "SESSION_NOT_FOUND",
-  "message": "Session not found",
+  "code": "SEASON_NOT_FOUND",
+  "message": "Season not found",
   "data": null,
   "errors": {}
 }
@@ -681,23 +716,26 @@ For example, status 404:
 | `uploadedAt` | time in UTC | no |  |
 | `checkedAt` | time in UTC | yes | When an admin checked it. Null while it waits |
 
-### SessionResponse
+### SeasonResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `id` | UUID | no |  |
+| `center` | [GroupCenter](#groupcenter) | yes | the center it belongs to; null for one of a teacher |
 | `startDate` | date `2028-09-16` | no |  |
 | `endDate` | date `2028-09-16` | no |  |
 | `status` | `OPEN` \| `SAVED` | no | `SAVED` after its last day: read only |
 | `groupCount` | number | no |  |
 | `studentCount` | number | no |  |
 
-### SessionDetailsResponse
+### SeasonDetailsResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `session` | [SessionResponse](#sessionresponse) | no |  |
+| `season` | [SeasonResponse](#seasonresponse) | no |  |
 | `groups` | list of [GroupResponse](#groupresponse) | no |  |
+| `progress` | [ProgressResponse](#progressresponse) | no |  |
+| `groupProgress` | list of [GroupProgressResponse](#groupprogressresponse) | no | in the same order as `groups` |
 
 ### PlaceResponse
 
@@ -719,12 +757,20 @@ For example, status 404:
 | `term` | number | no |  |
 | `fullYear` | number | no |  |
 
+### GroupCenter
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `name` | text | no |  |
+
 ### GroupResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `id` | UUID | no |  |
-| `sessionId` | UUID | no |  |
+| `seasonId` | UUID | no |  |
+| `teacher` | [GroupTeacher](#groupteacher) | no |  |
 | `name` | text | no |  |
 | `grade` | text | no |  |
 | `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
@@ -733,6 +779,20 @@ For example, status 404:
 | `studentCount` | number | no |  |
 | `slots` | list of [SlotResponse](#slotresponse) | no |  |
 | `price` | [PriceResponse](#priceresponse) | yes | null when no price is set for this grade and place |
+
+### ProgressResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `sessionCount` | number | no | those that have ended |
+| `attendancePercent` | number | yes | came, also late; null while nobody was expected |
+
+### GroupProgressResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `groupId` | UUID | no |  |
+| `progress` | [ProgressResponse](#progressresponse) | no |  |
 
 ### CenterOption
 
@@ -746,17 +806,18 @@ For example, status 404:
 | `active` | true or false | no |  |
 | `media` | list of [CenterMediaResponse](#centermediaresponse) | no |  |
 
-### GroupCenter
+### GroupTeacher
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `id` | UUID | no |  |
-| `name` | text | no |  |
+| `fullName` | text | no |  |
 
 ### SlotResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
+| `id` | UUID | no |  |
 | `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no |  |
 | `date` | date `2028-09-16` | yes | null for a weekly time |
 | `startTime` | text | no |  |

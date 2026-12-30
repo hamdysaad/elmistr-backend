@@ -78,15 +78,16 @@ class CenterController(
 	@PreAuthorize("hasAuthority('CENTER_DELETE')")
 	fun delete(@PathVariable id: UUID): BaseResponse<Void> = done { centers.delete(id) }
 
-	@Operation(summary = "List the teachers of a center", description = "In order of name.")
+	@Operation(summary = "List the teachers of a center", description = "`search` matches part of the name. In order of name.")
 	@GetMapping("/{id}/teachers")
 	@PreAuthorize("hasAuthority('CENTER_READ') and hasAuthority('USER_READ')")
 	fun teachers(
 		@AuthenticationPrincipal jwt: Jwt,
 		@PathVariable id: UUID,
+		@RequestParam(required = false) search: String?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<UserResponse>> = ok(centers.teachers(jwt.userId, id, page, size))
+	): BaseResponse<PageResponse<UserResponse>> = ok(centers.teachers(jwt.userId, id, search, page, size))
 
 	@Operation(summary = "Add a teacher to a center", description = "A teacher can belong to many centers. Adding one twice changes nothing.")
 	@PutMapping("/{id}/teachers/{teacherId}")
@@ -100,14 +101,15 @@ class CenterController(
 	fun removeTeacher(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable teacherId: UUID): BaseResponse<Void> =
 		done { centers.removeTeacher(jwt.userId, id, teacherId) }
 
-	@Operation(summary = "List the students of a center", description = "Users and children, in order of name.")
+	@Operation(summary = "List the students of a center", description = "`search` matches part of the name. Users and children, in order of name.")
 	@GetMapping("/{id}/students")
 	@PreAuthorize("hasAuthority('CENTER_READ') and hasAuthority('MEMBERSHIP_READ')")
 	fun students(
 		@PathVariable id: UUID,
+		@RequestParam(required = false) search: String?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<StudentResponse>> = ok(memberships.studentsOfCenter(id, page, size))
+	): BaseResponse<PageResponse<StudentResponse>> = ok(memberships.studentsOfCenter(id, search, page, size))
 
 	@Operation(summary = "List the accounts of a center", description = "The people who sign in for it.")
 	@GetMapping("/{id}/accounts")
