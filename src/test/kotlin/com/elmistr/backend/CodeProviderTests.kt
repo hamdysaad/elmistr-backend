@@ -58,10 +58,9 @@ class CodeProviderTests {
 	}
 
 	private val misr = mapOf("clientId" to "a", "apiKey" to "b", "sender" to "Elmistr")
-	private val onWhatsApp = mapOf("whatsAppSender" to "+14155550100", "whatsAppTemplateEn" to "HX" + "1".repeat(32))
 
 	private fun list() = api.call("GET", path, token = root).expect(200).body!!
-	private fun provider(type: String): JsonNode = list()["providers"].values().single { it["type"].asString() == type }
+	private fun provider(type: String): JsonNode = list()["channels"].values().flatMap { it["providers"].values() }.single { it["type"].asString() == type }
 	private fun id(type: String) = provider(type)["id"].asString()
 	private fun setUp(type: String, settings: Map<String, String>) = api.call("PATCH", "$path/${id(type)}", mapOf("settings" to settings), root)
 	private fun status(type: String, active: Boolean) = api.call("PUT", "$path/${id(type)}/status", mapOf("active" to active), root)
@@ -70,8 +69,8 @@ class CodeProviderTests {
 		status(type, true).expect(200)
 	}
 
-	/** The providers that a channel uses. */
-	private fun used(channel: String) = list()["channels"].values().single { it["channel"].asString() == channel }["providers"].values().map { it.asString() }
+	/** The providers of a channel that are on. */
+	private fun used(channel: String) = list()["channels"].values().single { it["channel"].asString() == channel }["providers"].values().filter { it["active"].asBoolean() }.map { it["type"].asString() }
 	private fun delivery(vararg clients: CodeProviderClient, mail: MailProperties = MailProperties()) =
 		CodeDelivery(providers, channels, settings, OtpProperties(), WhatsAppProperties(apiVersion = "v1", template = "t"), mail, whatsApp, clients.toList())
 
@@ -94,28 +93,16 @@ class CodeProviderTests {
 	@Test
 	fun `names the settings that are missing or wrong`() {
 		val errors = setUp("TWILIO", mapOf("accountSid" to "wrong", "extra" to "x")).expect(400, "VALIDATION_FAILED").body!!["errors"]
-		// Without a sender it could not send by any channel.
 		assertEquals(setOf("settings.accountSid", "settings.authToken", "settings.extra", "settings.sender"), errors.propertyNames().toSet())
 		assertEquals("is required", errors["settings.authToken"].asString())
 		setUp("SMTP", smtp + ("port" to "70000")).expect(400, "VALIDATION_FAILED")
 	}
 
 	@Test
-	fun `one provider serves every channel it is set up for`() {
-		turnOn("TWILIO", twilio)
-		assertEquals(listOf("SMS", "WHATSAPP"), provider("TWILIO")["channels"].values().map { it.asString() })
-		assertEquals(listOf("SMS"), provider("TWILIO")["readyChannels"].values().map { it.asString() })
-		assertEquals(emptyList(), used("WHATSAPP"))
-		setUp("TWILIO", onWhatsApp).expect(200)
-		assertEquals(listOf("TWILIO"), used("WHATSAPP"))
-		assertEquals(listOf("TWILIO"), used("SMS"))
-
-		val client = FakeClient(OtpProvider.TWILIO)
-		val delivery = delivery(client)
-		assertEquals(listOf(OtpChannel.WHATSAPP, OtpChannel.SMS), delivery.channels(emailToo = true))
-		delivery.send(CodeRecipient("+201012345678"), "654321", "en")
-		delivery.send(CodeRecipient("+201012345678"), "654321", "en", OtpChannel.SMS)
-		assertEquals(listOf(OtpChannel.WHATSAPP, OtpChannel.SMS), client.channels)
+	fun `settings that a provider no longer has do not stop a change`() {
+		db.update("update code_providers set settings = '{\"whatsAppSender\":\"+14155550100\"}' where type = 'TWILIO'")
+		setUp("TWILIO", twilio).expect(200)
+		assertEquals(setOf("accountSid", "sender"), provider("TWILIO")["settings"].propertyNames().toSet())
 	}
 
 	@Test
@@ -123,7 +110,7 @@ class CodeProviderTests {
 		setUp("TWILIO", twilio).expect(200)
 		// As after a change of JWT_SECRET.
 		db.update("update code_providers set secrets = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' where type = 'TWILIO'")
-		assertTrue(provider("TWILIO")["readyChannels"].isEmpty)
+		assertFalse(provider("TWILIO")["ready"].asBoolean())
 		status("TWILIO", true).expect(409, "CODE_PROVIDER_NOT_READY")
 		turnOn("TWILIO", mapOf("authToken" to "new"))
 	}
@@ -142,13 +129,13 @@ class CodeProviderTests {
 		val delivery = delivery(misrClient, twilioClient)
 		turnOn("TWILIO", twilio)
 		turnOn("SMS_MISR", misr)
-		fun order(vararg types: String) = api.call("PUT", "$path/order", mapOf("providers" to types.map(::id)), root)
+		fun order(vararg types: String) = api.call("PUT", "$path/channels/SMS/providers", mapOf("providers" to types.map(::id)), root)
 		fun send() = delivery.send(CodeRecipient("+201012345678"), "654321", "en")
-		order("TWILIO", "SMS_MISR", "SMTP", "WHATSAPP_CLOUD").expect(200)
+		order("TWILIO", "SMS_MISR").expect(200)
 		assertEquals(listOf("TWILIO", "SMS_MISR"), used("SMS"))
 		send()
 		assertEquals(1 to 0, twilioClient.sent.size to misrClient.sent.size)
-		order("SMS_MISR", "TWILIO", "SMTP", "WHATSAPP_CLOUD").expect(200)
+		order("SMS_MISR", "TWILIO").expect(200)
 		send()
 		assertEquals(1 to 1, twilioClient.sent.size to misrClient.sent.size)
 		// The next one takes over when the first fails.
@@ -156,7 +143,7 @@ class CodeProviderTests {
 		send()
 		assertEquals(2, twilioClient.sent.size)
 		order("TWILIO").expect(400, "INVALID_PROVIDER_ORDER")
-		order("TWILIO", "TWILIO", "SMTP", "WHATSAPP_CLOUD").expect(400, "INVALID_PROVIDER_ORDER")
+		order("TWILIO", "SMTP").expect(400, "INVALID_PROVIDER_ORDER")
 	}
 
 	@Test
@@ -174,11 +161,11 @@ class CodeProviderTests {
 
 	@Test
 	fun `a test says why the provider refused`() {
+		api.call("POST", "$path/${id("SMTP")}/test", mapOf("to" to "me@example.com"), root).expect(409, "CODE_PROVIDER_NOT_READY")
 		setUp("SMTP", smtp).expect(200)
-		fun test(channel: String, to: String) = api.call("POST", "$path/${id("SMTP")}/test", mapOf("channel" to channel, "to" to to), root)
-		test("EMAIL", "nobody").expect(400, "VALIDATION_FAILED")
-		test("SMS", "+201012345678").expect(400, "CHANNEL_UNAVAILABLE")
-		val result = test("EMAIL", "me@example.com").expect(200).body!!
+		fun test(to: String) = api.call("POST", "$path/${id("SMTP")}/test", mapOf("to" to to), root)
+		test("nobody").expect(400, "VALIDATION_FAILED")
+		val result = test("me@example.com").expect(200).body!!
 		assertFalse(result["sent"].asBoolean())
 		assertTrue(result["error"].asString().isNotBlank())
 		assertFalse(provider("SMTP")["lastError"].isNull)
@@ -187,12 +174,10 @@ class CodeProviderTests {
 	/** Records what it was asked to send, and refuses when [broken]. */
 	private class FakeClient(override val type: OtpProvider, var broken: Boolean = false) : CodeProviderClient {
 		val sent = mutableListOf<String>()
-		val channels = mutableListOf<OtpChannel>()
 		var usedSettings = emptyMap<String, String>()
-		override fun send(settings: Map<String, String>, channel: OtpChannel, to: String, code: String, language: String) {
+		override fun send(settings: Map<String, String>, to: String, code: String, language: String) {
 			check(!broken) { "refused $code" }
 			sent += to
-			channels += channel
 			usedSettings = settings
 		}
 	}

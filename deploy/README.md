@@ -43,6 +43,10 @@ Anyone can then sign in with any phone number that is not an admin's, so never s
 
 A rollback does not undo database migrations.
 
+How to log in to the server: [access-server.md](access-server.md).
+All settings, and how to change them safely: [edit-settings.md](edit-settings.md).
+The database, in the terminal or DataGrip: [connect-database.md](connect-database.md).
+
 ## New server
 
 1. Install nginx, MySQL 8, certbot and Java 21 or newer. Open ports 80 and 443, and point a host name at it.

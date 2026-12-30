@@ -11,7 +11,7 @@ import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 import java.time.Instant
 
-/** Our account at a company that sends one-time codes, for every channel it can send by. */
+/** Our account at a company that sends one-time codes. */
 @Entity
 @Table(name = "code_providers")
 class CodeProvider(
@@ -29,7 +29,7 @@ class CodeProvider(
 	@Column(nullable = false)
 	var active: Boolean = false
 
-	/** Its place in the order in which providers are tried. */
+	/** Its place in the order in which the providers of its channel are tried. */
 	@Column(nullable = false)
 	var sortOrder: Int = 0
 

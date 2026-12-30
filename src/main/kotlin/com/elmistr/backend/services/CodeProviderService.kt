@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 
-/** The settings of one-time codes: the channels, and the providers that serve all of them. Both are switched on or off and tried in order. */
+/** The settings of one-time codes: the channels, and the providers of each. Both are switched on or off and tried in order. */
 @Service
 class CodeProviderService(
 	private val providers: CodeProviderRepository,
@@ -37,14 +37,14 @@ class CodeProviderService(
 ) : TransactionalService(transaction) {
 
 	fun list(): CodeSettingsResponse = inTransaction {
-		val all = providers.findAllByOrderBySortOrderAscIdAsc()
+		val byChannel = providers.findAllByOrderBySortOrderAscIdAsc().groupBy { it.type.channel }
 		CodeSettingsResponse(
 			fixedCode = otp.isFixed,
 			channels = channels.findAllByOrderBySortOrder().map { place ->
-				val own = all.filter { it.active && place.channel in settings.channels(it) }.map { it.type }
-				CodeChannelResponse(place.channel, place.active, place.active && own.isEmpty() && delivery.serverHas(place.channel), own)
+				val own = byChannel[place.channel].orEmpty()
+				val none = own.none { it.active && settings.isReady(it) }
+				CodeChannelResponse(place.channel, place.active, place.active && none && delivery.serverHas(place.channel), own.map(::respond))
 			},
-			providers = all.map(::respond),
 		)
 	}
 
@@ -60,8 +60,10 @@ class CodeProviderService(
 
 	fun update(id: UUID, request: UpdateCodeProviderRequest): CodeProviderResponse = inTransaction {
 		val provider = find(id)
+		val fields = provider.type.fields.map { it.name }
 		val secrets = provider.type.fields.filter { it.secret }.map { it.name }
-		val before = settings.visible(provider) + settings.secrets(provider).orEmpty()
+		// Without the settings that an older version had.
+		val before = (settings.visible(provider) + settings.secrets(provider).orEmpty()).filterKeys { it in fields }
 		val (visible, secret) = check(provider.type, before + request.settings.filterNot { (name, value) -> name in secrets && value.isBlank() })
 		provider.settings = settings.write(visible)
 		provider.secrets = settings.writeSecrets(secret)
@@ -74,16 +76,16 @@ class CodeProviderService(
 
 	fun setActive(id: UUID, active: Boolean): CodeProviderResponse = inTransaction {
 		val provider = find(id)
-		if (active && settings.channels(provider).isEmpty()) throw ConflictException(ErrorCode.CODE_PROVIDER_NOT_READY)
+		if (active && !settings.isReady(provider)) throw ConflictException(ErrorCode.CODE_PROVIDER_NOT_READY)
 		provider.active = active
 		providers.flush()
 		respond(provider)
 	}
 
-	fun reorder(order: List<UUID>): CodeSettingsResponse {
+	fun reorder(channel: OtpChannel, order: List<UUID>): CodeSettingsResponse {
 		inTransaction {
 			channels.findAllLocked()
-			val all = providers.findAll()
+			val all = providers.findAll().filter { it.type.channel == channel }
 			if (order.size != all.size || order.toSet() != all.map { it.requireId() }.toSet()) throw BadRequestException(ErrorCode.INVALID_PROVIDER_ORDER)
 			all.forEach { it.sortOrder = order.indexOf(it.requireId()) + 1 }
 		}
@@ -104,18 +106,18 @@ class CodeProviderService(
 	/** Works for a provider that is switched off, and also while the server has a fixed code. */
 	fun test(id: UUID, request: TestCodeProviderRequest, language: String): CodeProviderTestResponse {
 		val provider = inTransaction { find(id) }
-		val channel = request.channel
-		if (channel !in settings.channels(provider)) throw BadRequestException(ErrorCode.CHANNEL_UNAVAILABLE)
+		val channel = provider.type.channel
+		if (!settings.isReady(provider)) throw ConflictException(ErrorCode.CODE_PROVIDER_NOT_READY)
 		val to = if (channel == OtpChannel.EMAIL) Identifiers.email(request.to) else Identifiers.phone(request.to)
 		if (channel == OtpChannel.EMAIL && !EMAIL.matches(to)) throw InvalidFieldsException(mapOf("to" to "validation.email"))
-		val error = delivery.sendWith(provider, channel, to, TEST_CODE, language)
+		val error = delivery.sendWith(provider, to, TEST_CODE, language)
 		return CodeProviderTestResponse(sent = error == null, error = error)
 	}
 
 	private fun find(id: UUID): CodeProvider = providers.findByIdOrNull(id).orNotFound(ErrorCode.CODE_PROVIDER_NOT_FOUND)
 
 	private fun respond(provider: CodeProvider) = CodeProviderResponse(
-		provider.requireId(), provider.type, provider.type.channels.keys.toList(), settings.channels(provider), provider.active,
+		provider.requireId(), provider.type, provider.active, settings.isReady(provider),
 		provider.type.fields.map { CodeProviderFieldResponse(it.name, it.secret, it.required) }, settings.visible(provider),
 		provider.lastSentAt, provider.lastFailedAt, provider.lastError,
 	)
@@ -134,8 +136,6 @@ class CodeProviderService(
 			}
 		}
 		if (type == OtpProvider.SMTP && given["port"]?.toIntOrNull()?.let { it in 1..65535 } == false) errors["settings.port"] = "validation.invalid"
-		// It must be able to send by one channel at least.
-		if (type.channels.values.none { given.keys.containsAll(it) }) type.channels.values.first().filter { it !in given }.forEach { errors["settings.$it"] = "validation.required" }
 		if (errors.isNotEmpty()) throw InvalidFieldsException(errors)
 		val secret = type.fields.filter { it.secret }.map { it.name }.toSet()
 		return given.filterKeys { it !in secret } to given.filterKeys { it in secret }

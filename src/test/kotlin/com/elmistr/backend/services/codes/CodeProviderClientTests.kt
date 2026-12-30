@@ -1,6 +1,5 @@
 package com.elmistr.backend.services.codes
 
-import com.elmistr.backend.enums.OtpChannel
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.context.support.ResourceBundleMessageSource
@@ -20,7 +19,6 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientResponseException
 import java.util.Base64
 import kotlin.test.assertEquals
-import tools.jackson.databind.json.JsonMapper
 
 /** What each provider is sent. */
 class CodeProviderClientTests {
@@ -46,7 +44,7 @@ class CodeProviderClientTests {
 				),
 			)
 			.andRespond(withSuccess("{}", MediaType.APPLICATION_JSON))
-		whatsApp.send(meta, OtpChannel.WHATSAPP, phone, "123456", "ar")
+		whatsApp.send(meta, phone, "123456", "ar")
 		server.verify()
 	}
 
@@ -71,7 +69,7 @@ class CodeProviderClientTests {
 			.andExpect { checkNotNull(it.headers.getFirst("Idempotency-Key")).let(java.util.UUID::fromString) }
 			.andExpect(content().json("""{"sender":"Elmistr","to":"+201012345678","templateCode":"sys-ar","code":"012345"}"""))
 			.andRespond(withStatus(HttpStatus.ACCEPTED))
-		SmsMisrClient(builder.build()).send(mapOf("clientId" to "acc-1", "apiKey" to "key-1", "sender" to "Elmistr"), OtpChannel.SMS, phone, "012345", "ar")
+		SmsMisrClient(builder.build()).send(mapOf("clientId" to "acc-1", "apiKey" to "key-1", "sender" to "Elmistr"), phone, "012345", "ar")
 		server.verify()
 	}
 
@@ -93,32 +91,7 @@ class CodeProviderClientTests {
 					),
 				)
 				.andRespond(withStatus(HttpStatus.CREATED))
-			TwilioClient(builder.build(), texts, JsonMapper()).send(mapOf("accountSid" to account, "authToken" to "token", "sender" to sender), OtpChannel.SMS, phone, "123456", "en")
-			server.verify()
-		}
-	}
-
-	@Test
-	fun `Twilio also sends by WhatsApp, with a template of the language`() {
-		val account = "AC" + "0".repeat(32)
-		val english = "HX" + "1".repeat(32)
-		val arabic = "HX" + "2".repeat(32)
-		val settings = mapOf("accountSid" to account, "authToken" to "token", "whatsAppSender" to "+14155550100", "whatsAppTemplateEn" to english)
-		for ((given, language, template) in listOf(Triple(settings, "ar", english), Triple(settings + ("whatsAppTemplateAr" to arabic), "ar", arabic))) {
-			server.reset()
-			server.expect(requestTo("https://api.twilio.com/2010-04-01/Accounts/$account/Messages.json"))
-				.andExpect(
-					content().formData(
-						LinkedMultiValueMap<String, String>().apply {
-							add("To", "whatsapp:$phone")
-							add("From", "whatsapp:+14155550100")
-							add("ContentSid", template)
-							add("ContentVariables", """{"1":"012345"}""")
-						},
-					),
-				)
-				.andRespond(withStatus(HttpStatus.CREATED))
-			TwilioClient(builder.build(), texts, JsonMapper()).send(given, OtpChannel.WHATSAPP, phone, "012345", language)
+			TwilioClient(builder.build(), texts).send(mapOf("accountSid" to account, "authToken" to "token", "sender" to sender), phone, "123456", "en")
 			server.verify()
 		}
 	}
@@ -127,7 +100,7 @@ class CodeProviderClientTests {
 	fun `a refusal is an exception`() {
 		server.expect(requestTo("https://api.smsmisr.com/api/v2/otp")).andRespond(withStatus(HttpStatus.UNAUTHORIZED))
 		assertThrows<RestClientResponseException> {
-			SmsMisrClient(builder.build()).send(mapOf("clientId" to "a", "apiKey" to "b", "sender" to "c"), OtpChannel.SMS, phone, "123456", "en")
+			SmsMisrClient(builder.build()).send(mapOf("clientId" to "a", "apiKey" to "b", "sender" to "c"), phone, "123456", "en")
 		}
 	}
 

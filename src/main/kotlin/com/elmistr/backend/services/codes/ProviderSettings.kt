@@ -2,7 +2,6 @@ package com.elmistr.backend.services.codes
 
 import com.elmistr.backend.config.JwtProperties
 import com.elmistr.backend.entities.CodeProvider
-import com.elmistr.backend.enums.OtpChannel
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
 import java.security.SecureRandom
@@ -26,11 +25,10 @@ class ProviderSettings(jwt: JwtProperties, private val json: JsonMapper) {
 	/** Null when none were entered yet, or they were encrypted with another key. */
 	fun secrets(provider: CodeProvider): Map<String, String>? = runCatching { read(decrypt(provider.secrets)) }.getOrNull()
 
-	/** Those it has all the details for. */
-	fun channels(provider: CodeProvider): List<OtpChannel> {
-		val has = visible(provider).keys + (secrets(provider) ?: return emptyList()).keys
-		if (!has.containsAll(provider.type.fields.filter { it.required }.map { it.name })) return emptyList()
-		return provider.type.channels.filterValues { has.containsAll(it) }.keys.toList()
+	/** Whether all its details are there, so it can send. */
+	fun isReady(provider: CodeProvider): Boolean {
+		val has = visible(provider).keys + (secrets(provider) ?: return false).keys
+		return has.containsAll(provider.type.fields.filter { it.required }.map { it.name })
 	}
 
 	fun write(values: Map<String, String>): String = json.writeValueAsString(values)

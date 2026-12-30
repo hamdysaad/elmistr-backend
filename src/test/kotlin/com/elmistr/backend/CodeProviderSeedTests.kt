@@ -31,9 +31,9 @@ class CodeProviderSeedTests {
 		val body = api.call("GET", "/api/code-providers", token = root).expect(200).body!!
 		assertEquals(OtpChannel.entries.map { it.name }, body["channels"].values().map { it["channel"].asString() })
 		assertTrue(body["channels"].values().all { it["active"].asBoolean() })
-		val providers = body["providers"].values()
+		val providers = body["channels"].values().flatMap { it["providers"].values() }
 		assertEquals(OtpProvider.entries.map { it.name }, providers.map { it["type"].asString() })
-		assertTrue(providers.all { !it["active"].asBoolean() && it["readyChannels"].isEmpty })
+		assertTrue(providers.all { !it["active"].asBoolean() && !it["ready"].asBoolean() })
 
 		val email = "/api/code-providers/${providers.single { it["type"].asString() == "SMTP" }["id"].asString()}"
 		api.call("PUT", "$email/status", mapOf("active" to true), root).expect(409, "CODE_PROVIDER_NOT_READY")
@@ -44,7 +44,7 @@ class CodeProviderSeedTests {
 		db.update("delete from code_providers where type = 'TWILIO'")
 		service.addMissing()
 		service.addMissing()
-		val after = api.call("GET", "/api/code-providers", token = root).expect(200).body!!["providers"].values()
-		assertEquals(listOf("WHATSAPP_CLOUD", "SMS_MISR", "SMTP", "TWILIO"), after.map { it["type"].asString() })
+		val after = api.call("GET", "/api/code-providers", token = root).expect(200).body!!["channels"].values().flatMap { it["providers"].values() }
+		assertEquals(OtpProvider.entries.map { it.name }, after.map { it["type"].asString() })
 	}
 }

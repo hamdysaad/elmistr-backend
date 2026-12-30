@@ -33,10 +33,9 @@ class CodeDelivery(
 	private class Route(val channel: OtpChannel, val provider: CodeProvider?)
 
 	private fun routes(): List<Route> {
-		val active = providers.findByActiveTrueOrderBySortOrderAscIdAsc().map { it to settings.channels(it) }
+		val active = providers.findByActiveTrueOrderBySortOrderAscIdAsc().filter(settings::isReady).groupBy { it.type.channel }
 		return activeChannels().flatMap { channel ->
-			active.filter { (_, own) -> channel in own }.map { (provider) -> Route(channel, provider) }
-				.ifEmpty { listOfNotNull(Route(channel, null).takeIf { serverHas(channel) }) }
+			active[channel]?.map { Route(channel, it) } ?: listOfNotNull(Route(channel, null).takeIf { serverHas(channel) })
 		}
 	}
 
@@ -68,10 +67,10 @@ class CodeDelivery(
 					return
 				}
 				val client = clients.getValue(if (route.channel == OtpChannel.EMAIL) OtpProvider.SMTP else OtpProvider.WHATSAPP_CLOUD)
-				val error = failure(code) { client.send(checkNotNull(serverSettings(route.channel)), route.channel, address, code, language) }
+				val error = failure(code) { client.send(checkNotNull(serverSettings(route.channel)), address, code, language) }
 				if (error == null) return
 				log.error("The {} settings of the server could not send a code: {}", route.channel, error)
-			} else if (sendWith(route.provider, route.channel, address, code, language) == null) {
+			} else if (sendWith(route.provider, address, code, language) == null) {
 				return
 			}
 		}
@@ -79,15 +78,15 @@ class CodeDelivery(
 	}
 
 	/** Returns what went wrong, or null when the provider accepted the code. */
-	fun sendWith(provider: CodeProvider, channel: OtpChannel, to: String, code: String, language: String): String? {
-		val error = failure(code) { clients.getValue(provider.type).send(all(provider), channel, to, code, language) }
+	fun sendWith(provider: CodeProvider, to: String, code: String, language: String): String? {
+		val error = failure(code) { clients.getValue(provider.type).send(all(provider), to, code, language) }
 		val id = provider.requireId()
 		if (error == null) {
 			providers.recordSent(id, Instant.now())
-			log.info("{} accepted a code by {}", provider.type, channel)
+			log.info("{} accepted a code", provider.type)
 		} else {
 			providers.recordFailed(id, Instant.now(), error)
-			log.error("{} could not send a code by {}: {}", provider.type, channel, error)
+			log.error("{} could not send a code: {}", provider.type, error)
 		}
 		return error
 	}

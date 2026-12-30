@@ -4,17 +4,16 @@ package com.elmistr.backend.enums
 class ProviderField(val name: String, val secret: Boolean = false, val required: Boolean = true, val format: Regex? = null)
 
 private val TEMPLATE = Regex("[a-z0-9_]{1,512}")
-private val CONTENT_ID = Regex("HX[0-9a-fA-F]{32}")
 private val EMAIL = Regex("[^@\\s<>,;]+@[^@\\s<>,;]+\\.[^@\\s<>,;]+")
 
 /**
- * The companies that can send codes, and what each needs to know. To add one, add it here and write its `CodeProviderClient`.
- * [channels] are those it can send by, each with the optional fields that it needs as well.
+ * The companies that can send codes, each by one channel, and what each needs to know.
+ * To add one, add it here and write its `CodeProviderClient`.
  */
-enum class OtpProvider(val channels: Map<OtpChannel, Set<String>>, val fields: List<ProviderField>) {
+enum class OtpProvider(val channel: OtpChannel, val fields: List<ProviderField>) {
 	/** Meta's own API. */
 	WHATSAPP_CLOUD(
-		mapOf(OtpChannel.WHATSAPP to emptySet()),
+		OtpChannel.WHATSAPP,
 		listOf(
 			ProviderField("phoneNumberId", format = Regex("[0-9]{1,30}")),
 			ProviderField("accessToken", secret = true),
@@ -24,7 +23,7 @@ enum class OtpProvider(val channels: Map<OtpChannel, Set<String>>, val fields: L
 		),
 	),
 	SMS_MISR(
-		mapOf(OtpChannel.SMS to emptySet()),
+		OtpChannel.SMS,
 		listOf(
 			ProviderField("clientId", format = Regex("[\\x21-\\x7E]{1,100}")),
 			ProviderField("apiKey", secret = true),
@@ -34,20 +33,16 @@ enum class OtpProvider(val channels: Map<OtpChannel, Set<String>>, val fields: L
 		),
 	),
 	TWILIO(
-		mapOf(OtpChannel.SMS to setOf("sender"), OtpChannel.WHATSAPP to setOf("whatsAppSender", "whatsAppTemplateEn")),
+		OtpChannel.SMS,
 		listOf(
 			ProviderField("accountSid", format = Regex("AC[0-9a-fA-F]{32}")),
 			ProviderField("authToken", secret = true),
 			/** A phone number, a sender name, or the id of a messaging service. */
-			ProviderField("sender", required = false),
-			/** A phone number that Twilio connected to WhatsApp, and the ids of approved templates with the code as `{{1}}`. */
-			ProviderField("whatsAppSender", required = false, format = Regex("\\+[0-9]{8,15}")),
-			ProviderField("whatsAppTemplateEn", required = false, format = CONTENT_ID),
-			ProviderField("whatsAppTemplateAr", required = false, format = CONTENT_ID),
+			ProviderField("sender"),
 		),
 	),
 	SMTP(
-		mapOf(OtpChannel.EMAIL to emptySet()),
+		OtpChannel.EMAIL,
 		listOf(
 			ProviderField("host", format = Regex("[A-Za-z0-9.-]{1,253}")),
 			ProviderField("port", format = Regex("[0-9]{1,5}")),

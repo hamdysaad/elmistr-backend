@@ -1,6 +1,5 @@
 package com.elmistr.backend.services.codes
 
-import com.elmistr.backend.enums.OtpChannel
 import com.elmistr.backend.enums.OtpProvider
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
@@ -14,7 +13,7 @@ import org.springframework.web.client.RestClient
 class WhatsAppClient(private val properties: WhatsAppProperties, private val http: RestClient) : CodeProviderClient {
 	override val type = OtpProvider.WHATSAPP_CLOUD
 
-	override fun send(settings: Map<String, String>, channel: OtpChannel, to: String, code: String, language: String) {
+	override fun send(settings: Map<String, String>, to: String, code: String, language: String) {
 		// Meta requires the code twice: once in the text and once for the "copy code" button.
 		val parameters = texts(code)
 		post(

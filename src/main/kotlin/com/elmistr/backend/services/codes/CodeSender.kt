@@ -41,5 +41,5 @@ interface CodeProviderClient {
 	val type: OtpProvider
 
 	/** Any exception means that it was not sent. [to] is a phone number or an email address. */
-	fun send(settings: Map<String, String>, channel: OtpChannel, to: String, code: String, language: String)
+	fun send(settings: Map<String, String>, to: String, code: String, language: String)
 }

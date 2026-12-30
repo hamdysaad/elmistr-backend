@@ -1,6 +1,5 @@
 package com.elmistr.backend.services.codes
 
-import com.elmistr.backend.enums.OtpChannel
 import com.elmistr.backend.enums.OtpProvider
 import org.springframework.context.MessageSource
 import org.springframework.mail.javamail.JavaMailSender
@@ -25,7 +24,7 @@ class CodeTexts(private val messages: MessageSource) {
 class EmailClient(private val texts: CodeTexts) : CodeProviderClient {
 	override val type = OtpProvider.SMTP
 
-	override fun send(settings: Map<String, String>, channel: OtpChannel, to: String, code: String, language: String) {
+	override fun send(settings: Map<String, String>, to: String, code: String, language: String) {
 		val mail = connect(settings)
 		val message = mail.createMimeMessage()
 		MimeMessageHelper(message, "UTF-8").apply {
