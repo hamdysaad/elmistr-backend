@@ -2,13 +2,15 @@
 
 What each screen of the new teacher app (`TeacherAssistantApp/lib/elmistr`) sends to this backend, and what comes back.
 
+**Host (dev server):** `https://elmistr.158.101.238.166.sslip.io`. To try the endpoints: [Swagger](https://elmistr.158.101.238.166.sslip.io/swagger-ui/index.html).
+
 - **Screens** below lists the calls of each screen, with the screen numbers of `Elmistr-app-screens.pdf`.
 - **[Endpoints](#endpoints)** has the full request, the full response and the errors of each call.
 - **[What is missing](#missing)** lists the screens of the design that have no endpoint yet, for the teacher app and the parent app.
 
 The fields come from the OpenAPI document of the backend, and the requests and responses are real calls with test data. The error examples are put together from the codes and texts of the backend. In examples, lists show at most two items, and tokens and passwords are replaced.
 
-> This describes the code of 30 December 2026. **[screens](screens/README.md)** has the same details as one file for each screen, also for the parent app.
+> This describes the code of 30 December 2026. **[screens](screens/README.md)** has the same details as one file for each screen, also for the parent app. The parent app: [parent-app-endpoints.md](parent-app-endpoints.md).
 
 ## Rules for every call
 
@@ -624,17 +626,17 @@ Body:
 |---|---|---|---|
 | `identifier` | text | yes | up to 254 characters |
 | `password` | text | yes | up to 200 characters |
-| `role` | `TEACHER` \| `USER` | yes |  |
-| `device` | `DeviceRequest` | yes |  |
+| `role` | `TEACHER` \| `USER` | yes | `TEACHER` in the teacher app, `USER` in the parent app |
+| `device` | `DeviceRequest` | yes | the phone, for the list of signed-in devices |
 
 `DeviceRequest`
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `name` | text | yes | up to 100 characters |
+| `name` | text | yes | up to 100 characters; such as `Samsung A54` |
 | `platform` | `ANDROID` \| `IOS` | yes |  |
-| `osVersion` | text | no | up to 50 characters |
-| `appVersion` | text | no | up to 50 characters |
+| `osVersion` | text | no | up to 50 characters; such as `19.1` |
+| `appVersion` | text | no | up to 50 characters; such as `1.4.0` |
 
 ```http
 POST /api/auth/login/mobile
@@ -726,7 +728,7 @@ For example, status 401:
 
 `POST /api/auth/login-with-code`
 
-Public, no token. Needs a `LOGIN` code.
+Public, no token. Needs a `LOGIN` code. This call does not check which app it is: refuse an account whose `roles` has no `TEACHER`, and log it out again. The answer has the whole account, more than the login with a password.
 
 #### Request
 

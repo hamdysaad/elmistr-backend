@@ -28,17 +28,17 @@ Body:
 |---|---|---|---|
 | `identifier` | text | yes | up to 254 characters |
 | `password` | text | yes | up to 200 characters |
-| `role` | `TEACHER` \| `USER` | yes |  |
-| `device` | `DeviceRequest` | yes |  |
+| `role` | `TEACHER` \| `USER` | yes | `TEACHER` in the teacher app, `USER` in the parent app |
+| `device` | `DeviceRequest` | yes | the phone, for the list of signed-in devices |
 
 `DeviceRequest`
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `name` | text | yes | up to 100 characters |
+| `name` | text | yes | up to 100 characters; such as `Samsung A54` |
 | `platform` | `ANDROID` \| `IOS` | yes |  |
-| `osVersion` | text | no | up to 50 characters |
-| `appVersion` | text | no | up to 50 characters |
+| `osVersion` | text | no | up to 50 characters; such as `19.1` |
+| `appVersion` | text | no | up to 50 characters; such as `1.4.0` |
 
 ```http
 POST /api/auth/login/mobile
@@ -188,7 +188,7 @@ For example, status 400:
 
 `POST /api/auth/login-with-code`
 
-Public, no token. Needs a `LOGIN` code.
+Public, no token. Needs a `LOGIN` code. This call does not check which app it is: refuse an account whose `roles` has no `USER`, and log it out again. The answer has the whole account, more than the login with a password.
 
 #### Request
 

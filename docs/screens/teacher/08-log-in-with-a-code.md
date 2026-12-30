@@ -17,7 +17,7 @@ Teacher app, design screen 2.2. [All screens](../README.md) · [Rules for every 
 
 `POST /api/auth/login-with-code`
 
-Public, no token. Needs a `LOGIN` code.
+Public, no token. Needs a `LOGIN` code. This call does not check which app it is: refuse an account whose `roles` has no `TEACHER`, and log it out again. The answer has the whole account, more than the login with a password.
 
 #### Request
 
