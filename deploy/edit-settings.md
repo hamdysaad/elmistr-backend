@@ -60,6 +60,14 @@ sudo journalctl -u elmistr -n 100 --no-pager
 sudo cp -p /etc/elmistr.env.bak /etc/elmistr.env && sudo systemctl restart elmistr
 ```
 
+`Read-only file system` in the log means that the service file on the server is older than [elmistr.service](elmistr.service),
+which gives the backend its folder for uploads. A push does not update it. Copy it from your computer:
+
+```bash
+scp deploy/elmistr.service ubuntu@158.101.238.166:/tmp/
+ssh ubuntu@158.101.238.166 "sudo install -m 644 /tmp/elmistr.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl restart elmistr"
+```
+
 When all is well, remove the copy, because it holds the passwords too: `sudo rm /etc/elmistr.env.bak`
 
 ## The settings
