@@ -13,7 +13,7 @@ data class RegisterTeacherRequest(
 	val lastName: String,
 	@field:NotBlank(message = "{validation.required}") @field:Size(max = 30, message = "{validation.max}")
 	val phone: String,
-	/** From WhatsApp, after `POST /api/auth/codes` with purpose `SIGN_UP`. */
+	/** Sent to the phone, after `POST /api/auth/codes` with purpose `SIGN_UP`. */
 	@field:NotBlank(message = "{validation.required}") @field:Size(max = 20, message = "{validation.max}")
 	val code: String,
 	@field:NotEmpty(message = "{validation.required}")

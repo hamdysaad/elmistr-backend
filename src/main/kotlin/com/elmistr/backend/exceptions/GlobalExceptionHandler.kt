@@ -33,6 +33,10 @@ class GlobalExceptionHandler(
 	@ExceptionHandler(ApiException::class)
 	fun handleApiException(ex: ApiException, request: HttpServletRequest) = respond(ex.status, ex.code, request, args = ex.args)
 
+	@ExceptionHandler(InvalidFieldsException::class)
+	fun handleInvalidFields(ex: InvalidFieldsException, request: HttpServletRequest) =
+		respond(ex.status, ex.code, request, errors = ex.errors.mapValues { message(it.value, request) })
+
 	/** Two requests can both pass the "already in use" checks; the unique constraints decide. */
 	@ExceptionHandler(DataIntegrityViolationException::class)
 	fun handleDataIntegrity(ex: DataIntegrityViolationException, request: HttpServletRequest): ResponseEntity<Any> {

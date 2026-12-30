@@ -4,6 +4,7 @@ import com.elmistr.backend.entities.PasswordReset
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
@@ -26,4 +27,9 @@ interface PasswordResetRepository : JpaRepository<PasswordReset, UUID> {
 	@Modifying
 	@Query("update PasswordReset r set r.usedAt = :now where r.id = :id and r.usedAt is null")
 	fun markUsed(id: UUID, now: Instant): Int
+
+	@Transactional
+	@Modifying
+	@Query("update PasswordReset c set c.emailed = true where c.id = :id")
+	fun markEmailed(id: UUID): Int
 }

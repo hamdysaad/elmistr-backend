@@ -46,6 +46,9 @@ enum class Permission {
 	AUDIT_READ,
 	/** Seeing what was deleted, and bringing it back. */
 	RECORD_RESTORE,
+	/** Whoever has the second decides where codes go, and could so sign in as anyone. Only a super admin has it at first. */
+	CODE_PROVIDER_READ,
+	CODE_PROVIDER_UPDATE,
 
 	// For a person's own data. Teachers and centers share MY_STUDENTS_READ.
 	MY_CHILDREN_READ,
@@ -69,4 +72,7 @@ enum class Permission {
 	MY_CENTER_UPDATE;
 
 	val isOwn get() = name.startsWith("MY_")
+
+	/** No other role can be given these. */
+	val isForAdmins get() = this == CODE_PROVIDER_READ || this == CODE_PROVIDER_UPDATE
 }

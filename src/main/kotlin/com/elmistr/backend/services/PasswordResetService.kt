@@ -7,14 +7,15 @@ import com.elmistr.backend.enums.UserStatus
 import com.elmistr.backend.exceptions.ApiException
 import com.elmistr.backend.exceptions.BadRequestException
 import com.elmistr.backend.exceptions.ErrorCode
-import com.elmistr.backend.exceptions.ServiceUnavailableException
 import com.elmistr.backend.repositories.PasswordResetRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.ForgotPasswordRequest
 import com.elmistr.backend.requests.ResetPasswordRequest
 import com.elmistr.backend.requests.VerifyResetCodeRequest
 import com.elmistr.backend.responses.ResetTokenResponse
-import com.elmistr.backend.services.whatsapp.CodeSender
+import com.elmistr.backend.services.codes.CodeRecipient
+import com.elmistr.backend.services.codes.CodeSender
+import com.elmistr.backend.services.codes.requireChannel
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.core.task.TaskExecutor
 import org.springframework.data.repository.findByIdOrNull
@@ -27,7 +28,7 @@ import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 
-/** Forgotten passwords: a code by WhatsApp, then a short-lived token that allows one password change. */
+/** Forgotten passwords: a code, then a short-lived token that allows one password change. */
 @Service
 class PasswordResetService(
 	private val users: UserRepository,
@@ -42,15 +43,15 @@ class PasswordResetService(
 	private val random = SecureRandom()
 
 	/**
-	 * Behaves the same whether or not the account exists, has a phone or has reached its limit, so it cannot
+	 * Behaves the same whether or not the account exists, can be reached or has reached its limit, so it cannot
 	 * be used to find out who has an account. The code is sent in the background for the same reason.
 	 */
 	fun requestCode(request: ForgotPasswordRequest, language: String) {
-		if (!sender.isAvailable) throw ServiceUnavailableException(ErrorCode.CODES_UNAVAILABLE)
+		sender.requireChannel(emailToo = true, request.channel)
 		val userId = findByIdentifier(request.identifier)?.id ?: return
 		val code = oneTime.new()
-		val phone = inTransaction { saveCode(userId, code) } ?: return
-		executor.execute { sender.send(phone, code, language) }
+		val reset = inTransaction { saveCode(userId, code) } ?: return
+		executor.execute { sender.send(CodeRecipient(reset.phone, reset.email), code, language, request.channel) { resets.markEmailed(reset.requireId()) } }
 	}
 
 	/** A failed guess must be counted even though the request fails. */
@@ -78,26 +79,26 @@ class PasswordResetService(
 		if (reset.expiresAt <= now || !isStillAllowed(user, reset)) throw invalidToken()
 		if (resets.markUsed(reset.requireId(), now) == 0) throw invalidToken()
 		userService.setPassword(user, request.newPassword)
-		user.phoneVerified = true
+		if (reset.phone != null && !reset.emailed) user.phoneVerified = true
 		refreshTokens.revokeAll(reset.userId)
 	}
 
-	/** Returns the phone to send to, or null when no code may be sent. */
-	private fun saveCode(userId: UUID, code: String): String? {
+	/** Returns null when no code may be sent. */
+	private fun saveCode(userId: UUID, code: String): PasswordReset? {
 		// Locked, so requests at the same moment cannot get around the limits.
 		val user = users.findLockedById(userId) ?: return null
-		val phone = user.phone ?: return null
+		if (user.phone == null && user.email == null) return null
 		if (user.status == UserStatus.SUSPENDED || user.invitedAt != null) return null
+		if (oneTime.isFixed && user.isPrivileged()) return null
 		val now = Instant.now()
 		if (resets.countByUserIdAndCreatedAtAfter(userId, now - RESEND_DELAY) > 0) return null
 		if (resets.countByUserIdAndCreatedAtAfter(userId, now - Duration.ofHours(1)) >= MAX_PER_HOUR) return null
-		resets.save(PasswordReset(userId, phone, hash(codeKey(userId, code)), createdAt = now, expiresAt = now + CODE_TTL))
-		return phone
+		return resets.save(PasswordReset(userId, user.phone, user.email, hash(codeKey(userId, code)), createdAt = now, expiresAt = now + CODE_TTL))
 	}
 
-	/** A code stops working if the account is suspended or its phone number changes. */
+	/** A code stops working if the account is suspended or its phone number or email changes. */
 	private fun isStillAllowed(user: User, reset: PasswordReset) =
-		user.status != UserStatus.SUSPENDED && user.phone == reset.phone
+		user.status != UserStatus.SUSPENDED && user.phone == reset.phone && user.email == reset.email
 
 	private fun findByIdentifier(identifier: String): User? =
 		if ('@' in identifier) users.findByEmail(Identifiers.email(identifier))

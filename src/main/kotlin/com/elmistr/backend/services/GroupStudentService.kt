@@ -22,7 +22,7 @@ import com.elmistr.backend.responses.GroupDetailsResponse
 import com.elmistr.backend.responses.GroupStudentResponse
 import com.elmistr.backend.responses.NewStudentResponse
 import com.elmistr.backend.responses.toResponse
-import com.elmistr.backend.services.whatsapp.InvitationSender
+import com.elmistr.backend.services.codes.InvitationSender
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.core.task.TaskExecutor
 import org.springframework.data.repository.findByIdOrNull

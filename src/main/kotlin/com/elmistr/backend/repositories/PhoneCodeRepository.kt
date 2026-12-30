@@ -5,6 +5,7 @@ import com.elmistr.backend.enums.CodePurpose
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
@@ -21,4 +22,9 @@ interface PhoneCodeRepository : JpaRepository<PhoneCode, UUID> {
 	@Modifying
 	@Query("update PhoneCode c set c.usedAt = :now where c.id = :id and c.usedAt is null")
 	fun markUsed(id: UUID, now: Instant): Int
+
+	@Transactional
+	@Modifying
+	@Query("update PhoneCode c set c.emailed = true where c.id = :id")
+	fun markEmailed(id: UUID): Int
 }

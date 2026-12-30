@@ -1,7 +1,9 @@
 package com.elmistr.backend
 
-import com.elmistr.backend.services.whatsapp.CodeSender
-import com.elmistr.backend.services.whatsapp.InvitationSender
+import com.elmistr.backend.enums.OtpChannel
+import com.elmistr.backend.services.codes.CodeRecipient
+import com.elmistr.backend.services.codes.CodeSender
+import com.elmistr.backend.services.codes.InvitationSender
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
@@ -19,14 +21,20 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import java.util.UUID
 
-/** Receives the WhatsApp codes and invitations in tests. */
+/** Receives the codes and invitations in tests. */
 class FakeSender : CodeSender, InvitationSender {
-	data class Sent(val phone: String, val code: String, val language: String)
+	data class Sent(val phone: String?, val email: String?, val code: String, val language: String, val channel: OtpChannel?)
 
 	private val sent = LinkedBlockingQueue<Sent>()
-	override var isAvailable = true
+	var isAvailable = true
+	var byEmail = false
 
-	override fun send(phone: String, code: String, language: String) { sent.add(Sent(phone, code, language)) }
+	override fun canSend(emailToo: Boolean) = isAvailable
+	override fun channels(emailToo: Boolean) = listOfNotNull(OtpChannel.WHATSAPP, OtpChannel.EMAIL.takeIf { emailToo })
+	override fun send(to: CodeRecipient, code: String, language: String, channel: OtpChannel?, beforeEmail: () -> Unit) {
+		if (byEmail) beforeEmail()
+		sent.add(Sent(to.phone, to.email, code, language, channel))
+	}
 	fun next(): Sent = assertNotNull(sent.poll(3, TimeUnit.SECONDS), "no code was sent")
 	fun nextOrNull(): Sent? = sent.poll(300, TimeUnit.MILLISECONDS)
 	fun clear() { sent.clear(); invited.clear() }

@@ -8,7 +8,7 @@ What each screen of the new teacher app (`TeacherAssistantApp/lib/elmistr`) send
 
 The fields come from the OpenAPI document of the backend, and the requests and responses are real calls with test data. The error examples are put together from the codes and texts of the backend. In examples, lists show at most two items, and tokens and passwords are replaced.
 
-> This describes the code of 30 December 2026. The base response is not on the dev server until this version of the backend is pushed.
+> This describes the code of 30 December 2026. **[screens](screens/README.md)** has the same details as one file for each screen, also for the parent app.
 
 ## Rules for every call
 
@@ -21,6 +21,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | Dates | `2028-09-16`. Lesson times are Egypt time, and other times are UTC |
 | Ids | UUIDs, sent as text. Treat them as unknown text: do not count with them or read a time from them |
 | Phone numbers | `01012345678` or with the country code. Answers have the country code |
+| One-time codes | By WhatsApp, SMS or email, as an admin has set it. Only codes to log in or reset a password can go by email. A server with `OTP_FIXED_CODE=000000` (development only) sends nothing, and every code is `000000`. A code must still be asked for first, at most once a minute. Admins cannot use it |
 
 **Base response.** Every answer has the same five fields, except a file download.
 
@@ -54,8 +55,8 @@ An error in the fields:
   "data": null,
   "errors": {
     "acceptTerms": "must be accepted to create an account",
-    "firstName": "is required",
-    "password": "must be at least 8 characters with a number, and not too long"
+    "password": "must be at least 8 characters with a number, and not too long",
+    "firstName": "is required"
   }
 }
 ```
@@ -107,7 +108,7 @@ Offer only subjects with `active` true.
 | When | Calls |
 |---|---|
 | The code is complete | [`POST /api/auth/register/teacher`](#register) |
-| Send again | [`POST /api/auth/codes`](#send-code) |
+| Send again, with the chosen `channel` | [`GET /api/auth/codes/channels`](#code-channels)<br>[`POST /api/auth/codes`](#send-code) |
 
 Signed in after this, with `status` `PENDING_APPROVAL`.
 
@@ -137,14 +138,14 @@ Shown while `reviewRequestedAt` is set. The teacher may open the app and prepare
 | When | Calls |
 |---|---|
 | Log in | [`POST /api/auth/login`](#login) |
-| Log in with a WhatsApp code, with `purpose` `LOGIN` | [`POST /api/auth/codes`](#send-code) |
+| Log in with a code, with `purpose` `LOGIN` | [`POST /api/auth/codes`](#send-code) |
 
 #### Log in with a code (2.2)
 
 | When | Calls |
 |---|---|
 | The code is complete | [`POST /api/auth/login-with-code`](#login-code) |
-| Send again | [`POST /api/auth/codes`](#send-code) |
+| Send again, with the chosen `channel` | [`GET /api/auth/codes/channels`](#code-channels)<br>[`POST /api/auth/codes`](#send-code) |
 
 #### Forgot password (2.3)
 
@@ -157,7 +158,7 @@ Shown while `reviewRequestedAt` is set. The teacher may open the app and prepare
 | When | Calls |
 |---|---|
 | The code is complete | [`POST /api/auth/verify-reset-code`](#verify) |
-| Send again | [`POST /api/auth/forgot-password`](#forgot) |
+| Send again, with the chosen `channel` | [`GET /api/auth/codes/channels`](#code-channels)<br>[`POST /api/auth/forgot-password`](#forgot) |
 
 #### New password (2.5, 2.6)
 
@@ -359,7 +360,8 @@ The phone forgets the tokens even when this call fails.
 
 | When | Calls |
 |---|---|
-| Send code, or send again | [`POST /api/me/phone/code`](#phone-code) |
+| Send code | [`POST /api/me/phone/code`](#phone-code) |
+| Send again, with the chosen `channel` | [`GET /api/auth/codes/channels`](#code-channels)<br>[`POST /api/me/phone/code`](#phone-code) |
 | The code is complete | [`PUT /api/me/phone`](#phone) |
 
 #### Change password (11.2, 11.3)
@@ -387,13 +389,53 @@ No calls.
 
 ## Endpoints
 
+<a id="code-channels"></a>
+
+### List the channels that can send a code
+
+`GET /api/auth/codes/channels`
+
+Public, no token. The first one is used when no channel is chosen. Offer them for sending a code again. The list is the same for everyone, so it says nothing about an account. `purpose` is `SIGN_UP`, `LOGIN`, `CHANGE_PHONE` or `RESET_PASSWORD`. The first channel is the one used when none is chosen.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `purpose` | query | `SIGN_UP` \| `LOGIN` \| `CHANGE_PHONE` \| `RESET_PASSWORD` | yes |  |
+
+```http
+GET /api/auth/codes/channels?purpose=LOGIN
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a list of `WHATSAPP`, `SMS` and `EMAIL`, the first to use first.
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": [
+    "WHATSAPP",
+    "EMAIL"
+  ],
+  "errors": {}
+}
+```
+
+#### Errors
+
+Only the [errors any call can give](#any-error).
+
 <a id="send-code"></a>
 
-### Send a sign-up or login code by WhatsApp
+### Send a sign-up or login code
 
 `POST /api/auth/codes`
 
-Public, no token. The code lasts 5 minutes and allows five guesses. One a minute and five an hour for each number. For `LOGIN` the answer is the same whether or not the number has an account.
+Public, no token. The code lasts 5 minutes and allows five guesses. One a minute and five an hour for each number. An admin decides whether it goes by WhatsApp or SMS. A login code may also go to the email of the account. Without a `channel` the first one that works is used. A chosen `channel` is the only one used. For `LOGIN` the answer is the same whether or not the number has an account.
 
 #### Request
 
@@ -403,6 +445,7 @@ Body:
 |---|---|---|---|
 | `phone` | text | yes | up to 30 characters |
 | `purpose` | `SIGN_UP` \| `LOGIN` | yes |  |
+| `channel` | `WHATSAPP` \| `SMS` \| `EMAIL` | no |  |
 
 ```http
 POST /api/auth/codes
@@ -423,7 +466,7 @@ Status 202: `data` is null, and `message` is a text to show, in the language of 
 {
   "success": true,
   "code": null,
-  "message": "We sent a code by WhatsApp. It works for 5 minutes",
+  "message": "We sent a code to your phone. It works for 5 minutes",
   "data": null,
   "errors": {}
 }
@@ -434,8 +477,9 @@ Status 202: `data` is null, and `message` is a text to show, in the language of 
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 400 | `INVALID_PHONE` | not a phone number | Enter an Egyptian mobile number, or include the country code, such as +201012345678 |
+| 400 | `CHANNEL_UNAVAILABLE` | the chosen `channel` cannot send this code now | Codes cannot be sent this way right now. Choose another way |
 | 429 | `TOO_MANY_CODES` | one a minute, five an hour | Please wait a minute before asking for another code. You can ask for five an hour |
-| 503 | `CODES_UNAVAILABLE` | WhatsApp is not set up on the server | WhatsApp codes are not available right now, please contact support |
+| 503 | `CODES_UNAVAILABLE` | no channel that can send it is set up | Codes cannot be sent right now, please contact support |
 
 For example, status 400:
 
@@ -481,7 +525,7 @@ Content-Type: application/json
   "firstName": "Mariam",
   "lastName": "Adel",
   "phone": "+201090000001",
-  "code": "848855",
+  "code": "220480",
   "subjects": [
     "MATH"
   ],
@@ -502,7 +546,7 @@ Status 201: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c414-59b5-74b4-b0a0-124f0ebc4d30",
+      "id": "01a2c44d-abff-7f81-b854-9f4f455f02f3",
       "firstName": "Mariam",
       "lastName": "Adel",
       "fullName": "Mariam Adel",
@@ -529,8 +573,8 @@ Status 201: `data` is [AuthResponse](#authresponse).
       "managedCenterId": null,
       "reviewRequestedAt": null,
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-29T23:13:17.748112Z",
-      "createdAt": "2026-12-29T23:13:17.749318Z"
+      "passwordChangedAt": "2026-12-30T00:15:54.366844Z",
+      "createdAt": "2026-12-30T00:15:54.367983Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -605,7 +649,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
+      "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
       "firstName": "Hala",
       "lastName": "Mostafa",
       "fullName": "Hala Mostafa",
@@ -634,10 +678,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "STUDENT_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
+      "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
-      "createdAt": "2026-12-29T23:13:15.454852Z"
+      "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
+      "createdAt": "2026-12-30T00:15:52.296349Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -671,7 +715,7 @@ For example, status 401:
 
 <a id="login-code"></a>
 
-### Sign in with a WhatsApp code
+### Sign in with a code
 
 `POST /api/auth/login-with-code`
 
@@ -694,7 +738,7 @@ Content-Type: application/json
 
 {
   "phone": "+447700900101",
-  "code": "009191",
+  "code": "566969",
   "deviceName": "iPhone 17"
 }
 ```
@@ -710,7 +754,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c414-5183-7343-8bcc-8b6aa56138e3",
+      "id": "01a2c44d-a48b-7b53-acb7-6306ee3a2f67",
       "firstName": "طارق",
       "lastName": "فؤاد",
       "fullName": "طارق فؤاد",
@@ -738,10 +782,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "TEACHER_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-29T23:13:15.717046Z",
+      "reviewRequestedAt": "2026-12-30T00:15:52.524310Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-29T23:13:15.648635Z",
-      "createdAt": "2026-12-29T23:13:15.651222Z"
+      "passwordChangedAt": "2026-12-30T00:15:52.457473Z",
+      "createdAt": "2026-12-30T00:15:52.459722Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -811,7 +855,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
   "message": null,
   "data": {
     "user": {
-      "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
+      "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
       "firstName": "Hala",
       "lastName": "Mostafa",
       "fullName": "Hala Mostafa",
@@ -840,10 +884,10 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "STUDENT_HOME"
       ],
       "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
+      "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
       "rejectionReason": null,
-      "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
-      "createdAt": "2026-12-29T23:13:15.454852Z"
+      "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
+      "createdAt": "2026-12-30T00:15:52.296349Z"
     },
     "tokens": {
       "accessToken": "...",
@@ -921,11 +965,11 @@ Only the [errors any call can give](#any-error).
 
 <a id="forgot"></a>
 
-### Send a password reset code by WhatsApp
+### Send a password reset code
 
 `POST /api/auth/forgot-password`
 
-Public, no token. The answer is the same whether or not the account exists. The code lasts 10 minutes. At most one is sent per minute and five per hour. Over the limit, the answer is still 202 but nothing is sent.
+Public, no token. It goes to the phone number or the email of the account, as an admin decides. The answer is the same whether or not the account exists. The code lasts 10 minutes. Without a `channel` the first one that works is used. A chosen `channel` is the only one used. At most one is sent per minute and five per hour. Over the limit, the answer is still 202 but nothing is sent.
 
 #### Request
 
@@ -934,6 +978,7 @@ Body:
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `identifier` | text | yes | up to 254 characters |
+| `channel` | `WHATSAPP` \| `SMS` \| `EMAIL` | no |  |
 
 ```http
 POST /api/auth/forgot-password
@@ -953,7 +998,7 @@ Status 202: `data` is null, and `message` is a text to show, in the language of 
 {
   "success": true,
   "code": null,
-  "message": "If this account has a phone number, a code is on its way by WhatsApp. If it does not arrive, wait a minute and try again",
+  "message": "If this account exists, a code is on its way to its phone number or email. If it does not arrive, wait a minute and try again",
   "data": null,
   "errors": {}
 }
@@ -963,15 +1008,16 @@ Status 202: `data` is null, and `message` is a text to show, in the language of 
 
 | Status | Code | When | Text in English |
 |---|---|---|---|
-| 503 | `CODES_UNAVAILABLE` | WhatsApp is not set up on the server | WhatsApp codes are not available right now, please contact support |
+| 400 | `CHANNEL_UNAVAILABLE` | the chosen `channel` cannot send this code now | Codes cannot be sent this way right now. Choose another way |
+| 503 | `CODES_UNAVAILABLE` | no channel that can send it is set up | Codes cannot be sent right now, please contact support |
 
-For example, status 503:
+For example, status 400:
 
 ```json
 {
   "success": false,
-  "code": "CODES_UNAVAILABLE",
-  "message": "WhatsApp codes are not available right now, please contact support",
+  "code": "CHANNEL_UNAVAILABLE",
+  "message": "Codes cannot be sent this way right now. Choose another way",
   "data": null,
   "errors": {}
 }
@@ -979,7 +1025,7 @@ For example, status 503:
 
 <a id="verify"></a>
 
-### Exchange the WhatsApp code for a reset token
+### Exchange the code for a reset token
 
 `POST /api/auth/verify-reset-code`
 
@@ -1001,7 +1047,7 @@ Content-Type: application/json
 
 {
   "identifier": "+201090000001",
-  "code": "388854"
+  "code": "751930"
 }
 ```
 
@@ -1223,7 +1269,7 @@ Status 200: `data` is a [page](#page) of [CenterOption](#centeroption).
   "data": {
     "items": [
       {
-        "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
         "name": "Nile Learning Center",
         "address": "12 Tahrir Street, Dokki, Giza",
         "lat": 30.0385,
@@ -1231,18 +1277,18 @@ Status 200: `data` is a [page](#page) of [CenterOption](#centeroption).
         "active": true,
         "media": [
           {
-            "id": "01a2c414-5055-7c00-9db6-2c1742b9f6aa",
+            "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 21753,
-            "uploadedAt": "2026-12-29T23:13:15.349457Z"
+            "sizeBytes": 22260,
+            "uploadedAt": "2026-12-30T00:15:52.180880Z"
           },
           {
-            "id": "01a2c414-507c-72cc-b3e3-1fab400b4fcb",
+            "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
             "kind": "IMAGE",
             "contentType": "image/jpeg",
-            "sizeBytes": 21701,
-            "uploadedAt": "2026-12-29T23:13:15.388096Z"
+            "sizeBytes": 20579,
+            "uploadedAt": "2026-12-30T00:15:52.236437Z"
           }
         ]
       }
@@ -1300,7 +1346,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
+    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1329,10 +1375,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
+    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
-    "createdAt": "2026-12-29T23:13:15.454852Z"
+    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
+    "createdAt": "2026-12-30T00:15:52.296349Z"
   },
   "errors": {}
 }
@@ -1385,7 +1431,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
+    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1414,10 +1460,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
+    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
-    "createdAt": "2026-12-29T23:13:15.454852Z"
+    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
+    "createdAt": "2026-12-30T00:15:52.296349Z"
   },
   "errors": {}
 }
@@ -1447,7 +1493,7 @@ For example, status 403:
 
 `POST /api/me/phone/code`
 
-Any signed-in account. The same limits as the other codes.
+Any signed-in account. The same limits as the other codes. Send a `channel` to choose one, for example to send it again another way.
 
 #### Request
 
@@ -1456,6 +1502,7 @@ Body:
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `phone` | text | yes | up to 30 characters |
+| `channel` | `WHATSAPP` \| `SMS` \| `EMAIL` | no |  |
 
 ```http
 POST /api/me/phone/code
@@ -1476,7 +1523,7 @@ Status 202: `data` is null, and `message` is a text to show, in the language of 
 {
   "success": true,
   "code": null,
-  "message": "We sent a code by WhatsApp. It works for 5 minutes",
+  "message": "We sent a code to your phone. It works for 5 minutes",
   "data": null,
   "errors": {}
 }
@@ -1487,8 +1534,9 @@ Status 202: `data` is null, and `message` is a text to show, in the language of 
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 400 | `INVALID_PHONE` | not a phone number | Enter an Egyptian mobile number, or include the country code, such as +201012345678 |
+| 400 | `CHANNEL_UNAVAILABLE` | the chosen `channel` cannot send this code now | Codes cannot be sent this way right now. Choose another way |
 | 429 | `TOO_MANY_CODES` | one a minute, five an hour | Please wait a minute before asking for another code. You can ask for five an hour |
-| 503 | `CODES_UNAVAILABLE` | WhatsApp is not set up on the server | WhatsApp codes are not available right now, please contact support |
+| 503 | `CODES_UNAVAILABLE` | no channel that can send it is set up | Codes cannot be sent right now, please contact support |
 
 For example, status 400:
 
@@ -1527,7 +1575,7 @@ Content-Type: application/json
 
 {
   "phone": "+201090000009",
-  "code": "383308"
+  "code": "929242"
 }
 ```
 
@@ -1541,7 +1589,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
+    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1570,10 +1618,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
+    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
-    "createdAt": "2026-12-29T23:13:15.454852Z"
+    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
+    "createdAt": "2026-12-30T00:15:52.296349Z"
   },
   "errors": {}
 }
@@ -1689,10 +1737,10 @@ Status 200: `data` is a list of [DeviceResponse](#deviceresponse).
   "message": null,
   "data": [
     {
-      "id": "2c4b058f-1141-43d3-9e70-d4e765b45e17",
+      "id": "aaa68196-367a-4120-bf08-0c990421146b",
       "name": "iPhone 17",
-      "signedInAt": "2026-12-29T23:13:18.070817Z",
-      "lastUsedAt": "2026-12-29T23:13:18.077935Z",
+      "signedInAt": "2026-12-30T00:15:54.679246Z",
+      "lastUsedAt": "2026-12-30T00:15:54.686800Z",
       "current": true
     }
   ],
@@ -1719,7 +1767,7 @@ Any signed-in account. It loses access within 15 minutes, when its access token 
 | `id` | path | text | yes |  |
 
 ```http
-DELETE /api/me/devices/ed394b77-cf89-4225-adad-5fac2a89945f
+DELETE /api/me/devices/f468f929-6717-4723-b6d9-f68aeed973af
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -1796,7 +1844,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-50be-7cb8-9b59-11481fd1039a",
+    "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
     "firstName": "Hala",
     "lastName": "Mostafa",
     "fullName": "Hala Mostafa",
@@ -1825,10 +1873,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T23:13:15.585345Z",
+    "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T23:13:15.448109Z",
-    "createdAt": "2026-12-29T23:13:15.454852Z"
+    "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
+    "createdAt": "2026-12-30T00:15:52.296349Z"
   },
   "errors": {}
 }
@@ -2009,7 +2057,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+            "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -2017,23 +2065,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c414-5055-7c00-9db6-2c1742b9f6aa",
+                "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 21753,
-                "uploadedAt": "2026-12-29T23:13:15.349457Z"
+                "sizeBytes": 22260,
+                "uploadedAt": "2026-12-30T00:15:52.180880Z"
               },
               {
-                "id": "01a2c414-507c-72cc-b3e3-1fab400b4fcb",
+                "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 21701,
-                "uploadedAt": "2026-12-29T23:13:15.388096Z"
+                "sizeBytes": 20579,
+                "uploadedAt": "2026-12-30T00:15:52.236437Z"
               }
             ]
           },
           {
-            "id": "01a2c414-559d-70d9-a0ab-02b1cad6f1b3",
+            "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -2041,18 +2089,18 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c414-55b1-72b4-8b2d-5ffac4811458",
+                "id": "01a2c44d-a89f-7ff7-a18a-973806e40f7d",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22624,
-                "uploadedAt": "2026-12-29T23:13:16.721110Z"
+                "sizeBytes": 21688,
+                "uploadedAt": "2026-12-30T00:15:53.503933Z"
               },
               {
-                "id": "01a2c414-55c5-7a8f-a292-3f7de08de2ae",
+                "id": "01a2c44d-a8b5-7e72-97b1-6f3237eff80f",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22872,
-                "uploadedAt": "2026-12-29T23:13:16.741601Z"
+                "sizeBytes": 22555,
+                "uploadedAt": "2026-12-30T00:15:53.525830Z"
               }
             ]
           }
@@ -2142,8 +2190,8 @@ Content-Type: application/json
     {
       "place": "CENTER",
       "centerIds": [
-        "01a2c414-4fd5-7231-bdcb-439e15eaec88",
-        "01a2c414-559d-70d9-a0ab-02b1cad6f1b3"
+        "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
+        "01a2c44d-a88c-724d-bbba-2454a76bfde9"
       ]
     },
     {
@@ -2187,7 +2235,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+            "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -2195,23 +2243,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c414-5055-7c00-9db6-2c1742b9f6aa",
+                "id": "01a2c44d-a375-72c4-9faa-33435ff903b8",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 21753,
-                "uploadedAt": "2026-12-29T23:13:15.349457Z"
+                "sizeBytes": 22260,
+                "uploadedAt": "2026-12-30T00:15:52.180880Z"
               },
               {
-                "id": "01a2c414-507c-72cc-b3e3-1fab400b4fcb",
+                "id": "01a2c44d-a3ac-7845-afd6-3de7f81ea70e",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 21701,
-                "uploadedAt": "2026-12-29T23:13:15.388096Z"
+                "sizeBytes": 20579,
+                "uploadedAt": "2026-12-30T00:15:52.236437Z"
               }
             ]
           },
           {
-            "id": "01a2c414-559d-70d9-a0ab-02b1cad6f1b3",
+            "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -2219,18 +2267,18 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c414-55b1-72b4-8b2d-5ffac4811458",
+                "id": "01a2c44d-a89f-7ff7-a18a-973806e40f7d",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22624,
-                "uploadedAt": "2026-12-29T23:13:16.721110Z"
+                "sizeBytes": 21688,
+                "uploadedAt": "2026-12-30T00:15:53.503933Z"
               },
               {
-                "id": "01a2c414-55c5-7a8f-a292-3f7de08de2ae",
+                "id": "01a2c44d-a8b5-7e72-97b1-6f3237eff80f",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22872,
-                "uploadedAt": "2026-12-29T23:13:16.741601Z"
+                "sizeBytes": 22555,
+                "uploadedAt": "2026-12-30T00:15:53.525830Z"
               }
             ]
           }
@@ -2318,19 +2366,19 @@ Status 200: `data` is a list of [TeacherFileResponse](#teacherfileresponse).
   "message": null,
   "data": [
     {
-      "id": "01a2c414-59f1-7e5a-9a2a-cd3b78cf100f",
+      "id": "01a2c44d-ac34-72f5-a480-48b857944bc2",
       "kind": "PHOTO",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-29T23:13:17.809849Z",
+      "uploadedAt": "2026-12-30T00:15:54.420142Z",
       "checkedAt": null
     },
     {
-      "id": "01a2c414-59f9-7322-a05a-f8ca1cec157f",
+      "id": "01a2c44d-ac3c-75d7-8b9e-084dd5ef76cc",
       "kind": "ID_FRONT",
       "contentType": "image/jpeg",
       "sizeBytes": 663,
-      "uploadedAt": "2026-12-29T23:13:17.817161Z",
+      "uploadedAt": "2026-12-30T00:15:54.428326Z",
       "checkedAt": null
     }
   ],
@@ -2357,7 +2405,7 @@ Needs `MY_DOCUMENTS_READ`. The only answer that is not the base response: the by
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/files/01a2c414-59f1-7e5a-9a2a-cd3b78cf100f
+GET /api/me/teacher/files/01a2c44d-ac34-72f5-a480-48b857944bc2
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2431,11 +2479,11 @@ Status 201: `data` is [TeacherFileResponse](#teacherfileresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-59f1-7e5a-9a2a-cd3b78cf100f",
+    "id": "01a2c44d-ac34-72f5-a480-48b857944bc2",
     "kind": "PHOTO",
     "contentType": "image/jpeg",
     "sizeBytes": 663,
-    "uploadedAt": "2026-12-29T23:13:17.809849Z",
+    "uploadedAt": "2026-12-30T00:15:54.420142Z",
     "checkedAt": null
   },
   "errors": {}
@@ -2478,7 +2526,7 @@ Needs `MY_DOCUMENTS_UPDATE`. The photo and ID can only be replaced.
 | `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/files/01a2c414-59ff-7c6a-a38d-5a84a4bc9ed3
+DELETE /api/me/teacher/files/01a2c44d-ac42-76f9-bce7-a202d422b758
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2555,7 +2603,7 @@ Status 200: `data` is [UserResponse](#userresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-59b5-74b4-b0a0-124f0ebc4d30",
+    "id": "01a2c44d-abff-7f81-b854-9f4f455f02f3",
     "firstName": "Mariam",
     "lastName": "Adel",
     "fullName": "Mariam Adel",
@@ -2583,10 +2631,10 @@ Status 200: `data` is [UserResponse](#userresponse).
       "STUDENT_HOME"
     ],
     "managedCenterId": null,
-    "reviewRequestedAt": "2026-12-29T23:13:17.846403Z",
+    "reviewRequestedAt": "2026-12-30T00:15:54.458614Z",
     "rejectionReason": null,
-    "passwordChangedAt": "2026-12-29T23:13:17.748112Z",
-    "createdAt": "2026-12-29T23:13:17.749318Z"
+    "passwordChangedAt": "2026-12-30T00:15:54.366844Z",
+    "createdAt": "2026-12-30T00:15:54.367983Z"
   },
   "errors": {}
 }
@@ -2638,7 +2686,7 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
   "message": null,
   "data": [
     {
-      "id": "01a2c414-5706-7fe7-810b-395da304129b",
+      "id": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
       "startDate": "2026-09-30",
       "endDate": "2027-05-30",
       "status": "OPEN",
@@ -2646,7 +2694,7 @@ Status 200: `data` is a list of [SessionResponse](#sessionresponse).
       "studentCount": 6
     },
     {
-      "id": "01a2c414-572a-7502-a3fd-1cb143c103e9",
+      "id": "01a2c44d-aa0e-705e-b94c-1eeefa5520e6",
       "startDate": "2025-09-30",
       "endDate": "2026-06-30",
       "status": "SAVED",
@@ -2701,7 +2749,7 @@ Status 201: `data` is [SessionResponse](#sessionresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-5bc3-7147-9731-f10b52e3cd1e",
+    "id": "01a2c44d-ae01-7112-b540-c0cb2328a3cb",
     "startDate": "2028-09-16",
     "endDate": "2029-06-30",
     "status": "OPEN",
@@ -2747,7 +2795,7 @@ Needs `MY_SESSIONS_READ`.
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/sessions/01a2c414-5706-7fe7-810b-395da304129b
+GET /api/me/teacher/sessions/01a2c44d-a9ec-7926-ae8d-5c7956200014
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -2763,7 +2811,7 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
   "message": null,
   "data": {
     "session": {
-      "id": "01a2c414-5706-7fe7-810b-395da304129b",
+      "id": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
       "startDate": "2026-09-30",
       "endDate": "2027-05-30",
       "status": "OPEN",
@@ -2772,13 +2820,13 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
     },
     "groups": [
       {
-        "id": "01a2c414-570a-7431-a441-51b89cabf215",
-        "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
+        "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
+        "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
         "name": "Prep 3 A",
         "grade": "PREP_3",
         "place": "CENTER",
         "center": {
-          "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+          "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
           "name": "Nile Learning Center"
         },
         "seats": 12,
@@ -2807,13 +2855,13 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
         }
       },
       {
-        "id": "01a2c414-571f-7902-b1ce-2698b9259133",
-        "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
+        "id": "01a2c44d-aa04-73ae-b892-240fdd923039",
+        "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
         "name": "Prep 2 B",
         "grade": "PREP_2",
         "place": "CENTER",
         "center": {
-          "id": "01a2c414-559d-70d9-a0ab-02b1cad6f1b3",
+          "id": "01a2c44d-a88c-724d-bbba-2454a76bfde9",
           "name": "سنتر النور"
         },
         "seats": 10,
@@ -2887,7 +2935,7 @@ Body:
 | `endDate` | date `2028-09-16` | no |  |
 
 ```http
-PATCH /api/me/teacher/sessions/01a2c414-5bc3-7147-9731-f10b52e3cd1e
+PATCH /api/me/teacher/sessions/01a2c44d-ae01-7112-b540-c0cb2328a3cb
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -2908,7 +2956,7 @@ Status 200: `data` is [SessionResponse](#sessionresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-5bc3-7147-9731-f10b52e3cd1e",
+    "id": "01a2c44d-ae01-7112-b540-c0cb2328a3cb",
     "startDate": "2028-09-16",
     "endDate": "2029-06-15",
     "status": "OPEN",
@@ -2957,7 +3005,7 @@ Needs `MY_SESSIONS_UPDATE`.
 | `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/sessions/01a2c414-5bc3-7147-9731-f10b52e3cd1e
+DELETE /api/me/teacher/sessions/01a2c44d-ae01-7112-b540-c0cb2328a3cb
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3016,7 +3064,7 @@ Needs `MY_SESSIONS_READ` and `MY_STUDENTS_READ`. To choose who goes in a group, 
 | `size` | query | number | no | 20 |
 
 ```http
-GET /api/me/teacher/sessions/01a2c414-5706-7fe7-810b-395da304129b/students?grade=PREP_3&page=0&size=50
+GET /api/me/teacher/sessions/01a2c44d-a9ec-7926-ae8d-5c7956200014/students?grade=PREP_3&page=0&size=50
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3034,21 +3082,21 @@ Status 200: `data` is a [page](#page) of [SessionStudentResponse](#sessionstuden
     "items": [
       {
         "kind": "CHILD",
-        "id": "01a2c414-571c-71f3-8970-84d78e9e37f8",
+        "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4",
         "fullName": "Habiba Nasser",
         "grade": "PREP_3",
         "group": {
-          "id": "01a2c414-570a-7431-a441-51b89cabf215",
+          "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
           "name": "Prep 3 A"
         }
       },
       {
         "kind": "CHILD",
-        "id": "01a2c414-57af-72d9-86e3-af1ee4587e44",
+        "id": "01a2c44d-aa43-7600-b87b-01f3532ec3d0",
         "fullName": "Laila Hazem",
         "grade": "PREP_3",
         "group": {
-          "id": "01a2c414-57ab-793b-8d95-3ddf6600c167",
+          "id": "01a2c44d-aa3f-72d9-98b7-e029ae85424b",
           "name": "Prep 3 Intensive"
         }
       }
@@ -3116,7 +3164,7 @@ Body:
 | `minutes` | number | yes | 15 to 480 |
 
 ```http
-POST /api/me/teacher/sessions/01a2c414-5706-7fe7-810b-395da304129b/groups
+POST /api/me/teacher/sessions/01a2c44d-a9ec-7926-ae8d-5c7956200014/groups
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3125,7 +3173,7 @@ Content-Type: application/json
   "name": "Prep 3 B",
   "grade": "PREP_3",
   "place": "CENTER",
-  "centerId": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+  "centerId": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
   "seats": 12,
   "slots": [
     {
@@ -3147,13 +3195,13 @@ Status 201: `data` is [GroupResponse](#groupresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-5bab-77ca-8c42-ce78a7d8a2c3",
-    "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
+    "id": "01a2c44d-ade9-7ee9-b1c3-3337d9f00ec2",
+    "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
     "name": "Prep 3 B",
     "grade": "PREP_3",
     "place": "CENTER",
     "center": {
-      "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+      "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
       "name": "Nile Learning Center"
     },
     "seats": 12,
@@ -3218,7 +3266,7 @@ Needs `MY_SESSIONS_READ`.
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215
+GET /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3234,13 +3282,13 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
   "message": null,
   "data": {
     "group": {
-      "id": "01a2c414-570a-7431-a441-51b89cabf215",
-      "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
+      "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
+      "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
       "name": "Prep 3 A",
       "grade": "PREP_3",
       "place": "CENTER",
       "center": {
-        "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
         "name": "Nile Learning Center"
       },
       "seats": 12,
@@ -3271,7 +3319,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
     "students": [
       {
         "kind": "CHILD",
-        "id": "01a2c414-571c-71f3-8970-84d78e9e37f8",
+        "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4",
         "fullName": "Habiba Nasser",
         "grade": "PREP_3",
         "paysFor": "FULL_YEAR",
@@ -3280,7 +3328,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
       },
       {
         "kind": "CHILD",
-        "id": "01a2c414-5716-7604-9b93-b67806857caa",
+        "id": "01a2c44d-a9fb-7164-aed5-7f522164614f",
         "fullName": "Omar Sayed",
         "grade": "PREP_3",
         "paysFor": "ONE_SESSION",
@@ -3346,7 +3394,7 @@ Body:
 | `minutes` | number | yes | 15 to 480 |
 
 ```http
-PATCH /api/me/teacher/groups/01a2c414-5bab-77ca-8c42-ce78a7d8a2c3
+PATCH /api/me/teacher/groups/01a2c44d-ade9-7ee9-b1c3-3337d9f00ec2
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3355,7 +3403,7 @@ Content-Type: application/json
   "name": "Prep 3 B",
   "grade": "PREP_3",
   "place": "CENTER",
-  "centerId": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+  "centerId": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
   "seats": 10,
   "slots": [
     {
@@ -3377,13 +3425,13 @@ Status 200: `data` is [GroupResponse](#groupresponse).
   "code": null,
   "message": null,
   "data": {
-    "id": "01a2c414-5bab-77ca-8c42-ce78a7d8a2c3",
-    "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
+    "id": "01a2c44d-ade9-7ee9-b1c3-3337d9f00ec2",
+    "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
     "name": "Prep 3 B",
     "grade": "PREP_3",
     "place": "CENTER",
     "center": {
-      "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+      "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
       "name": "Nile Learning Center"
     },
     "seats": 10,
@@ -3450,7 +3498,7 @@ Needs `MY_SESSIONS_UPDATE`.
 | `id` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/groups/01a2c414-5bab-77ca-8c42-ce78a7d8a2c3
+DELETE /api/me/teacher/groups/01a2c44d-ade9-7ee9-b1c3-3337d9f00ec2
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -3517,7 +3565,7 @@ Body:
 | `id` | UUID | yes |  |
 
 ```http
-PUT /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215/students
+PUT /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb/students
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3526,11 +3574,11 @@ Content-Type: application/json
   "students": [
     {
       "kind": "CHILD",
-      "id": "01a2c414-571c-71f3-8970-84d78e9e37f8"
+      "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4"
     },
     {
       "kind": "CHILD",
-      "id": "01a2c414-5716-7604-9b93-b67806857caa"
+      "id": "01a2c44d-a9fb-7164-aed5-7f522164614f"
     }
   ]
 }
@@ -3547,13 +3595,13 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
   "message": null,
   "data": {
     "group": {
-      "id": "01a2c414-570a-7431-a441-51b89cabf215",
-      "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
+      "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
+      "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
       "name": "Prep 3 A",
       "grade": "PREP_3",
       "place": "CENTER",
       "center": {
-        "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
         "name": "Nile Learning Center"
       },
       "seats": 12,
@@ -3584,7 +3632,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
     "students": [
       {
         "kind": "CHILD",
-        "id": "01a2c414-571c-71f3-8970-84d78e9e37f8",
+        "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4",
         "fullName": "Habiba Nasser",
         "grade": "PREP_3",
         "paysFor": "FULL_YEAR",
@@ -3593,7 +3641,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
       },
       {
         "kind": "CHILD",
-        "id": "01a2c414-5716-7604-9b93-b67806857caa",
+        "id": "01a2c44d-a9fb-7164-aed5-7f522164614f",
         "fullName": "Omar Sayed",
         "grade": "PREP_3",
         "paysFor": "ONE_SESSION",
@@ -3653,7 +3701,7 @@ Body:
 | `paidInCash` | true or false | no | left out means `false` |
 
 ```http
-POST /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215/students
+POST /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb/students
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3679,7 +3727,7 @@ Status 201: `data` is [NewStudentResponse](#newstudentresponse).
   "data": {
     "student": {
       "kind": "CHILD",
-      "id": "01a2c414-5b96-7a97-a273-e1b35d771f94",
+      "id": "01a2c44d-add5-7aa3-8455-0543fc97f8ae",
       "fullName": "Yara Hisham",
       "grade": "PREP_3",
       "paysFor": "ONE_SESSION",
@@ -3688,13 +3736,13 @@ Status 201: `data` is [NewStudentResponse](#newstudentresponse).
     },
     "invitationSent": true,
     "group": {
-      "id": "01a2c414-570a-7431-a441-51b89cabf215",
-      "sessionId": "01a2c414-5706-7fe7-810b-395da304129b",
+      "id": "01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb",
+      "sessionId": "01a2c44d-a9ec-7926-ae8d-5c7956200014",
       "name": "Prep 3 A",
       "grade": "PREP_3",
       "place": "CENTER",
       "center": {
-        "id": "01a2c414-4fd5-7231-bdcb-439e15eaec88",
+        "id": "01a2c44d-a2f8-7062-841a-57b52ed5f0b8",
         "name": "Nile Learning Center"
       },
       "seats": 12,
@@ -3775,7 +3823,7 @@ Body:
 | `paidInCash` | true or false | no |  |
 
 ```http
-PATCH /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215/students/CHILD/01a2c414-571c-71f3-8970-84d78e9e37f8
+PATCH /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb/students/CHILD/01a2c44d-aa00-7e00-9236-d5b75a1345c4
 Authorization: Bearer <accessToken>
 Accept-Language: en
 Content-Type: application/json
@@ -3797,7 +3845,7 @@ Status 200: `data` is [GroupStudentResponse](#groupstudentresponse).
   "message": null,
   "data": {
     "kind": "CHILD",
-    "id": "01a2c414-571c-71f3-8970-84d78e9e37f8",
+    "id": "01a2c44d-aa00-7e00-9236-d5b75a1345c4",
     "fullName": "Habiba Nasser",
     "grade": "PREP_3",
     "paysFor": "TERM",
@@ -3845,7 +3893,7 @@ Needs `MY_SESSIONS_UPDATE`. They stay a student of the teacher.
 | `studentId` | path | UUID | yes |  |
 
 ```http
-DELETE /api/me/teacher/groups/01a2c414-570a-7431-a441-51b89cabf215/students/CHILD/01a2c414-571c-71f3-8970-84d78e9e37f8
+DELETE /api/me/teacher/groups/01a2c44d-a9ef-7d78-a09e-8bce6c4a1feb/students/CHILD/01a2c44d-aa00-7e00-9236-d5b75a1345c4
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```

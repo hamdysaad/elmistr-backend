@@ -1,5 +1,7 @@
 package com.elmistr.backend.controllers
 
+import com.elmistr.backend.enums.CodeUse
+import com.elmistr.backend.enums.OtpChannel
 import com.elmistr.backend.requests.ForgotPasswordRequest
 import com.elmistr.backend.requests.LoginRequest
 import com.elmistr.backend.requests.RefreshRequest
@@ -15,6 +17,7 @@ import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.ResetTokenResponse
 import com.elmistr.backend.services.AuthService
 import com.elmistr.backend.services.PasswordResetService
+import com.elmistr.backend.services.codes.CodeSender
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirements
@@ -22,9 +25,11 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import java.util.Locale
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.security.access.prepost.PreAuthorize
@@ -37,11 +42,21 @@ import org.springframework.security.access.prepost.PreAuthorize
 class AuthController(
 	private val authService: AuthService,
 	private val passwordResetService: PasswordResetService,
+	private val codeSender: CodeSender,
 ) : BaseController() {
 
 	@Operation(
-		summary = "Send a sign-up or login code by WhatsApp",
+		summary = "List the channels that can send a code",
+		description = "The first one is used when no channel is chosen. Offer them for sending a code again. The list is the same for everyone, so it says nothing about an account.",
+	)
+	@GetMapping("/codes/channels")
+	fun codeChannels(@RequestParam purpose: CodeUse): BaseResponse<List<OtpChannel>> = ok(codeSender.channels(purpose.emailToo))
+
+	@Operation(
+		summary = "Send a sign-up or login code",
 		description = "The code lasts 5 minutes and allows five guesses. One a minute and five an hour for each number. " +
+			"An admin decides whether it goes by WhatsApp or SMS. A login code may also go to the email of the account. " +
+			"Without a `channel` the first one that works is used. A chosen `channel` is the only one used. " +
 			"For `LOGIN` the answer is the same whether or not the number has an account.",
 	)
 	@PostMapping("/codes")
@@ -65,7 +80,7 @@ class AuthController(
 	@ResponseStatus(HttpStatus.CREATED)
 	fun registerTeacher(@Valid @RequestBody request: RegisterTeacherRequest): BaseResponse<AuthResponse> = ok(authService.registerTeacher(request))
 
-	@Operation(summary = "Sign in with a WhatsApp code", description = "Needs a `LOGIN` code.")
+	@Operation(summary = "Sign in with a code", description = "Needs a `LOGIN` code.")
 	@PostMapping("/login-with-code")
 	fun loginWithCode(@Valid @RequestBody request: CodeLoginRequest): BaseResponse<AuthResponse> = ok(authService.loginWithCode(request))
 
@@ -86,8 +101,9 @@ class AuthController(
 	fun logout(@Valid @RequestBody request: RefreshRequest): BaseResponse<Void> = done { authService.logout(request) }
 
 	@Operation(
-		summary = "Send a password reset code by WhatsApp",
-		description = "The answer is the same whether or not the account exists. The code lasts 10 minutes. " +
+		summary = "Send a password reset code",
+		description = "It goes to the phone number or the email of the account, as an admin decides. The answer is the same whether or not the account exists. The code lasts 10 minutes. " +
+			"Without a `channel` the first one that works is used. A chosen `channel` is the only one used. " +
 			"At most one is sent per minute and five per hour.",
 	)
 	@PostMapping("/forgot-password")
@@ -98,7 +114,7 @@ class AuthController(
 	}
 
 	@Operation(
-		summary = "Exchange the WhatsApp code for a reset token",
+		summary = "Exchange the code for a reset token",
 		description = "Five wrong guesses cancel the code. Only the latest code works.",
 	)
 	@PostMapping("/verify-reset-code")

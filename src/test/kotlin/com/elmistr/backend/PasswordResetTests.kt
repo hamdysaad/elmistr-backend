@@ -97,10 +97,26 @@ class PasswordResetTests {
 	@Test
 	fun `gives the same answer when no code can be sent`() {
 		register(phone = null)
+		db.update("update users set status = 'SUSPENDED' where email = ?", email)
 		val answers = listOf(ask("nobody@test.local"), ask("+201599999999"), ask("not an account"), ask(email))
 		assertEquals(1, answers.toSet().size)
 		assertNothingSent()
 		expect(400, verify("123456", "nobody@test.local"), "INVALID_RESET_CODE")
+	}
+
+	@Test
+	fun `reaches an account that only has an email`() {
+		register(phone = null)
+		sender.byEmail = true
+		try {
+			ask()
+			val sent = received()
+			assertEquals(null to email, sent.phone to sent.email)
+			expect(200, setPassword(expect(200, verify(sent.code))!!["resetToken"].asString()))
+			expect(200, login("new-password-2"))
+		} finally {
+			sender.byEmail = false
+		}
 	}
 
 	@Test
@@ -157,7 +173,7 @@ class PasswordResetTests {
 	}
 
 	@Test
-	fun `says so when WhatsApp is not set up`() {
+	fun `says so when no channel is set up`() {
 		sender.isAvailable = false
 		expect(503, post("forgot-password", mapOf("identifier" to email)), "CODES_UNAVAILABLE")
 	}

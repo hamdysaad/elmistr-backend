@@ -21,6 +21,7 @@ class RoleService(private val roles: RoleRepository) : BaseService() {
 		if (name == RoleName.SUPER_ADMIN) {
 			throw BadRequestException(ErrorCode.SUPER_ADMIN_FIXED)
 		}
+		if (!name.isPrivileged && permissions.any { it.isForAdmins }) throw BadRequestException(ErrorCode.PERMISSION_FOR_ADMINS)
 		val role = roles.findByName(name).orNotFound(ErrorCode.ROLE_NOT_FOUND)
 		role.permissions.retainAll(permissions)
 		role.permissions.addAll(permissions)

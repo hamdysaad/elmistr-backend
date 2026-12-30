@@ -35,6 +35,12 @@ sudo -u elmistr-deploy elmistr-release status
 sudo -u elmistr-deploy elmistr-release rollback api   # or: web
 ```
 
+On a development server, `OTP_FIXED_CODE=000000` in `/etc/elmistr.env` makes every code `000000`, and nothing is sent.
+Without it, codes are sent as set in the dashboard under Settings, OTP. The keys saved there are encrypted with
+`JWT_SECRET`, so enter them again if that changes.
+
+Anyone can then sign in with any phone number that is not an admin's, so never set it in production.
+
 A rollback does not undo database migrations.
 
 ## New server

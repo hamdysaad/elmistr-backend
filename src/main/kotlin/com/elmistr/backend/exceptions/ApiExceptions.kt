@@ -22,3 +22,6 @@ class ServiceUnavailableException(code: ErrorCode) : ApiException(HttpStatus.SER
 class TooManyRequestsException(code: ErrorCode) : ApiException(HttpStatus.TOO_MANY_REQUESTS, code)
 
 class FileTooLargeException : ApiException(HttpStatus.CONTENT_TOO_LARGE, ErrorCode.FILE_TOO_LARGE)
+
+/** For fields that only a service can check. [errors] has the name of each field and the key of its text. */
+class InvalidFieldsException(val errors: Map<String, String>) : ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED)

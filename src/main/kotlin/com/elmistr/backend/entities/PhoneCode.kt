@@ -26,4 +26,8 @@ class PhoneCode(
 	var attempts: Int = 0
 
 	var usedAt: Instant? = null
+
+	/** It may have gone to an email address, so it proves nothing about the phone number. */
+	@Column(nullable = false)
+	var emailed: Boolean = false
 }

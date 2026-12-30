@@ -58,11 +58,11 @@ class MeController(
 	fun updateSubjects(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateSubjectsRequest): BaseResponse<UserResponse> =
 		ok(userService.updateSubjects(jwt.userId, request.subjects))
 
-	@Operation(summary = "Send a code to my new phone number", description = "The same limits as the other codes.")
+	@Operation(summary = "Send a code to my new phone number", description = "The same limits as the other codes. Send a `channel` to choose one, for example to send it again another way.")
 	@PostMapping("/phone/code")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	fun sendPhoneCode(@Valid @RequestBody request: PhoneRequest, @Parameter(hidden = true) locale: Locale): BaseResponse<Void> {
-		authService.sendPhoneChangeCode(request.phone, locale.language)
+		authService.sendPhoneChangeCode(request, locale.language)
 		return message("message.CODE_SENT", locale)
 	}
 

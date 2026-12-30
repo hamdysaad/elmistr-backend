@@ -1,0 +1,295 @@
+# Endpoints of every screen
+
+One file for each screen of `Elmistr-app-screens.pdf`. Each has everything that screen needs: when it calls what, the full request, the full response, the errors, and every field.
+
+- **[Teacher app](#teacher-app)**: the screens that are built in `TeacherAssistantApp/lib/elmistr`.
+- **[Parent app](#parent-app)**: the screens this backend can already serve. They are not built with it yet, so when they call what is a suggestion.
+- **[What is missing](#missing)**: the screens without endpoints.
+
+The fields come from the OpenAPI document of the backend, and the requests and responses are real calls with test data. The error examples are put together from the codes and texts of the backend. In examples, lists show at most two items, and tokens and passwords are replaced.
+
+## Teacher app
+
+| Screen | Design | Endpoints |
+|---|---|---|
+| [Start of the app](teacher/01-start-of-the-app.md) |  | `GET /api/me`<br>`GET /api/grades/options`<br>`GET /api/subjects/options`<br>`GET /api/me/teacher/profile`<br>`GET /api/me/teacher/places-and-prices`<br>`GET /api/me/teacher/files`<br>`GET /api/me/teacher/files/{id}`<br>`GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}` |
+| [Welcome](teacher/02-welcome.md) | 1.1 | None |
+| [Create account](teacher/03-create-account.md) | 1.2 | `GET /api/subjects/options`<br>`POST /api/auth/codes` |
+| [Confirm number](teacher/04-confirm-number.md) | 1.4 | `POST /api/auth/register/teacher`<br>`GET /api/auth/codes/channels`<br>`POST /api/auth/codes` |
+| [Photo and ID](teacher/05-photo-and-id.md) | 1.5, 1.6 | `GET /api/me/teacher/files`<br>`GET /api/me/teacher/files/{id}`<br>`POST /api/me/teacher/files`<br>`DELETE /api/me/teacher/files/{id}`<br>`POST /api/me/teacher/review`<br>`GET /api/me/teacher/profile`<br>`GET /api/me/teacher/places-and-prices` |
+| [Account under review](teacher/06-account-under-review.md) | 1.7 | `GET /api/me` |
+| [Log in](teacher/07-log-in.md) | 2.1 | `POST /api/auth/login`<br>`POST /api/auth/codes` |
+| [Log in with a code](teacher/08-log-in-with-a-code.md) | 2.2 | `POST /api/auth/login-with-code`<br>`GET /api/auth/codes/channels`<br>`POST /api/auth/codes` |
+| [Forgot password](teacher/09-forgot-password.md) | 2.3 | `POST /api/auth/forgot-password` |
+| [Reset code](teacher/10-reset-code.md) | 2.4 | `POST /api/auth/verify-reset-code`<br>`GET /api/auth/codes/channels`<br>`POST /api/auth/forgot-password` |
+| [New password](teacher/11-new-password.md) | 2.5, 2.6 | `POST /api/auth/reset-password` |
+| [Today](teacher/12-today.md) | 8.1 | `GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}`<br>`GET /api/me` |
+| [Requests](teacher/13-requests.md) | 3.2 | None |
+| [My week](teacher/14-my-week.md) | 9.1 | `GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}` |
+| [Groups](teacher/15-groups.md) | 6.1 | `GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}`<br>`GET /api/grades/options` |
+| [All students](teacher/16-all-students.md) | 6.2 | `GET /api/me/teacher/sessions`<br>`GET /api/grades/options`<br>`GET /api/me/teacher/sessions/{id}/students` |
+| [Group](teacher/17-group.md) | 6.3, 6.4, 14.3 | `GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}`<br>`GET /api/grades/options`<br>`GET /api/me/teacher/groups/{id}` |
+| [Student in a group](teacher/18-student-in-a-group.md) | 6.7 | `GET /api/me/teacher/groups/{id}`<br>`PATCH /api/me/teacher/groups/{id}/students/{kind}/{studentId}`<br>`DELETE /api/me/teacher/groups/{id}/students/{kind}/{studentId}`<br>`GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}` |
+| [Move a student](teacher/19-move-a-student.md) | 7.1, 7.2 | `GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}`<br>`GET /api/me/teacher/groups/{id}`<br>`PUT /api/me/teacher/groups/{id}/students`<br>`DELETE /api/me/teacher/groups/{id}/students/{kind}/{studentId}` |
+| [New student](teacher/20-new-student.md) | 6.5, 6.6, 12.10 to 12.12 | `POST /api/me/teacher/groups/{id}/students`<br>`GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}` |
+| [Sessions](teacher/21-sessions.md) | 12.1, 12.14 | `GET /api/me/teacher/sessions` |
+| [Session](teacher/22-session.md) | 12.4, 12.13, 14.1 | `GET /api/me/teacher/sessions/{id}` |
+| [New session, or change the dates](teacher/23-new-session-or-change-the-dates.md) | 12.2, 12.3 | `POST /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}`<br>`PATCH /api/me/teacher/sessions/{id}`<br>`DELETE /api/me/teacher/sessions/{id}` |
+| [New group, or edit a group](teacher/24-new-group-or-edit-a-group.md) | 12.5, 12.6 | `GET /api/me/teacher/profile`<br>`GET /api/me/teacher/places-and-prices`<br>`GET /api/grades/options`<br>`GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}`<br>`POST /api/me/teacher/sessions/{id}/groups`<br>`PATCH /api/me/teacher/groups/{id}`<br>`DELETE /api/me/teacher/groups/{id}` |
+| [Add a time](teacher/25-add-a-time.md) | 12.7, 12.8 | None |
+| [Choose students](teacher/26-choose-students.md) | 12.9 | `GET /api/grades/options`<br>`GET /api/me/teacher/groups/{id}`<br>`GET /api/me/teacher/sessions/{id}/students`<br>`PUT /api/me/teacher/groups/{id}/students`<br>`GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}` |
+| [Copy groups](teacher/27-copy-groups.md) | 13.1, 13.2, 13.4 | `GET /api/me/teacher/profile`<br>`GET /api/grades/options`<br>`GET /api/me/teacher/sessions/{id}`<br>`POST /api/me/teacher/sessions/{id}/groups`<br>`GET /api/me/teacher/groups/{id}`<br>`GET /api/me/teacher/sessions/{id}/students`<br>`PUT /api/me/teacher/groups/{id}/students`<br>`GET /api/me/teacher/sessions` |
+| [My profile](teacher/28-my-profile.md) | 4.1 | `GET /api/me/teacher/profile`<br>`GET /api/me/teacher/places-and-prices`<br>`GET /api/me/teacher/files`<br>`GET /api/me/teacher/files/{id}`<br>`GET /api/grades/options`<br>`GET /api/subjects/options`<br>`PATCH /api/me/teacher/profile` |
+| [Grades you teach](teacher/29-grades-you-teach.md) | 4.2 | `GET /api/me/teacher/profile`<br>`GET /api/grades/options`<br>`PATCH /api/me/teacher/profile`<br>`GET /api/me/teacher/places-and-prices` |
+| [Profile photo](teacher/30-profile-photo.md) | 4.3 | `GET /api/me/teacher/files`<br>`GET /api/me/teacher/files/{id}`<br>`POST /api/me/teacher/files` |
+| [Subjects](teacher/31-subjects.md) | 4.4 | `GET /api/me/teacher/profile`<br>`GET /api/subjects/options`<br>`PUT /api/me/subjects` |
+| [ID and certificates](teacher/32-id-and-certificates.md) | 4.5 | `GET /api/me/teacher/files`<br>`GET /api/me/teacher/files/{id}`<br>`POST /api/me/teacher/files`<br>`DELETE /api/me/teacher/files/{id}` |
+| [Places and prices](teacher/33-places-and-prices.md) | 5.1 to 5.3 | `GET /api/me/teacher/profile`<br>`GET /api/me/teacher/places-and-prices`<br>`GET /api/grades/options`<br>`GET /api/centers/options`<br>`PUT /api/me/teacher/places-and-prices`<br>`GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}` |
+| [Weekly times](teacher/34-weekly-times.md) | 5.4 | `GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}` |
+| [Account](teacher/35-account.md) | 11.1 | `POST /api/auth/logout` |
+| [Your name](teacher/36-your-name.md) | 11.1 | `PATCH /api/me` |
+| [Change your mobile number](teacher/37-change-your-mobile-number.md) | 11.1 | `POST /api/me/phone/code`<br>`GET /api/auth/codes/channels`<br>`PUT /api/me/phone` |
+| [Change password](teacher/38-change-password.md) | 11.2, 11.3 | `PUT /api/me/password` |
+| [Logged-in devices](teacher/39-logged-in-devices.md) | 11.4 | `GET /api/me/devices`<br>`DELETE /api/me/devices/{id}` |
+| [Language](teacher/40-language.md) | 11.5 | `GET /api/grades/options`<br>`GET /api/subjects/options` |
+| [Help](teacher/41-help.md) | 11.6 | None |
+
+## Parent app
+
+| Screen | Design | Endpoints |
+|---|---|---|
+| [Create an account](parent/01-create-an-account.md) | 1.1 to 1.4 | `POST /api/auth/codes`<br>`POST /api/auth/register/user`<br>`GET /api/auth/codes/channels` |
+| [Add your child](parent/02-add-your-child.md) | 1.5 to 1.7 | `GET /api/grades/options`<br>`POST /api/me/children` |
+| [Log in](parent/03-log-in.md) | 2.1 to 2.6 | `POST /api/auth/login`<br>`POST /api/auth/codes`<br>`POST /api/auth/login-with-code` |
+| [Reset password](parent/04-reset-password.md) | 2.1 to 2.6 | `POST /api/auth/forgot-password`<br>`GET /api/auth/codes/channels`<br>`POST /api/auth/verify-reset-code`<br>`POST /api/auth/reset-password` |
+| [Children's timetable](parent/05-childrens-timetable.md) | 6.1 | `GET /api/me/children`<br>`GET /api/me/children/{id}/study-groups` |
+| [Account and details](parent/06-account-and-details.md) | 10.1, 10.2 | `GET /api/me`<br>`PATCH /api/me`<br>`POST /api/me/phone/code`<br>`PUT /api/me/phone`<br>`POST /api/auth/logout` |
+| [Edit or remove a child](parent/07-edit-or-remove-a-child.md) | 10.3 to 10.5 | `GET /api/me/children`<br>`GET /api/grades/options`<br>`PATCH /api/me/children/{id}`<br>`DELETE /api/me/children/{id}` |
+| [Password, devices and language](parent/08-password-devices-and-language.md) | 10.7 to 10.10 | `PUT /api/me/password`<br>`GET /api/me/devices`<br>`DELETE /api/me/devices/{id}`<br>`GET /api/grades/options` |
+| [New school year](parent/09-new-school-year.md) | 11.1 to 11.3 | `GET /api/me/children`<br>`GET /api/grades/options`<br>`PATCH /api/me/children/{id}` |
+| [Past years](parent/10-past-years.md) | 11.6 | `GET /api/me/children`<br>`GET /api/me/children/{id}/study-groups` |
+
+<a id="rules"></a>
+
+## Rules for every call
+
+| | |
+|---|---|
+| Address | `https://elmistr.158.101.238.166.sslip.io` (dev). There is no production address yet. |
+| Body | JSON, except the file upload |
+| `Authorization` | `Bearer <accessToken>` on every call that is not public |
+| `Accept-Language` | `ar` or `en`. Changes `message`, and the names of grades and subjects |
+| Dates | `2028-09-16`. Lesson times are Egypt time, and other times are UTC |
+| Ids | UUIDs, sent as text. Treat them as unknown text: do not count with them or read a time from them |
+| Phone numbers | `01012345678` or with the country code. Answers have the country code |
+| One-time codes | By WhatsApp, SMS or email, as an admin has set it. Only codes to log in or reset a password can go by email. A server with `OTP_FIXED_CODE=000000` (development only) sends nothing, and every code is `000000`. A code must still be asked for first, at most once a minute. Admins cannot use it |
+
+**Base response.** Every answer has the same five fields, except a file download.
+
+| Field | When it worked | When it failed |
+|---|---|---|
+| `success` | `true` | `false` |
+| `code` | `null` | which error it is; decide with this, never with the text |
+| `message` | `null`, or a text to show | a text to show, in the language of the call |
+| `data` | what was asked for, or `null` | `null` |
+| `errors` | `{}` | for `VALIDATION_FAILED`, the problem with each field |
+
+An error:
+
+```json
+{
+  "success": false,
+  "code": "SLOT_TAKEN",
+  "message": "Prep 3 B already has a lesson at this time. Each group needs its own slot",
+  "data": null,
+  "errors": {}
+}
+```
+
+An error in the fields:
+
+```json
+{
+  "success": false,
+  "code": "VALIDATION_FAILED",
+  "message": "Some fields are not valid",
+  "data": null,
+  "errors": {
+    "acceptTerms": "must be accepted to create an account",
+    "password": "must be at least 8 characters with a number, and not too long",
+    "firstName": "is required"
+  }
+}
+```
+
+**Signing in.** The access token lasts 15 minutes and the refresh token 30 days. When a call answers 401, the app [renews the tokens](#refresh) once and sends the call again. When the renewal is refused, the app signs out. When it cannot reach the server, the app stays signed in.
+
+<a id="any-error"></a>
+
+**Errors any call can give**, which the screens do not repeat:
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | a field is missing or not valid |
+| 400 | `MALFORMED_REQUEST`, `INVALID_PARAMETER` | the body or a parameter cannot be read |
+| 401 | `AUTHENTICATION_REQUIRED`, `INVALID_ACCESS_TOKEN` | no token, or an old one |
+| 403 | `ACCESS_DENIED` | the account does not have the permission |
+| 500 | `INTERNAL_ERROR` | a fault in the server |
+
+A teacher or parent has every permission named below by default, also before approval. An admin can change that.
+
+<a id="refresh"></a>
+
+### Exchange a refresh token for new tokens
+
+`POST /api/auth/refresh`
+
+Public, no token. Each refresh token works once. Using one again ends all of the user's sessions. Save both new tokens. Send one refresh at a time: using a token twice ends every sign-in of the user.
+
+#### Request
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `refreshToken` | text | yes | up to 200 characters |
+
+```http
+POST /api/auth/refresh
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "refreshToken": "..."
+}
+```
+
+#### Response
+
+Status 200: `data` is the same as for [log in](teacher/07-log-in.md#authresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "user": {
+      "id": "01a2c44d-a3e8-7506-9a03-f0f71a99ab09",
+      "firstName": "Hala",
+      "lastName": "Mostafa",
+      "fullName": "Hala Mostafa",
+      "email": "teacher1@example.com",
+      "emailVerified": false,
+      "phone": "+447700900100",
+      "phoneVerified": true,
+      "hasPassword": true,
+      "invited": false,
+      "status": "ACTIVE",
+      "roles": [
+        "TEACHER"
+      ],
+      "permissions": [
+        "MY_TEACHING_READ",
+        "MY_TEACHING_UPDATE"
+      ],
+      "relation": null,
+      "grade": null,
+      "subjects": [
+        "MATH",
+        "PHYSICS"
+      ],
+      "teachingPlaces": [
+        "CENTER",
+        "STUDENT_HOME"
+      ],
+      "managedCenterId": null,
+      "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
+      "rejectionReason": null,
+      "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
+      "createdAt": "2026-12-30T00:15:52.296349Z"
+    },
+    "tokens": {
+      "accessToken": "...",
+      "refreshToken": "...",
+      "expiresInSeconds": 900,
+      "tokenType": "Bearer"
+    }
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 401 | `INVALID_REFRESH_TOKEN` | used, expired or signed out: show the login screen | Your session has ended, please sign in again |
+| 403 | `ACCOUNT_SUSPENDED` | an admin suspended the account | This account is suspended |
+
+For example, status 401:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_REFRESH_TOKEN",
+  "message": "Your session has ended, please sign in again",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="missing"></a>
+
+## What is missing
+
+Screens of the design that this backend cannot serve yet. No paths are proposed here, because the rules for money and bookings have to be decided first.
+
+### Missing for the teacher app
+
+| Design | Screen | What the backend needs |
+|---|---|---|
+| 1.3 | Terms and privacy | The text of the terms. The app only links to the privacy policy |
+| 3.1 | Notifications | A list of notifications, and push messages |
+| 3.2 to 3.7 | Booking requests | Requests from parents: list, detail, accept, decline with a reason, undo |
+| 4.6 | Ratings and comments | Ratings with replies |
+| 5.4 | Booking slots | The times show, but one cannot be closed to parents |
+| 5.5, 5.6 | Days off | Days off, and what happens to their lessons |
+| 6.7 | Student record | Attendance, marks and notes. How they pay works |
+| 6.8 | Messages | Messages between teacher and parent |
+| 7.3, 7.4 | Move to a dearer place | The price difference and the parent's approval. The move itself works |
+| 7.5 to 7.9 | Refunds | The amount to refund, and marking it paid. Removing a student works |
+| 8.2 to 8.7 | Teach a lesson | Attendance, quiz, behavior, payment and report for each lesson |
+| 9.2 to 9.5 | Move or cancel a lesson | A change to one lesson of a weekly time |
+| 10.1 to 10.3 | Earnings | Money received, not paid and to refund |
+| 11.1 | Delete my account | Deleting one's own account. The app stores require it |
+| 11.7 | Report a problem | Sending a problem to support. The app opens phone and WhatsApp instead |
+| 13.3, 13.5 | Invite parents, who is joining | Invitations to the next session, with answers and a last day |
+| 14.1, 14.2, 14.4 | Session history | Lessons, attendance and money of an old session. Its groups and students work |
+
+### Missing for the parent app
+
+The parent app has not been moved to this backend, so this compares only the design with the endpoints that exist.
+
+| Design | Screens | Backend today |
+|---|---|---|
+| 1.1 to 1.4 | Create an account | Ready: `POST /api/auth/codes`, `POST /api/auth/register/user`. The text of the terms is missing |
+| 1.5 to 1.7 | Add your child | Ready: `POST /api/me/children`, `GET /api/grades/options` |
+| 2.1 to 2.6 | Log in and reset password | Ready: the same calls as the teacher app |
+| 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
+| 4.1 to 4.8 | Book and pay | Missing: bookings and payments |
+| 5.1 to 5.7 | Follow the child | Missing: notifications, progress, lesson reports, comments and messages |
+| 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times. Attendance is missing |
+| 6.2, 6.3 | Tell about an absence | Missing |
+| 7.1 to 7.4 | Move and refund | Missing |
+| 8.1, 8.2 | Rate the teacher | Missing |
+| 9.1, 9.2 | Payments and receipts | Missing |
+| 10.1, 10.2 | Account and details | Ready: `GET` and `PATCH /api/me`. The number changes as in the teacher app. Notification choices are missing |
+| 10.3 to 10.5 | Edit or remove a child | Ready: `PATCH` and `DELETE /api/me/children/{id}` |
+| 10.6 | Saved teachers | Missing. `GET /api/me/memberships` gives the teachers they learn with |
+| 10.7 to 10.10 | Password, devices, language | Ready: the same calls as the teacher app |
+| 10.11, 10.12 | Help, report a problem | Missing: sending a problem |
+| 10.13 | Delete account | Missing. The app stores require it |
+| 11.1 to 11.3 | New school year | Can be built: one `PATCH /api/me/children/{id}` for each child |
+| 11.4, 11.5 | Keep the seat | Missing |
+| 11.6 | Past years | Partly: `study-groups` includes sessions that have ended. Marks and money are missing |

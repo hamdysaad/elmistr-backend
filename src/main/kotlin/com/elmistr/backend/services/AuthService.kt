@@ -17,6 +17,7 @@ import com.elmistr.backend.repositories.SocialAccountRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.LinkSocialAccountRequest
 import com.elmistr.backend.requests.LoginRequest
+import com.elmistr.backend.requests.PhoneRequest
 import com.elmistr.backend.requests.RefreshRequest
 import com.elmistr.backend.requests.SocialLoginRequest
 import com.elmistr.backend.requests.ChangePhoneRequest
@@ -47,6 +48,7 @@ class AuthService(
 	private val accessTokens: AccessTokenService,
 	private val refreshTokens: RefreshTokenService,
 	private val phoneCodes: PhoneCodeService,
+	private val oneTime: OneTimeCodes,
 	private val socialIdentities: SocialIdentityResolver,
 	private val passwordEncoder: PasswordEncoder,
 	transaction: TransactionTemplate,
@@ -74,10 +76,10 @@ class AuthService(
 		val phone = Identifiers.phone(request.phone)
 		when (request.purpose) {
 			// A number that already has an account still gets a code: only its owner then learns about the account.
-			SendCodeRequest.Purpose.SIGN_UP -> phoneCodes.send(phone, CodePurpose.SIGN_UP, language)
+			SendCodeRequest.Purpose.SIGN_UP -> phoneCodes.send(phone, CodePurpose.SIGN_UP, language, request.channel)
 			SendCodeRequest.Purpose.LOGIN -> {
 				val user = users.findByPhone(phone)
-				phoneCodes.send(phone, CodePurpose.LOGIN, language, deliver = user != null && user.invitedAt == null && user.status != UserStatus.SUSPENDED)
+				phoneCodes.send(phone, CodePurpose.LOGIN, language, request.channel, user?.email, deliver = user != null && user.invitedAt == null && user.status != UserStatus.SUSPENDED)
 			}
 		}
 	}
@@ -88,14 +90,15 @@ class AuthService(
 		return inTransaction {
 			phoneCodes.use(codeId)
 			val user = users.findByPhone(phone)?.takeIf { it.invitedAt == null } ?: throw BadRequestException(ErrorCode.INVALID_CODE)
+			if (oneTime.isFixed && user.isPrivileged()) throw BadRequestException(ErrorCode.INVALID_CODE)
 			requireMaySignIn(user)
-			user.phoneVerified = true
+			if (phoneCodes.provesPhone(codeId)) user.phoneVerified = true
 			respond(user, request.deviceName)
 		}
 	}
 
-	fun sendPhoneChangeCode(phone: String, language: String) =
-		phoneCodes.send(Identifiers.phone(phone), CodePurpose.CHANGE_PHONE, language)
+	fun sendPhoneChangeCode(request: PhoneRequest, language: String) =
+		phoneCodes.send(Identifiers.phone(request.phone), CodePurpose.CHANGE_PHONE, language, request.channel)
 
 	fun changePhone(userId: UUID, request: ChangePhoneRequest): UserResponse {
 		val phone = Identifiers.phone(request.phone)
