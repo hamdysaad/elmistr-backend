@@ -6,18 +6,18 @@ Teacher app, design screen 2.1. [All screens](../README.md) · [Rules for every 
 
 | When | Endpoints |
 |---|---|
-| Log in | [`POST /api/auth/login`](#login) |
+| Log in | [`POST /api/auth/login/mobile`](#login) |
 | Log in with a code, with `purpose` `LOGIN` | [`POST /api/auth/codes`](#send-code) |
 
 ## Endpoints
 
 <a id="login"></a>
 
-### Sign in with an email or phone number
+### Sign in to the teacher or parent app
 
-`POST /api/auth/login`
+`POST /api/auth/login/mobile`
 
-Public, no token. `identifier` is a phone number or an email. The app also refuses an account whose `roles` has no `TEACHER`.
+Public, no token. `role` says which app it is: `TEACHER` for the teacher app, `USER` for the parent app. An account without that role is refused with `WRONG_APP`. The user has only what the apps need. `device` is shown in `GET /api/me/devices`. A teacher with status `PENDING_APPROVAL` can sign in. `GET /api/me` has the rest of the account, such as its `permissions`. The teacher app as built still calls `POST /api/auth/login`, which takes a `deviceName` in place of `role` and `device`.
 
 #### Request
 
@@ -27,23 +27,39 @@ Body:
 |---|---|---|---|
 | `identifier` | text | yes | up to 254 characters |
 | `password` | text | yes | up to 200 characters |
-| `deviceName` | text | no | up to 100 characters |
+| `role` | `TEACHER` \| `USER` | yes |  |
+| `device` | `DeviceRequest` | yes |  |
+
+`DeviceRequest`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | text | yes | up to 100 characters |
+| `platform` | `ANDROID` \| `IOS` | yes |  |
+| `osVersion` | text | no | up to 50 characters |
+| `appVersion` | text | no | up to 50 characters |
 
 ```http
-POST /api/auth/login
+POST /api/auth/login/mobile
 Accept-Language: en
 Content-Type: application/json
 
 {
   "identifier": "teacher1@example.com",
   "password": "secret-2027",
-  "deviceName": "iPhone 17"
+  "role": "TEACHER",
+  "device": {
+    "name": "iPhone 17",
+    "platform": "IOS",
+    "osVersion": "19.1",
+    "appVersion": "1.4.0"
+  }
 }
 ```
 
 #### Response
 
-Status 200: `data` is [AuthResponse](#authresponse).
+Status 200: `data` is [MobileAuthResponse](#mobileauthresponse).
 
 ```json
 {
@@ -57,18 +73,11 @@ Status 200: `data` is [AuthResponse](#authresponse).
       "lastName": "Mostafa",
       "fullName": "Hala Mostafa",
       "email": "teacher1@example.com",
-      "emailVerified": false,
       "phone": "+447700900100",
-      "phoneVerified": true,
       "hasPassword": true,
-      "invited": false,
       "status": "ACTIVE",
       "roles": [
         "TEACHER"
-      ],
-      "permissions": [
-        "MY_TEACHING_READ",
-        "MY_TEACHING_UPDATE"
       ],
       "relation": null,
       "grade": null,
@@ -80,11 +89,8 @@ Status 200: `data` is [AuthResponse](#authresponse).
         "CENTER",
         "STUDENT_HOME"
       ],
-      "managedCenterId": null,
-      "reviewRequestedAt": "2026-12-30T00:15:52.396857Z",
-      "rejectionReason": null,
-      "passwordChangedAt": "2026-12-30T00:15:52.294389Z",
-      "createdAt": "2026-12-30T00:15:52.296349Z"
+      "reviewRequestedAt": "2026-12-30T18:29:55.410207Z",
+      "rejectionReason": null
     },
     "tokens": {
       "accessToken": "...",
@@ -102,6 +108,7 @@ Status 200: `data` is [AuthResponse](#authresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 401 | `BAD_CREDENTIALS` | no such account, or a wrong password | The email, phone number or password is not correct |
+| 403 | `WRONG_APP` | the account does not have this `role` | This account is for another app. Please sign in with the right app |
 | 403 | `ACCOUNT_SUSPENDED` | an admin suspended the account | This account is suspended |
 
 For example, status 401:
@@ -182,14 +189,14 @@ For example, status 400:
 
 ## Fields of the answers
 
-### AuthResponse
+### MobileAuthResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
-| `user` | [UserResponse](#userresponse) | no |  |
+| `user` | [MobileUserResponse](#mobileuserresponse) | no |  |
 | `tokens` | [TokenResponse](#tokenresponse) | no |  |
 
-### UserResponse
+### MobileUserResponse
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
@@ -198,23 +205,16 @@ For example, status 400:
 | `lastName` | text | no |  |
 | `fullName` | text | no |  |
 | `email` | text | yes |  |
-| `emailVerified` | true or false | no |  |
 | `phone` | text | yes |  |
-| `phoneVerified` | true or false | no |  |
 | `hasPassword` | true or false | no |  |
-| `invited` | true or false | no | True while the account exists only because a teacher added a student with this phone number. It has no name until its owner signs up |
-| `status` | `ACTIVE` \| `PENDING_APPROVAL` \| `SUSPENDED` | no | a new teacher is `PENDING_APPROVAL` |
+| `status` | `ACTIVE` \| `PENDING_APPROVAL` \| `SUSPENDED` | no |  |
 | `roles` | list of `SUPER_ADMIN` \| `ADMIN` \| `CENTER` \| `TEACHER` \| `USER` | no |  |
-| `permissions` | list of text | no |  |
 | `relation` | `MOTHER` \| `FATHER` \| `GUARDIAN` | yes | Only for users with children |
 | `grade` | text | yes | The code of the grade a user studies in. Null if they do not study |
 | `subjects` | list of text | no | Only for teachers |
 | `teachingPlaces` | list of `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no | Only for teachers |
-| `managedCenterId` | UUID | yes | Only for center accounts: the center they sign in for |
-| `reviewRequestedAt` | time in UTC | yes | null: not sent for review, or the documents changed since |
-| `rejectionReason` | text | yes | why an admin sent it back |
-| `passwordChangedAt` | time in UTC | yes |  |
-| `createdAt` | time in UTC | yes |  |
+| `reviewRequestedAt` | time in UTC | yes | When a teacher sent their photo and ID to be checked. A pending teacher without it is not ready for review |
+| `rejectionReason` | text | yes | What a teacher must fix before sending their photo and ID again. Null unless an admin turned them down |
 
 ### TokenResponse
 

@@ -1,6 +1,7 @@
 package com.elmistr.backend.services
 
 import com.elmistr.backend.config.JwtProperties
+import com.elmistr.backend.entities.Device
 import com.elmistr.backend.entities.RefreshToken
 import com.elmistr.backend.exceptions.ApiException
 import com.elmistr.backend.exceptions.ErrorCode
@@ -23,7 +24,7 @@ class RefreshTokenService(private val tokens: RefreshTokenRepository, private va
 	private val random = SecureRandom()
 
 	/** [replaced] is the token this one replaces, or null for a new sign-in. */
-	fun issue(userId: UUID, deviceName: String?, replaced: RefreshToken? = null): Issued {
+	fun issue(userId: UUID, device: Device?, replaced: RefreshToken? = null): Issued {
 		val value = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
 		val now = Instant.now()
 		val sessionId = replaced?.sessionId ?: UUID.randomUUID().toString()
@@ -31,7 +32,7 @@ class RefreshTokenService(private val tokens: RefreshTokenRepository, private va
 			RefreshToken(
 				userId, hash(value), createdAt = now, expiresAt = now + properties.refreshTokenTtl,
 				sessionId = sessionId,
-				deviceName = if (replaced != null) replaced.deviceName else deviceName?.trim()?.ifEmpty { null },
+				device = if (replaced != null) replaced.device else device,
 				signedInAt = if (replaced != null) replaced.signedInAt else now,
 			),
 		)
@@ -68,7 +69,11 @@ class RefreshTokenService(private val tokens: RefreshTokenRepository, private va
 
 	fun devices(userId: UUID, currentSessionId: String): List<DeviceResponse> =
 		tokens.findByUserIdAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(userId, Instant.now()).map {
-			DeviceResponse(it.sessionId, it.deviceName, it.signedInAt, it.createdAt, current = it.sessionId == currentSessionId)
+			val device = it.device
+			DeviceResponse(
+				it.sessionId, device?.name, device?.platform, device?.osVersion, device?.appVersion,
+				it.signedInAt, it.createdAt, current = it.sessionId == currentSessionId,
+			)
 		}
 
 	fun signOutDevice(userId: UUID, sessionId: String) {

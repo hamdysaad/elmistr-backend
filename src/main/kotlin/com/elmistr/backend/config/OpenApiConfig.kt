@@ -23,7 +23,7 @@ class OpenApiConfig {
 	fun openApi(): OpenAPI = OpenAPI()
 		.info(
 			Info().title("Elmistr API").version("v1")
-				.description("The apps and the dashboard use the same endpoints. Every answer except a file is `{ success, code, message, data, errors }`, and `data` holds what was asked for. Sign in with `POST /api/auth/login`, then paste the access token under **Authorize**."),
+				.description("The apps and the dashboard use the same endpoints, except that the apps sign in with `POST /api/auth/login/mobile`. Every answer except a file is `{ success, code, message, data, errors }`, and `data` holds what was asked for. Sign in with `POST /api/auth/login`, then paste the access token under **Authorize**."),
 		)
 		.components(
 			Components().addSecuritySchemes(

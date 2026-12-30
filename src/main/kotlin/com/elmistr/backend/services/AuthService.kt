@@ -2,6 +2,7 @@ package com.elmistr.backend.services
 
 import com.elmistr.backend.repositories.CenterRepository
 import com.elmistr.backend.common.Identifiers
+import com.elmistr.backend.entities.Device
 import com.elmistr.backend.entities.RefreshToken
 import com.elmistr.backend.entities.SocialAccount
 import com.elmistr.backend.entities.User
@@ -16,7 +17,9 @@ import com.elmistr.backend.exceptions.UnauthorizedException
 import com.elmistr.backend.repositories.SocialAccountRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.LinkSocialAccountRequest
+import com.elmistr.backend.requests.DeviceRequest
 import com.elmistr.backend.requests.LoginRequest
+import com.elmistr.backend.requests.MobileLoginRequest
 import com.elmistr.backend.requests.PhoneRequest
 import com.elmistr.backend.requests.RefreshRequest
 import com.elmistr.backend.requests.SocialLoginRequest
@@ -26,8 +29,10 @@ import com.elmistr.backend.requests.RegisterUserRequest
 import com.elmistr.backend.requests.RegisterTeacherRequest
 import com.elmistr.backend.requests.SendCodeRequest
 import com.elmistr.backend.responses.AuthResponse
+import com.elmistr.backend.responses.MobileAuthResponse
 import com.elmistr.backend.responses.TokenResponse
 import com.elmistr.backend.responses.UserResponse
+import com.elmistr.backend.responses.toMobileResponse
 import com.elmistr.backend.responses.toResponse
 import com.elmistr.backend.services.social.SocialIdentity
 import com.elmistr.backend.services.social.SocialIdentityResolver
@@ -128,13 +133,27 @@ class AuthService(
 	}
 
 	fun login(request: LoginRequest): AuthResponse = inTransaction {
-		val user = findByIdentifier(request.identifier)
-		val passwordMatches = passwordEncoder.matches(request.password, user?.passwordHash ?: unusedHash)
-		if (user?.passwordHash == null || !passwordMatches) {
-			throw UnauthorizedException(ErrorCode.BAD_CREDENTIALS)
-		}
+		val user = checkPassword(request.identifier, request.password)
 		requireMaySignIn(user)
 		respond(user, request.deviceName)
+	}
+
+	fun mobileLogin(request: MobileLoginRequest): MobileAuthResponse = inTransaction {
+		val user = checkPassword(request.identifier, request.password)
+		// Only after the password, so nobody else learns what kind of account it is.
+		if (request.role.roleName !in user.roleNames()) throw ForbiddenException(ErrorCode.WRONG_APP)
+		requireMaySignIn(user)
+		MobileAuthResponse(user.toMobileResponse(), newTokens(user, request.device.toDevice()))
+	}
+
+	private fun DeviceRequest.toDevice() =
+		Device(name.trim(), platform, osVersion?.trim()?.ifEmpty { null }, appVersion?.trim()?.ifEmpty { null })
+
+	private fun checkPassword(identifier: String, password: String): User {
+		val user = findByIdentifier(identifier)
+		val matches = passwordEncoder.matches(password, user?.passwordHash ?: unusedHash)
+		if (user?.passwordHash == null || !matches) throw UnauthorizedException(ErrorCode.BAD_CREDENTIALS)
+		return user
 	}
 
 	fun socialLogin(request: SocialLoginRequest): AuthResponse {
@@ -224,10 +243,13 @@ class AuthService(
 		if (user.managedCenterId?.let(centers::existsByIdAndActiveFalse) == true) throw ForbiddenException(ErrorCode.CENTER_NOT_ACTIVE)
 	}
 
-	private fun respond(user: User, deviceName: String? = null, replaced: RefreshToken? = null): AuthResponse {
+	private fun respond(user: User, deviceName: String? = null, replaced: RefreshToken? = null) =
+		AuthResponse(user.toResponse(), newTokens(user, deviceName?.trim()?.ifEmpty { null }?.let { Device(it) }, replaced))
+
+	private fun newTokens(user: User, device: Device?, replaced: RefreshToken? = null): TokenResponse {
 		val id = user.requireId()
-		val session = refreshTokens.issue(id, deviceName, replaced)
+		val session = refreshTokens.issue(id, device, replaced)
 		val access = accessTokens.issue(id, session.sessionId)
-		return AuthResponse(user.toResponse(), TokenResponse(access, session.value, accessTokens.ttlSeconds))
+		return TokenResponse(access, session.value, accessTokens.ttlSeconds)
 	}
 }

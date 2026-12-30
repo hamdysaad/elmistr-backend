@@ -2,7 +2,7 @@
 
 **Host (dev server):** `https://elmistr.158.101.238.166.sslip.io`
 
-Put it before every path, for example `https://elmistr.158.101.238.166.sslip.io/api/auth/login`. To try the endpoints: [Swagger](https://elmistr.158.101.238.166.sslip.io/swagger-ui/index.html).
+Put it before every path, for example `https://elmistr.158.101.238.166.sslip.io/api/auth/login/mobile`. To try the endpoints: [Swagger](https://elmistr.158.101.238.166.sslip.io/swagger-ui/index.html).
 
 One file for each screen of `Elmistr-app-screens.pdf`. Each has everything that screen needs: when it calls what, the full request, the full response, the errors, and every field.
 
@@ -22,7 +22,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [Confirm number](teacher/04-confirm-number.md) | 1.4 | `POST /api/auth/register/teacher`<br>`GET /api/auth/codes/channels`<br>`POST /api/auth/codes` |
 | [Photo and ID](teacher/05-photo-and-id.md) | 1.5, 1.6 | `GET /api/me/teacher/files`<br>`GET /api/me/teacher/files/{id}`<br>`POST /api/me/teacher/files`<br>`DELETE /api/me/teacher/files/{id}`<br>`POST /api/me/teacher/review`<br>`GET /api/me/teacher/profile`<br>`GET /api/me/teacher/places-and-prices` |
 | [Account under review](teacher/06-account-under-review.md) | 1.7 | `GET /api/me` |
-| [Log in](teacher/07-log-in.md) | 2.1 | `POST /api/auth/login`<br>`POST /api/auth/codes` |
+| [Log in](teacher/07-log-in.md) | 2.1 | `POST /api/auth/login/mobile`<br>`POST /api/auth/codes` |
 | [Log in with a code](teacher/08-log-in-with-a-code.md) | 2.2 | `POST /api/auth/login-with-code`<br>`GET /api/auth/codes/channels`<br>`POST /api/auth/codes` |
 | [Forgot password](teacher/09-forgot-password.md) | 2.3 | `POST /api/auth/forgot-password` |
 | [Reset code](teacher/10-reset-code.md) | 2.4 | `POST /api/auth/verify-reset-code`<br>`GET /api/auth/codes/channels`<br>`POST /api/auth/forgot-password` |
@@ -64,7 +64,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 |---|---|---|
 | [Create an account](parent/01-create-an-account.md) | 1.1 to 1.4 | `POST /api/auth/codes`<br>`POST /api/auth/register/user`<br>`GET /api/auth/codes/channels` |
 | [Add your child](parent/02-add-your-child.md) | 1.5 to 1.7 | `GET /api/grades/options`<br>`POST /api/me/children` |
-| [Log in](parent/03-log-in.md) | 2.1 to 2.6 | `POST /api/auth/login`<br>`POST /api/auth/codes`<br>`POST /api/auth/login-with-code` |
+| [Log in](parent/03-log-in.md) | 2.1 to 2.6 | `POST /api/auth/login/mobile`<br>`POST /api/auth/codes`<br>`POST /api/auth/login-with-code` |
 | [Reset password](parent/04-reset-password.md) | 2.1 to 2.6 | `POST /api/auth/forgot-password`<br>`GET /api/auth/codes/channels`<br>`POST /api/auth/verify-reset-code`<br>`POST /api/auth/reset-password` |
 | [Children's timetable](parent/05-childrens-timetable.md) | 6.1 | `GET /api/me/children`<br>`GET /api/me/children/{id}/study-groups` |
 | [Account and details](parent/06-account-and-details.md) | 10.1, 10.2 | `GET /api/me`<br>`PATCH /api/me`<br>`POST /api/me/phone/code`<br>`PUT /api/me/phone`<br>`POST /api/auth/logout` |
@@ -170,7 +170,7 @@ Content-Type: application/json
 
 #### Response
 
-Status 200: `data` is the same as for [log in](teacher/07-log-in.md#authresponse).
+Status 200: `data` is the same as for [log in with a code](teacher/08-log-in-with-a-code.md#authresponse).
 
 ```json
 {

@@ -4,6 +4,7 @@ import com.elmistr.backend.enums.CodeUse
 import com.elmistr.backend.enums.OtpChannel
 import com.elmistr.backend.requests.ForgotPasswordRequest
 import com.elmistr.backend.requests.LoginRequest
+import com.elmistr.backend.requests.MobileLoginRequest
 import com.elmistr.backend.requests.RefreshRequest
 import com.elmistr.backend.requests.ResetPasswordRequest
 import com.elmistr.backend.requests.SocialLoginRequest
@@ -13,6 +14,7 @@ import com.elmistr.backend.requests.RegisterTeacherRequest
 import com.elmistr.backend.requests.RegisterUserRequest
 import com.elmistr.backend.requests.SendCodeRequest
 import com.elmistr.backend.responses.AuthResponse
+import com.elmistr.backend.responses.MobileAuthResponse
 import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.ResetTokenResponse
 import com.elmistr.backend.services.AuthService
@@ -91,6 +93,16 @@ class AuthController(
 	@Operation(summary = "Sign in with an email or phone number")
 	@PostMapping("/login")
 	fun login(@Valid @RequestBody request: LoginRequest): BaseResponse<AuthResponse> = ok(authService.login(request))
+
+	@Operation(
+		summary = "Sign in to the teacher or parent app",
+		description = "`role` says which app it is: `TEACHER` for the teacher app, `USER` for the parent app. " +
+			"An account without that role is refused with `WRONG_APP`. The user has only what the apps need. " +
+			"`device` is shown in `GET /api/me/devices`. " +
+			"A teacher with status `PENDING_APPROVAL` can sign in.",
+	)
+	@PostMapping("/login/mobile")
+	fun mobileLogin(@Valid @RequestBody request: MobileLoginRequest): BaseResponse<MobileAuthResponse> = ok(authService.mobileLogin(request))
 
 	@Operation(summary = "Exchange a refresh token for new tokens", description = "Each refresh token works once. Using one again ends all of the user's sessions.")
 	@PostMapping("/refresh")

@@ -105,8 +105,11 @@ Status 200: `data` is a list of [DeviceResponse](#deviceresponse).
     {
       "id": "aaa68196-367a-4120-bf08-0c990421146b",
       "name": "iPhone 17",
-      "signedInAt": "2026-12-30T00:15:54.679246Z",
-      "lastUsedAt": "2026-12-30T00:15:54.686800Z",
+      "platform": "IOS",
+      "osVersion": "19.1",
+      "appVersion": "1.4.0",
+      "signedInAt": "2026-12-30T18:29:57.875882Z",
+      "lastUsedAt": "2026-12-30T18:29:57.887388Z",
       "current": true
     }
   ],
@@ -223,6 +226,9 @@ Only the [errors any call can give](../README.md#any-error).
 |---|---|---|---|
 | `id` | text | no |  |
 | `name` | text | yes |  |
+| `platform` | `ANDROID` \| `IOS` | yes | Null unless the sign-in was at `POST /api/auth/login/mobile` |
+| `osVersion` | text | yes |  |
+| `appVersion` | text | yes |  |
 | `signedInAt` | time in UTC | yes |  |
 | `lastUsedAt` | time in UTC | no |  |
 | `current` | true or false | no | this device |

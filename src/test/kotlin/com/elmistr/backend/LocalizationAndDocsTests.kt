@@ -149,6 +149,7 @@ class LocalizationAndDocsTests {
 		assertContains(children["get"]["responses"]["200"].toString(), "PageResponseChildResponse")
 		val filters = children["get"]["parameters"].values().map { it["name"].asString() }
 		assertEquals(setOf("search", "grade", "page", "size", "sort", "Accept-Language"), filters.toSet())
-		assertTrue(paths.none { "mobile" in it }, "the apps and the dashboard share their endpoints")
+		assertEquals(listOf("/api/auth/login/mobile"), paths.filter { "mobile" in it }, "the apps and the dashboard share all endpoints but the login")
+		assertEquals(setOf("identifier", "password", "role", "device"), api["components"]["schemas"]["MobileLoginRequest"]["required"].values().map { it.asString() }.toSet())
 	}
 }

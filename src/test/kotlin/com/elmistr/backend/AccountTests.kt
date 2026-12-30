@@ -316,4 +316,68 @@ class AccountTests {
 		// Sign-up moved to the apps.
 		assertFalse(api.call("POST", "/api/auth/register", emptyMap<String, String>()).status in 200..299)
 	}
+
+	private val iphone = mapOf("name" to " iPhone 17 ", "platform" to "IOS", "osVersion" to "19.1", "appVersion" to "1.4.0")
+	private fun currentDevice(token: String) =
+		request("GET", "/me/devices", token = token).expect(200).body!!.values().single { it["current"].asBoolean() }
+	private fun mobileLogin(role: String?, password: String = ApiClient.PASSWORD, identifier: String = phone, device: Map<String, Any?>? = iphone) =
+		request("POST", "/auth/login/mobile", mapOf("identifier" to identifier, "password" to password, "role" to role, "device" to device))
+
+	@Test
+	fun `teacher signs in to the teacher app only`() {
+		teacher()
+		val answer = mobileLogin("TEACHER").expect(200)
+		val user = answer.body!!["user"]
+		assertEquals("Mona Ibrahim", user["fullName"].asString())
+		assertEquals("PENDING_APPROVAL", user["status"].asString())
+		assertEquals(listOf("MATH", "PHYSICS"), user["subjects"].values().map { it.asString() })
+		assertFalse(user.has("permissions"))
+		assertFalse(user.has("managedCenterId"))
+		request("GET", "/me", token = answer.access).expect(200)
+		// The device is still known after the tokens are renewed.
+		for (token in listOf(answer.access, refresh(answer.refresh).expect(200).access)) {
+			val device = currentDevice(token)
+			assertEquals(listOf("iPhone 17", "IOS", "19.1", "1.4.0"), listOf("name", "platform", "osVersion", "appVersion").map { device[it].asString() })
+		}
+
+		mobileLogin("USER").expect(403, "WRONG_APP")
+		// Without the password, nobody learns which app the account is for.
+		mobileLogin("USER", password = "wrong-pass-1").expect(401, "BAD_CREDENTIALS")
+	}
+
+	@Test
+	fun `parent signs in to the parent app only`() {
+		user()
+		val answer = mobileLogin("USER").expect(200)
+		assertEquals("USER", answer.body!!["user"]["roles"][0].asString())
+		refresh(answer.body!!["tokens"]["refreshToken"].asString()).expect(200)
+		mobileLogin("TEACHER").expect(403, "WRONG_APP")
+	}
+
+	@Test
+	fun `mobile login needs a role and a device and refuses other accounts`() {
+		user()
+		for (role in listOf(null, "ADMIN", "CENTER")) {
+			val answer = mobileLogin(role).expect(400, "VALIDATION_FAILED")
+			assertTrue(answer.body!!["errors"].has("role"), "$role")
+		}
+		val wrong = mapOf(
+			"device" to null, "device.name" to iphone + ("name" to " "),
+			"device.platform" to iphone + ("platform" to "WINDOWS"), "device.appVersion" to iphone + ("appVersion" to "1".repeat(51)),
+		)
+		for ((field, device) in wrong) {
+			val answer = mobileLogin("USER", device = device).expect(400, "VALIDATION_FAILED")
+			assertTrue(answer.body!!["errors"].has(field), "$field: ${answer.body}")
+		}
+		val android = currentDevice(mobileLogin("USER", device = mapOf("name" to "Samsung A54", "platform" to "ANDROID")).expect(200).access)
+		assertEquals("ANDROID", android["platform"].asString())
+		assertTrue(android["osVersion"].isNull)
+
+		val admin = Unique.email()
+		api.createUser("ADMIN", admin).expect(201)
+		for (role in listOf("TEACHER", "USER")) mobileLogin(role, identifier = admin).expect(403, "WRONG_APP")
+
+		db.update("update users set status = 'SUSPENDED' where phone = ?", phone)
+		mobileLogin("USER").expect(403, "ACCOUNT_SUSPENDED")
+	}
 }
