@@ -144,6 +144,8 @@ data class SeasonOption(val id: UUID, val startDate: LocalDate, val endDate: Loc
 
 data class GroupOption(val id: UUID, val name: String)
 
+fun Season.toOption() = SeasonOption(requireId(), startDate, endDate, status())
+
 fun Center.toGroupCenter() = GroupCenter(requireId(), name)
 
 /** Counts only these [groups]. */

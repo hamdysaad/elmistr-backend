@@ -103,7 +103,7 @@ class CenterSeasonAdminController(private val seasons: CenterSeasonService) : Ba
 	fun addGroup(@PathVariable centerId: UUID, @PathVariable id: UUID, @Valid @RequestBody request: CreateCenterGroupRequest): BaseResponse<GroupResponse> =
 		ok(seasons.createGroup(centerId, id, request))
 
-	@Operation(summary = "Get a group in a season of a center with its students")
+	@Operation(summary = "Get a group of a center with its students", description = "Any that meets there, also in a teacher's own season.")
 	@GetMapping("/groups/{id}")
 	@PreAuthorize("hasAuthority('CENTER_READ') and hasAuthority('MEMBERSHIP_READ')")
 	fun group(@PathVariable centerId: UUID, @PathVariable id: UUID): BaseResponse<GroupDetailsResponse> = ok(seasons.group(centerId, id))

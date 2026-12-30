@@ -107,7 +107,7 @@ class CenterSeasonController(private val seasons: CenterSeasonService) : BaseCon
 	fun addGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: CreateCenterGroupRequest): BaseResponse<GroupResponse> =
 		ok(seasons.createGroup(jwt.center, id, request))
 
-	@Operation(summary = "Get a group in a season of my center with its students")
+	@Operation(summary = "Get a group of my center with its students", description = "Any that meets there, also in a teacher's own season.")
 	@GetMapping("/groups/{id}")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ') and hasAuthority('MY_STUDENTS_READ')")
 	fun group(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<GroupDetailsResponse> = ok(seasons.group(jwt.center, id))

@@ -86,8 +86,9 @@ class CenterSeasonService(
 
 	fun delete(centerId: UUID, id: UUID): Unit = inTransaction { seasonService.remove(findOpen(lock(centerId), id)) }
 
+	/** Any that meets at the center, also in a teacher's own season. */
 	fun group(centerId: UUID, id: UUID): GroupDetailsResponse = inTransaction {
-		groupService.details(groups.findOfCenter(id, centerId).orNotFound(ErrorCode.GROUP_NOT_FOUND), centerId)
+		groupService.details(groups.findAt(id, centerId).orNotFound(ErrorCode.GROUP_NOT_FOUND), centerId)
 	}
 
 	fun slots(centerId: UUID, seasonId: UUID): List<SeasonSlotResponse> = inTransaction { slotService.list(find(centerId, seasonId)) }

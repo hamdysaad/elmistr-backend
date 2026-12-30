@@ -311,4 +311,59 @@ class CenterSeasonTests {
 		assertEquals(listOf(1, 0, 1, 0, 1), listOf("centers/${desk.center}/students?search=OMAR", "centers/${desk.center}/students?search=zz", "users/${teacher.id}/students?search=omar",
 			"users/${teacher.id}/students?search=zz", "centers/${desk.center}/teachers").map(::found))
 	}
+
+	@Test
+	fun `admins list the groups and sessions of everyone, and a center those that meet there`() {
+		val (desk, other) = Desk() to Desk()
+		val word = Unique.email().substringBefore('@').takeLast(8)
+		val teacher = teacher(desk)
+		val season = desk.season()
+		val maths = desk.group(season, teacher, "Maths $word", weekly("10:00"))
+		desk.assign(maths, desk.child("Omar")).expect(200)
+		val home = teacher.ownGroup("Home $word", weekly("15:00"))
+		fun ids(reply: Reply, of: String) = reply.expect(200).body!!["items"].values().map { it[of]["id"].uuid() }
+		fun admin(path: String) = api.call("GET", "/api/$path", token = root)
+
+		assertEquals(listOf(home, maths), ids(admin("groups?search=$word&sort=name"), "group"))
+		assertEquals(emptyList(), ids(admin("groups?search=$word&status=SAVED"), "group"))
+		assertEquals(2, ids(admin("groups?search=${word.uppercase()}&status=OPEN&grade=PREP_3"), "group").size)
+		assertEquals(emptyList(), ids(admin("groups?search=$word&grade=SEC_1"), "group"))
+		assertEquals(1, admin("groups?search=$word&size=1").expect(200).body!!["items"].size())
+		admin("groups?sort=grade").expect(400, "INVALID_SORT")
+		assertEquals(listOf(maths), ids(desk.call("GET", "groups?search=$word"), "group"))
+		assertEquals(emptyList(), ids(other.call("GET", "groups"), "group"))
+		val listed = desk.call("GET", "groups").expect(200).body!!["items"][0]
+		assertEquals(listOf("OPEN", "El Nour", "0"), listOf(listed["season"]["status"], listed["seasonCenter"]["name"], listed["progress"]["sessionCount"]).map { it.asString() })
+
+		val session = teacher.call("POST", "teacher/groups/$maths/sessions", mapOf("startTime" to "10:00")).expect(201).body!!["session"]["id"].uuid()
+		assertEquals(listOf(session), ids(admin("sessions?search=$word&status=RUNNING&from=$today&to=$today"), "session"))
+		for (none in listOf("status=ENDED", "from=${today.plusDays(1)}", "to=${today.minusDays(1)}")) assertEquals(emptyList(), ids(admin("sessions?search=$word&$none"), "session"))
+		val held = desk.call("GET", "sessions").expect(200).body!!["items"].values().single()
+		assertEquals(listOf(session, teacher.id), listOf(held["session"]["id"].uuid(), held["teacher"]["id"].uuid()))
+		assertEquals(emptyList(), ids(other.call("GET", "sessions"), "session"))
+
+		// By season, also a teacher's own one with a group that meets at the center.
+		val own = admin("groups?search=Home $word").expect(200).body!!["items"][0]["season"]["id"].uuid()
+		assertEquals(listOf(maths), ids(admin("groups?seasonId=$season"), "group"))
+		assertEquals(listOf(home), ids(admin("groups?seasonId=$own"), "group"))
+		assertEquals(listOf(session), ids(admin("sessions?seasonId=$season"), "session"))
+		assertEquals(emptyList(), ids(admin("sessions?seasonId=$own"), "session"))
+		val ofTeacher = admin("groups/seasons?id=$own").expect(200).body!!["items"].values().single()
+		assertEquals(teacher.id, ofTeacher["teacher"]["id"].uuid())
+		assertTrue(ofTeacher["center"].isNull)
+		assertEquals(listOf(season), ids(admin("groups/seasons?id=$season&search=EL NOUR"), "season"))
+		assertEquals(emptyList(), ids(admin("groups/seasons?id=$season&search=$word"), "season"))
+		assertEquals(listOf(season), ids(desk.call("GET", "groups/seasons"), "season"))
+		assertEquals(emptyList(), ids(other.call("GET", "groups/seasons"), "season"))
+		admin("groups/seasons?size=0").expect(400, "INVALID_PAGE")
+
+		// Also after the teacher has left the center.
+		api.call("DELETE", "/api/centers/${desk.center}/teachers/${teacher.id}", token = root).expect(200)
+		assertEquals(1, desk.call("GET", "sessions/$session").expect(200).body!!["students"].size())
+		desk.call("GET", "groups/$maths").expect(200)
+		desk.call("GET", "groups/$home").expect(404, "GROUP_NOT_FOUND")
+		other.call("GET", "sessions/$session").expect(404, "SESSION_NOT_FOUND")
+		teacher.call("GET", "center/groups").expect(403)
+		api.call("GET", "/api/groups", token = teacher.token).expect(403)
+	}
 }

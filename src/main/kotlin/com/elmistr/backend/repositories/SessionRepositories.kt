@@ -16,6 +16,9 @@ interface GroupSessionRepository : JpaRepository<GroupSession, UUID>, JpaSpecifi
 	@Query("select s from GroupSession s where s.id = :id and s.teachingGroup.teacher.id = :teacherId")
 	fun findOwn(id: UUID, teacherId: UUID): GroupSession?
 
+	@Query("select s from GroupSession s where s.id = :id and s.teachingGroup.center.id = :centerId")
+	fun findAt(id: UUID, centerId: UUID): GroupSession?
+
 	/** Those of this day, and one that is still running since another day. */
 	@Query("select s from GroupSession s where s.teachingGroup.teacher.id = :teacherId and (s.sessionDate = :date or s.endedAt is null)")
 	fun findOnDayOrRunning(teacherId: UUID, date: LocalDate): List<GroupSession>
