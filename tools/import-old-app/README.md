@@ -10,6 +10,18 @@ Try it on copies of both databases first. Never commit the report: it is about r
 It reads the database `assistant` and makes `elmistr_import`. For others: `./run-local.sh --old <name> --new <name>`.
 At the end it offers to give the new database the name in `DB_URL`, so the backend uses it. The one from before is kept as `<name>_before_<time>`. To do only that later: `./run-local.sh --switch`.
 
+## Put it on the dev server
+
+Everyone's code can be the same there, so only a copy without real people may go to it:
+
+```sh
+.venv/bin/python disguise.py               # makes assistant_disguised on this computer, and shows the new password of everyone
+.venv/bin/python import_to_dev.py          # a try, through SSH
+.venv/bin/python import_to_dev.py --apply  # makes a backup on the server, and saves
+```
+
+What is on the server stays. It cannot run twice, because the same phone numbers would be there already.
+
 ## Run it step by step
 
 ```sh
