@@ -188,6 +188,19 @@ class TestDataInitializer(
 			log.info("Created the test store purchases")
 		}
 		expiredPlans()
+		transaction.executeWithoutResult { homeLocations() }
+	}
+
+	/** So that the first teachers are found near Cairo. Only while none has one, because someone may have changed them. */
+	private fun homeLocations() {
+		val homes = mapOf(1 to (30.0444 to 31.2156), 2 to (30.0561 to 31.3300), 3 to (30.0600 to 31.3255), 9 to (30.0660 to 31.3410))
+			.mapNotNull { (number, at) -> users.findByEmail("teacher$number@example.com")?.let { it.teachingPlaces.filter { place -> place.place.isHome } to at } }
+		if (homes.any { (places) -> places.any { it.lat != null } }) return
+		for ((places, at) in homes) for (place in places) {
+			place.lat = at.first
+			place.lng = at.second
+		}
+		log.info("Added the locations of the test teachers")
 	}
 
 	private fun people() {

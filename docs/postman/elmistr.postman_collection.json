@@ -5971,7 +5971,7 @@
 						},
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\"\n    },\n    {\n      \"place\": \"STUDENT_HOME\",\n      \"maxDistanceKm\": 5\n    },\n    {\n      \"place\": \"CENTER\",\n      \"centerIds\": [\n        \"{{centerId}}\"\n      ]\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    },\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"STUDENT_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
+							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\",\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    },\n    {\n      \"place\": \"STUDENT_HOME\",\n      \"maxDistanceKm\": 5,\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    },\n    {\n      \"place\": \"CENTER\",\n      \"centerIds\": [\n        \"{{centerId}}\"\n      ]\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    },\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"STUDENT_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -6032,7 +6032,68 @@
 						},
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\"\n    },\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\"\n    }\n  ],\n  \"prices\": []\n}",
+							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\",\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    },\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\",\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    }\n  ],\n  \"prices\": []\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Half a location",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+									"const body = pm.response.json();",
+									"pm.test('Error code is INVALID_LOCATION', () => pm.expect(body.code).to.be.oneOf([\"INVALID_LOCATION\"]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/me/teacher/places-and-prices",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"me",
+								"teacher",
+								"places-and-prices"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{teacherToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"lat\": 30\n    }\n  ],\n  \"prices\": []\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -6093,7 +6154,7 @@
 						},
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\"\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"STUDENT_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
+							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\",\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"STUDENT_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -6154,7 +6215,7 @@
 						},
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\"\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"SEC_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
+							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\",\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"SEC_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -6215,7 +6276,7 @@
 						},
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\"\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    },\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
+							"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\",\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    },\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -13424,9 +13485,638 @@
 			]
 		},
 		{
-			"name": "09 Bookings, payments and refunds",
+			"name": "09 Find a teacher, bookings and refunds",
 			"description": "",
 			"item": [
+				{
+					"name": "Find teachers nearby",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"items\", \"page\", \"size\", \"totalItems\", \"totalPages\"]));",
+									"pm.test(\"My teacher is found\", () => pm.expect(result.items.find(t => t.id === pm.collectionVariables.get('teacherId')) !== undefined).to.be.true);",
+									"pm.test(\"The nearest first\", () => pm.expect(result.items.every((t, i) => i === 0 || result.items[i - 1].places[0].distanceKm <= t.places[0].distanceKm)).to.be.true);",
+									"pm.test(\"A home is only shown roughly\", () => pm.expect(result.items.find(t => t.id === pm.collectionVariables.get('teacherId')).places.find(p => p.place === 'TEACHER_HOME').approximate).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers?lat=30.063&lng=31.338&size=100&childId={{childId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers"
+							],
+							"query": [
+								{
+									"key": "lat",
+									"value": "30.063"
+								},
+								{
+									"key": "lng",
+									"value": "31.338"
+								},
+								{
+									"key": "size",
+									"value": "100"
+								},
+								{
+									"key": "childId",
+									"value": "{{childId}}"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "With all filters",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"items\", \"page\", \"size\", \"totalItems\", \"totalPages\"]));",
+									"pm.test(\"My teacher is found\", () => pm.expect(result.items.find(t => t.id === pm.collectionVariables.get('teacherId')) !== undefined).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers?lat=30.063&lng=31.338&size=100&childId={{childId}}&subject=MATH&place=TEACHER_HOME&distanceKm=10&maxPrice=150",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers"
+							],
+							"query": [
+								{
+									"key": "lat",
+									"value": "30.063"
+								},
+								{
+									"key": "lng",
+									"value": "31.338"
+								},
+								{
+									"key": "size",
+									"value": "100"
+								},
+								{
+									"key": "childId",
+									"value": "{{childId}}"
+								},
+								{
+									"key": "subject",
+									"value": "MATH"
+								},
+								{
+									"key": "place",
+									"value": "TEACHER_HOME"
+								},
+								{
+									"key": "distanceKm",
+									"value": "10"
+								},
+								{
+									"key": "maxPrice",
+									"value": "150"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Too cheap for my teacher",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"items\", \"page\", \"size\", \"totalItems\", \"totalPages\"]));",
+									"pm.test(\"My teacher is not found\", () => pm.expect(result.items.find(t => t.id === pm.collectionVariables.get('teacherId')) === undefined).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers?lat=30.063&lng=31.338&size=100&childId={{childId}}&maxPrice=149",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers"
+							],
+							"query": [
+								{
+									"key": "lat",
+									"value": "30.063"
+								},
+								{
+									"key": "lng",
+									"value": "31.338"
+								},
+								{
+									"key": "size",
+									"value": "100"
+								},
+								{
+									"key": "childId",
+									"value": "{{childId}}"
+								},
+								{
+									"key": "maxPrice",
+									"value": "149"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Free on one of these days",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"items\", \"page\", \"size\", \"totalItems\", \"totalPages\"]));",
+									"pm.test(\"All are free then\", () => pm.expect(result.items.every(t => t.freeDays.includes('SATURDAY') || t.freeDays.includes('SUNDAY'))).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers?lat=30.063&lng=31.338&size=100&days=SATURDAY&days=SUNDAY",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers"
+							],
+							"query": [
+								{
+									"key": "lat",
+									"value": "30.063"
+								},
+								{
+									"key": "lng",
+									"value": "31.338"
+								},
+								{
+									"key": "size",
+									"value": "100"
+								},
+								{
+									"key": "days",
+									"value": "SATURDAY"
+								},
+								{
+									"key": "days",
+									"value": "SUNDAY"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Nobody in the desert",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"items\", \"page\", \"size\", \"totalItems\", \"totalPages\"]));",
+									"pm.test(\"Nobody\", () => pm.expect(result.totalItems === 0).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers?lat=24&lng=27",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers"
+							],
+							"query": [
+								{
+									"key": "lat",
+									"value": "24"
+								},
+								{
+									"key": "lng",
+									"value": "27"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Without a location",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+									"const body = pm.response.json();",
+									"pm.test('Error code is INVALID_LOCATION', () => pm.expect(body.code).to.be.oneOf([\"INVALID_LOCATION\"]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Too far",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+									"const body = pm.response.json();",
+									"pm.test('Error code is INVALID_PARAMETER', () => pm.expect(body.code).to.be.oneOf([\"INVALID_PARAMETER\"]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers?lat=30&lng=31&distanceKm=101",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers"
+							],
+							"query": [
+								{
+									"key": "lat",
+									"value": "30"
+								},
+								{
+									"key": "lng",
+									"value": "31"
+								},
+								{
+									"key": "distanceKm",
+									"value": "101"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Child of someone else",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+									"const body = pm.response.json();",
+									"pm.test('Error code is CHILD_NOT_FOUND', () => pm.expect(body.code).to.be.oneOf([\"CHILD_NOT_FOUND\"]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers?lat=30.063&lng=31.338&size=100&childId=00000000-0000-7000-8000-000000000000",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers"
+							],
+							"query": [
+								{
+									"key": "lat",
+									"value": "30.063"
+								},
+								{
+									"key": "lng",
+									"value": "31.338"
+								},
+								{
+									"key": "size",
+									"value": "100"
+								},
+								{
+									"key": "childId",
+									"value": "00000000-0000-7000-8000-000000000000"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "See a teacher",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"fullName\", \"photoId\", \"about\", \"yearsOfExperience\", \"subjects\", \"grades\", \"idChecked\", \"degreeChecked\", \"takingNewStudents\", \"places\", \"times\"]));",
+									"pm.test(\"ID checked\", () => pm.expect(result.idChecked).to.be.true);",
+									"pm.test(\"The address of the home is not sent\", () => pm.expect(result.places.find(p => p.place === 'TEACHER_HOME').address === null).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers/{{teacherId}}?childId={{childId}}&lat=30.063&lng=31.338",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers",
+								"{{teacherId}}"
+							],
+							"query": [
+								{
+									"key": "childId",
+									"value": "{{childId}}"
+								},
+								{
+									"key": "lat",
+									"value": "30.063"
+								},
+								{
+									"key": "lng",
+									"value": "31.338"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Photo of the teacher",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"pm.test('It is a file', () => pm.expect(pm.response.responseSize).to.be.above(0));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teachers/{{teacherId}}/photo",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teachers",
+								"{{teacherId}}",
+								"photo"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
 				{
 					"name": "What I can book",
 					"event": [
@@ -16314,6 +17004,118 @@
 								{
 									"key": "teacherId",
 									"value": "{{teacherId}}"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{adminToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Settings of the map",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"googleMapsKey\"]));",
+									"pm.test(\"Has the key, or null\", () => pm.expect('googleMapsKey' in result).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teacher-locations/map-settings",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teacher-locations",
+								"map-settings"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{adminToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "All teachers on the map",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer is a list', () => pm.expect(result).to.be.an('array'));",
+									"if (result.length) pm.test('The answer has all its fields', () => pm.expect(result[0]).to.include.all.keys([\"id\", \"fullName\", \"status\", \"takingNewStudents\", \"subjects\", \"places\"]));",
+									"pm.test(\"My teacher is there, with the real point\", () => pm.expect(result.find(t => t.id === pm.collectionVariables.get('teacherId')).places.some(p => p.place === 'TEACHER_HOME' && p.lat === 30.0561)).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/teacher-locations?status=ACTIVE&subject=MATH&grade=PREP_3",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"teacher-locations"
+							],
+							"query": [
+								{
+									"key": "status",
+									"value": "ACTIVE"
+								},
+								{
+									"key": "subject",
+									"value": "MATH"
+								},
+								{
+									"key": "grade",
+									"value": "PREP_3"
 								}
 							]
 						},
@@ -51263,7 +52065,7 @@
 										},
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\"\n    },\n    {\n      \"place\": \"STUDENT_HOME\",\n      \"maxDistanceKm\": 5\n    },\n    {\n      \"place\": \"CENTER\",\n      \"centerIds\": [\n        \"{{centerId}}\"\n      ]\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    },\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"STUDENT_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
+											"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\",\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    },\n    {\n      \"place\": \"STUDENT_HOME\",\n      \"maxDistanceKm\": 5,\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    },\n    {\n      \"place\": \"CENTER\",\n      \"centerIds\": [\n        \"{{centerId}}\"\n      ]\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    },\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"STUDENT_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
 											"options": {
 												"raw": {
 													"language": "json"
@@ -51324,7 +52126,7 @@
 										},
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\"\n    },\n    {\n      \"place\": \"STUDENT_HOME\",\n      \"maxDistanceKm\": 5\n    },\n    {\n      \"place\": \"CENTER\",\n      \"centerIds\": [\n        \"{{centerId}}\"\n      ]\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    },\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"STUDENT_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
+											"raw": "{\n  \"places\": [\n    {\n      \"place\": \"TEACHER_HOME\",\n      \"address\": \"8 El Nasr Road, Cairo\",\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    },\n    {\n      \"place\": \"STUDENT_HOME\",\n      \"maxDistanceKm\": 5,\n      \"lat\": 30.0561,\n      \"lng\": 31.33\n    },\n    {\n      \"place\": \"CENTER\",\n      \"centerIds\": [\n        \"{{centerId}}\"\n      ]\n    }\n  ],\n  \"prices\": [\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"TEACHER_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    },\n    {\n      \"grade\": \"PREP_3\",\n      \"place\": \"STUDENT_HOME\",\n      \"oneSession\": 150,\n      \"severalSessions\": 120,\n      \"term\": 100,\n      \"fullYear\": 90\n    }\n  ]\n}",
 											"options": {
 												"raw": {
 													"language": "json"
@@ -88317,6 +89119,1097 @@
 													"language": "json"
 												}
 											}
+										}
+									},
+									"response": []
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "Find a teacher",
+					"item": [
+						{
+							"name": "GET /api/teachers",
+							"item": [
+								{
+									"name": "Not signed in",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is AUTHENTICATION_REQUIRED', () => pm.expect(body.code).to.be.oneOf([\"AUTHENTICATION_REQUIRED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers?lat=30.063&lng=31.338&size=100&childId={{childId}}",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers"
+											],
+											"query": [
+												{
+													"key": "lat",
+													"value": "30.063"
+												},
+												{
+													"key": "lng",
+													"value": "31.338"
+												},
+												{
+													"key": "size",
+													"value": "100"
+												},
+												{
+													"key": "childId",
+													"value": "{{childId}}"
+												}
+											]
+										},
+										"auth": {
+											"type": "noauth"
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Without the permission MY_BOOKINGS_READ",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is ACCESS_DENIED', () => pm.expect(body.code).to.be.oneOf([\"ACCESS_DENIED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers?lat=30.063&lng=31.338&size=100&childId={{childId}}",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers"
+											],
+											"query": [
+												{
+													"key": "lat",
+													"value": "30.063"
+												},
+												{
+													"key": "lng",
+													"value": "31.338"
+												},
+												{
+													"key": "size",
+													"value": "100"
+												},
+												{
+													"key": "childId",
+													"value": "{{childId}}"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{teacher2Token}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "A page that is too large",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is INVALID_PAGE', () => pm.expect(body.code).to.be.oneOf([\"INVALID_PAGE\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers?size=101",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers"
+											],
+											"query": [
+												{
+													"key": "size",
+													"value": "101"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "A page below 0",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is INVALID_PAGE', () => pm.expect(body.code).to.be.oneOf([\"INVALID_PAGE\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers?page=-1",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers"
+											],
+											"query": [
+												{
+													"key": "page",
+													"value": "-1"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "A childId that is no id",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is INVALID_PARAMETER', () => pm.expect(body.code).to.be.oneOf([\"INVALID_PARAMETER\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers?childId=nothing",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers"
+											],
+											"query": [
+												{
+													"key": "childId",
+													"value": "nothing"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "A place that does not exist",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is INVALID_PARAMETER', () => pm.expect(body.code).to.be.oneOf([\"INVALID_PARAMETER\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers?place=NOTHING",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers"
+											],
+											"query": [
+												{
+													"key": "place",
+													"value": "NOTHING"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "GET /api/teachers/{id}",
+							"item": [
+								{
+									"name": "Not signed in",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is AUTHENTICATION_REQUIRED', () => pm.expect(body.code).to.be.oneOf([\"AUTHENTICATION_REQUIRED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers/{{teacherId}}?childId={{childId}}&lat=30.063&lng=31.338",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers",
+												"{{teacherId}}"
+											],
+											"query": [
+												{
+													"key": "childId",
+													"value": "{{childId}}"
+												},
+												{
+													"key": "lat",
+													"value": "30.063"
+												},
+												{
+													"key": "lng",
+													"value": "31.338"
+												}
+											]
+										},
+										"auth": {
+											"type": "noauth"
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Without the permission MY_BOOKINGS_READ",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is ACCESS_DENIED', () => pm.expect(body.code).to.be.oneOf([\"ACCESS_DENIED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers/{{teacherId}}?childId={{childId}}&lat=30.063&lng=31.338",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers",
+												"{{teacherId}}"
+											],
+											"query": [
+												{
+													"key": "childId",
+													"value": "{{childId}}"
+												},
+												{
+													"key": "lat",
+													"value": "30.063"
+												},
+												{
+													"key": "lng",
+													"value": "31.338"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{teacher2Token}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "An id that is not one",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is INVALID_PARAMETER', () => pm.expect(body.code).to.be.oneOf([\"INVALID_PARAMETER\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers/not-an-id?childId={{childId}}&lat=30.063&lng=31.338",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers",
+												"not-an-id"
+											],
+											"query": [
+												{
+													"key": "childId",
+													"value": "{{childId}}"
+												},
+												{
+													"key": "lat",
+													"value": "30.063"
+												},
+												{
+													"key": "lng",
+													"value": "31.338"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Unknown id",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is USER_NOT_FOUND', () => pm.expect(body.code).to.be.oneOf([\"USER_NOT_FOUND\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers/00000000-0000-7000-8000-000000000000?childId={{childId}}&lat=30.063&lng=31.338",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers",
+												"00000000-0000-7000-8000-000000000000"
+											],
+											"query": [
+												{
+													"key": "childId",
+													"value": "{{childId}}"
+												},
+												{
+													"key": "lat",
+													"value": "30.063"
+												},
+												{
+													"key": "lng",
+													"value": "31.338"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "A childId that is no id",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is INVALID_PARAMETER', () => pm.expect(body.code).to.be.oneOf([\"INVALID_PARAMETER\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers/{{teacherId}}?childId=nothing",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers",
+												"{{teacherId}}"
+											],
+											"query": [
+												{
+													"key": "childId",
+													"value": "nothing"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "GET /api/teachers/{id}/photo",
+							"item": [
+								{
+									"name": "Not signed in",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is AUTHENTICATION_REQUIRED', () => pm.expect(body.code).to.be.oneOf([\"AUTHENTICATION_REQUIRED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers/{{teacherId}}/photo",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers",
+												"{{teacherId}}",
+												"photo"
+											]
+										},
+										"auth": {
+											"type": "noauth"
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Without the permission MY_BOOKINGS_READ",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is ACCESS_DENIED', () => pm.expect(body.code).to.be.oneOf([\"ACCESS_DENIED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers/{{teacherId}}/photo",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers",
+												"{{teacherId}}",
+												"photo"
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{teacher2Token}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "An id that is not one",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is INVALID_PARAMETER', () => pm.expect(body.code).to.be.oneOf([\"INVALID_PARAMETER\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers/not-an-id/photo",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers",
+												"not-an-id",
+												"photo"
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Unknown id",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is FILE_NOT_FOUND', () => pm.expect(body.code).to.be.oneOf([\"FILE_NOT_FOUND\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teachers/00000000-0000-7000-8000-000000000000/photo",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teachers",
+												"00000000-0000-7000-8000-000000000000",
+												"photo"
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "Teachers on the map",
+					"item": [
+						{
+							"name": "GET /api/teacher-locations",
+							"item": [
+								{
+									"name": "Not signed in",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is AUTHENTICATION_REQUIRED', () => pm.expect(body.code).to.be.oneOf([\"AUTHENTICATION_REQUIRED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teacher-locations?status=ACTIVE&subject=MATH&grade=PREP_3",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teacher-locations"
+											],
+											"query": [
+												{
+													"key": "status",
+													"value": "ACTIVE"
+												},
+												{
+													"key": "subject",
+													"value": "MATH"
+												},
+												{
+													"key": "grade",
+													"value": "PREP_3"
+												}
+											]
+										},
+										"auth": {
+											"type": "noauth"
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Without the permission USER_READ",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is ACCESS_DENIED', () => pm.expect(body.code).to.be.oneOf([\"ACCESS_DENIED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teacher-locations?status=ACTIVE&subject=MATH&grade=PREP_3",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teacher-locations"
+											],
+											"query": [
+												{
+													"key": "status",
+													"value": "ACTIVE"
+												},
+												{
+													"key": "subject",
+													"value": "MATH"
+												},
+												{
+													"key": "grade",
+													"value": "PREP_3"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{parentToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "A status that does not exist",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is INVALID_PARAMETER', () => pm.expect(body.code).to.be.oneOf([\"INVALID_PARAMETER\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teacher-locations?status=NOTHING",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teacher-locations"
+											],
+											"query": [
+												{
+													"key": "status",
+													"value": "NOTHING"
+												}
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{adminToken}}",
+													"type": "string"
+												}
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "GET /api/teacher-locations/map-settings",
+							"item": [
+								{
+									"name": "Not signed in",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is AUTHENTICATION_REQUIRED', () => pm.expect(body.code).to.be.oneOf([\"AUTHENTICATION_REQUIRED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teacher-locations/map-settings",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teacher-locations",
+												"map-settings"
+											]
+										},
+										"auth": {
+											"type": "noauth"
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "Without the permission USER_READ",
+									"event": [
+										{
+											"listen": "test",
+											"script": {
+												"type": "text/javascript",
+												"exec": [
+													"pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+													"const body = pm.response.json();",
+													"pm.test('Error code is ACCESS_DENIED', () => pm.expect(body.code).to.be.oneOf([\"ACCESS_DENIED\"]));"
+												]
+											}
+										}
+									],
+									"request": {
+										"method": "GET",
+										"header": [
+											{
+												"key": "Accept-Language",
+												"value": "en"
+											}
+										],
+										"url": {
+											"raw": "{{baseUrl}}/api/teacher-locations/map-settings",
+											"host": [
+												"{{baseUrl}}"
+											],
+											"path": [
+												"api",
+												"teacher-locations",
+												"map-settings"
+											]
+										},
+										"auth": {
+											"type": "bearer",
+											"bearer": [
+												{
+													"key": "token",
+													"value": "{{parentToken}}",
+													"type": "string"
+												}
+											]
 										}
 									},
 									"response": []

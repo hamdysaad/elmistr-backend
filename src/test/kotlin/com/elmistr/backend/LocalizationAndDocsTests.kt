@@ -127,7 +127,7 @@ class LocalizationAndDocsTests {
 		assertContains(paths, "/api/auth/login")
 		assertContains(paths, "/api/roles/{name}/permissions")
 
-		val files = setOf("get /api/me/teacher/files/{id}", "get /api/users/{id}/files/{fileId}", "get /api/centers/{id}/media/{mediaId}")
+		val files = setOf("get /api/me/teacher/files/{id}", "get /api/users/{id}/files/{fileId}", "get /api/centers/{id}/media/{mediaId}", "get /api/teachers/{id}/photo")
 		for (path in paths) for ((method, operation) in api["paths"][path].properties()) {
 			val name = "$method $path"
 			assertTrue(operation.has("summary"), "$name has no summary")

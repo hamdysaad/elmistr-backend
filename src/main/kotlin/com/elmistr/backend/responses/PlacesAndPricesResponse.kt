@@ -6,8 +6,10 @@ import com.elmistr.backend.enums.TeachingPlace
 
 data class PlacesAndPricesResponse(val places: List<PlaceResponse>, val prices: List<PriceResponse>)
 
-/** [centers] is only for `CENTER`, [address] for `TEACHER_HOME` and `OTHER`, and [maxDistanceKm] for `STUDENT_HOME`. */
-data class PlaceResponse(val place: TeachingPlace, val centers: List<CenterOption>, val address: String?, val maxDistanceKm: Int?)
+/** [centers] is only for `CENTER`, [address] for `TEACHER_HOME` and `OTHER`, [maxDistanceKm] for `STUDENT_HOME`, and [lat] and [lng] for both homes. */
+data class PlaceResponse(
+	val place: TeachingPlace, val centers: List<CenterOption>, val address: String?, val maxDistanceKm: Int?, val lat: Double?, val lng: Double?,
+)
 
 /** EGP for one session. */
 data class PriceResponse(
@@ -19,6 +21,6 @@ data class PriceResponse(
 	val fullYear: Int,
 )
 
-fun TeacherPlace.toResponse(centers: List<CenterOption>) = PlaceResponse(place, centers, address, maxDistanceKm)
+fun TeacherPlace.toResponse(centers: List<CenterOption>) = PlaceResponse(place, centers, address, maxDistanceKm, lat, lng)
 
 fun TeacherPrice.toResponse() = PriceResponse(grade, place, oneSession, severalSessions, term, fullYear)

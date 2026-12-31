@@ -172,7 +172,7 @@ class TeacherReviewTests {
 		id(api.call("POST", "/api/centers", mapOf("name" to " El Nour Center ", "address" to "Nasr City", "lat" to 30.05, "lng" to 31.33), api.root()))
 	}
 	private val center by lazy { mapOf("place" to "CENTER", "centerIds" to listOf(centerId), "address" to "ignored", "maxDistanceKm" to 9) }
-	private val students = mapOf("place" to "STUDENT_HOME", "maxDistanceKm" to 5, "centerIds" to listOf(UNKNOWN), "address" to "ignored")
+	private val students = mapOf("place" to "STUDENT_HOME", "maxDistanceKm" to 5, "lat" to 30.1, "lng" to 31.2, "centerIds" to listOf(UNKNOWN), "address" to "ignored")
 	private fun save(token: String, places: List<Any>, prices: List<Any>) =
 		api.call("PUT", PRICES, mapOf("places" to places, "prices" to prices), token)
 
@@ -186,8 +186,8 @@ class TeacherReviewTests {
 		save(token, listOf(students, center), listOf(price("PREP_3", "STUDENT_HOME", 260), price("PREP_3", "CENTER"), price("PREP_1", "CENTER"))).expect(200)
 		val saved = api.call("GET", PRICES, token = token).expect(200).body!!
 		assertEquals(
-			"""[{"place":"CENTER","centers":[{"id":"$centerId","name":"El Nour Center","address":"Nasr City","lat":30.05,"lng":31.33,"active":true,"media":[]}],"address":null,"maxDistanceKm":null},""" +
-				"""{"place":"STUDENT_HOME","centers":[],"address":null,"maxDistanceKm":5}]""", saved["places"].toString(),
+			"""[{"place":"CENTER","centers":[{"id":"$centerId","name":"El Nour Center","address":"Nasr City","lat":30.05,"lng":31.33,"active":true,"media":[]}],"address":null,"maxDistanceKm":null,"lat":null,"lng":null},""" +
+				"""{"place":"STUDENT_HOME","centers":[],"address":null,"maxDistanceKm":5,"lat":30.1,"lng":31.2}]""", saved["places"].toString(),
 		)
 		assertEquals(listOf("PREP_1 CENTER 180", "PREP_3 CENTER 180", "PREP_3 STUDENT_HOME 260"),
 			saved["prices"].values().map { "${it["grade"].asString()} ${it["place"].asString()} ${it["oneSession"].asInt()}" })

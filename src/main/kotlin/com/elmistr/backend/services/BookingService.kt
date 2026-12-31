@@ -12,10 +12,8 @@ import com.elmistr.backend.enums.BookingLength
 import com.elmistr.backend.enums.BookingStatus
 import com.elmistr.backend.enums.PaidWith
 import com.elmistr.backend.enums.RefundMethod
-import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeachingPlace
-import com.elmistr.backend.enums.UserStatus
 import com.elmistr.backend.exceptions.BadRequestException
 import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.exceptions.ErrorCode
@@ -301,11 +299,9 @@ class BookingService(
 		return minOf(now().plus(time), Season.momentOf(first, slots.filter { it.isOn(first) }.minOf { it.startMinute }))
 	}
 
-	private fun GroupSlot.isAhead() = onlyOn?.let { it > Season.today() } != false
-
 	/** Someone else, who is active. */
 	private fun teacher(id: UUID, userId: UUID): User =
-		users.findByIdOrNull(id)?.takeIf { it.id != userId && it.status == UserStatus.ACTIVE && RoleName.TEACHER in it.roleNames() }.orNotFound(ErrorCode.USER_NOT_FOUND)
+		users.findByIdOrNull(id)?.takeIf { it.id != userId && it.isActiveTeacher }.orNotFound(ErrorCode.USER_NOT_FOUND)
 
 	/** With their grade. Another user's child is "not found". */
 	private fun student(userId: UUID, childId: UUID?): Pair<Student, String?> {

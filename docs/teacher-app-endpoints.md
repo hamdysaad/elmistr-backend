@@ -414,7 +414,7 @@ Removing a grade deletes its prices, so they are read again.
 | Finds a center: `size` 50 | [`GET /api/centers/options`](#centers) |
 | Save changes | [`PUT /api/me/teacher/places-and-prices`](#places-save)<br>[`GET /api/me/teacher/seasons`](#seasons)<br>[`GET /api/me/teacher/seasons/{id}`](#season) |
 
-The request replaces everything: a place or price left out is deleted. The app sends all four prices of a grade and place, or none.
+The request replaces everything: a place or price left out is deleted, and so is a location. Parents find the teacher at a home only when it has `lat` and `lng`: for "Up to 5 km from you" that is where the teacher sets out from. They see it only roughly. The app sends all four prices of a grade and place, or none.
 
 #### Weekly times (5.4)
 
@@ -2245,7 +2245,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+            "id": "01a2cb6d-d88d-7ddf-948e-c057aef9fb95",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -2253,23 +2253,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
+                "id": "01a2cb6d-d8fd-7851-bb56-9164c7c156b5",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 20738,
-                "uploadedAt": "2026-12-30T20:04:46.104631Z"
+                "sizeBytes": 22205,
+                "uploadedAt": "2026-12-31T09:28:23.549169Z"
               },
               {
-                "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
+                "id": "01a2cb6d-d91a-72ac-8143-56832f8f14eb",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22217,
-                "uploadedAt": "2026-12-30T20:04:46.176056Z"
+                "sizeBytes": 20777,
+                "uploadedAt": "2026-12-31T09:28:23.578006Z"
               }
             ]
           },
           {
-            "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
+            "id": "01a2cb6d-df5f-7322-8c2e-dc636627e78d",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -2277,30 +2277,34 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c88e-20d7-7d43-876e-f86b5a3da064",
+                "id": "01a2cb6d-df76-70b4-825a-fe87532e56a1",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22145,
-                "uploadedAt": "2026-12-30T20:04:47.447760Z"
+                "sizeBytes": 20777,
+                "uploadedAt": "2026-12-31T09:28:25.205970Z"
               },
               {
-                "id": "01a2c88e-20eb-7e5e-afb9-aea3a5acc947",
+                "id": "01a2cb6d-df8e-7a7a-804b-e538c2397c3e",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22673,
-                "uploadedAt": "2026-12-30T20:04:47.467824Z"
+                "sizeBytes": 21557,
+                "uploadedAt": "2026-12-31T09:28:25.230488Z"
               }
             ]
           }
         ],
         "address": null,
-        "maxDistanceKm": null
+        "maxDistanceKm": null,
+        "lat": null,
+        "lng": null
       },
       {
         "place": "STUDENT_HOME",
         "centers": [],
         "address": null,
-        "maxDistanceKm": 10
+        "maxDistanceKm": 10,
+        "lat": 30.0444,
+        "lng": 31.2156
       }
     ],
     "prices": [
@@ -2336,7 +2340,7 @@ Only the [errors any call can give](#any-error).
 
 `PUT /api/me/teacher/places-and-prices`
 
-Needs `MY_TEACHING_UPDATE`. Send the whole screen: a place or price left out is removed, and so are the prices of a removed place. Prices are whole EGP for one session, one row for each grade and place, only for grades in the teacher profile. Works while the account is under review.
+Needs `MY_TEACHING_UPDATE`. Send the whole screen: a place or price left out is removed, and so are the prices of a removed place. Prices are whole EGP for one session, one row for each grade and place, only for grades in the teacher profile. Parents find the teacher at a home only when it has `lat` and `lng`. Works while the account is under review.
 
 #### Request
 
@@ -2355,6 +2359,8 @@ Body:
 | `centerIds` | list of UUID | no | only for `CENTER` |
 | `address` | text | no | up to 300 characters; only for `TEACHER_HOME` and `OTHER`; required for `OTHER` |
 | `maxDistanceKm` | number | no | 1 to 100; only for `STUDENT_HOME` |
+| `lat` | number | no | -90 to 90; only for `TEACHER_HOME`, and for `STUDENT_HOME`, where the teacher sets out from; send both or neither |
+| `lng` | number | no | -180 to 180; as `lat` |
 
 `PriceRequest`
 
@@ -2378,31 +2384,33 @@ Content-Type: application/json
     {
       "place": "CENTER",
       "centerIds": [
-        "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
-        "01a2c88e-20c2-77a1-931a-2d7d13e014d5"
+        "01a2cb6d-d88d-7ddf-948e-c057aef9fb95",
+        "01a2cb6d-df5f-7322-8c2e-dc636627e78d"
       ]
     },
     {
       "place": "STUDENT_HOME",
-      "maxDistanceKm": 10
+      "maxDistanceKm": 10,
+      "lat": 30.0444,
+      "lng": 31.2156
     }
   ],
   "prices": [
     {
       "grade": "PREP_1",
       "place": "CENTER",
-      "oneSession": 220,
-      "severalSessions": 210,
-      "term": 200,
-      "fullYear": 190
+      "oneSession": 180,
+      "severalSessions": 170,
+      "term": 160,
+      "fullYear": 150
     },
     {
-      "grade": "PREP_2",
-      "place": "CENTER",
-      "oneSession": 220,
-      "severalSessions": 210,
-      "term": 200,
-      "fullYear": 190
+      "grade": "PREP_1",
+      "place": "STUDENT_HOME",
+      "oneSession": 230,
+      "severalSessions": 220,
+      "term": 210,
+      "fullYear": 200
     }
   ]
 }
@@ -2423,7 +2431,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+            "id": "01a2cb6d-d88d-7ddf-948e-c057aef9fb95",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -2431,23 +2439,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
+                "id": "01a2cb6d-d8fd-7851-bb56-9164c7c156b5",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 20738,
-                "uploadedAt": "2026-12-30T20:04:46.104631Z"
+                "sizeBytes": 22205,
+                "uploadedAt": "2026-12-31T09:28:23.549169Z"
               },
               {
-                "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
+                "id": "01a2cb6d-d91a-72ac-8143-56832f8f14eb",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22217,
-                "uploadedAt": "2026-12-30T20:04:46.176056Z"
+                "sizeBytes": 20777,
+                "uploadedAt": "2026-12-31T09:28:23.578006Z"
               }
             ]
           },
           {
-            "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
+            "id": "01a2cb6d-df5f-7322-8c2e-dc636627e78d",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -2455,48 +2463,52 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c88e-20d7-7d43-876e-f86b5a3da064",
+                "id": "01a2cb6d-df76-70b4-825a-fe87532e56a1",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22145,
-                "uploadedAt": "2026-12-30T20:04:47.447760Z"
+                "sizeBytes": 20777,
+                "uploadedAt": "2026-12-31T09:28:25.205970Z"
               },
               {
-                "id": "01a2c88e-20eb-7e5e-afb9-aea3a5acc947",
+                "id": "01a2cb6d-df8e-7a7a-804b-e538c2397c3e",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22673,
-                "uploadedAt": "2026-12-30T20:04:47.467824Z"
+                "sizeBytes": 21557,
+                "uploadedAt": "2026-12-31T09:28:25.230488Z"
               }
             ]
           }
         ],
         "address": null,
-        "maxDistanceKm": null
+        "maxDistanceKm": null,
+        "lat": null,
+        "lng": null
       },
       {
         "place": "STUDENT_HOME",
         "centers": [],
         "address": null,
-        "maxDistanceKm": 10
+        "maxDistanceKm": 10,
+        "lat": 30.0444,
+        "lng": 31.2156
       }
     ],
     "prices": [
       {
         "grade": "PREP_1",
         "place": "CENTER",
-        "oneSession": 220,
-        "severalSessions": 210,
-        "term": 200,
-        "fullYear": 190
+        "oneSession": 180,
+        "severalSessions": 170,
+        "term": 160,
+        "fullYear": 150
       },
       {
-        "grade": "PREP_2",
-        "place": "CENTER",
-        "oneSession": 220,
-        "severalSessions": 210,
-        "term": 200,
-        "fullYear": 190
+        "grade": "PREP_1",
+        "place": "STUDENT_HOME",
+        "oneSession": 230,
+        "severalSessions": 220,
+        "term": 210,
+        "fullYear": 200
       }
     ]
   },
@@ -2509,6 +2521,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 400 | `PLACE_NOT_DESCRIBED` | `OTHER` without `address` | Describe the other place where you teach |
+| 400 | `INVALID_LOCATION` | only one of `lat` and `lng` | Send both the latitude and the longitude |
 | 400 | `PRICE_WITHOUT_PLACE` | a price for a place that is not sent | Add the place before setting prices for it |
 | 400 | `PRICE_WITHOUT_GRADE` | a price for a grade not in the profile | Add the grade to your profile before setting prices for it |
 | 400 | `DUPLICATE_PLACE` | a place sent twice | Each kind of place can be added once |
@@ -9263,6 +9276,8 @@ For example, status 404:
 | `centers` | list of [CenterOption](#centeroption) | no |  |
 | `address` | text | yes |  |
 | `maxDistanceKm` | number | yes |  |
+| `lat` | number | yes |  |
+| `lng` | number | yes |  |
 
 ### PriceResponse
 
@@ -9529,7 +9544,8 @@ The parent app has not been moved to this backend, so this compares only the des
 | 1.1 to 1.4 | Create an account | Ready: `POST /api/auth/codes`, `POST /api/auth/register/user`. The text of the terms is missing |
 | 1.5 to 1.7 | Add your child | Ready: `POST /api/me/children`, `GET /api/grades/options` |
 | 2.1 to 2.6 | Log in and reset password | Ready: the same calls as the teacher app |
-| 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
+| 3.1 to 3.4, 3.6, 3.7 | Find a teacher | Ready: `GET /api/teachers`, `GET /api/teachers/{id}`. Missing: ratings |
+| 3.5 | Ratings and comments | Missing |
 | 4.1 to 4.15 | Book and pay | Ready: `/api/me/bookings`, `POST /api/me/payments/{id}/online`. Missing: undoing a cancelled request, and the first day that the parent chooses |
 | 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, comments and messages. The payments (5.3) are ready: `GET /api/me/payments` |
 | 5.2, 5.4, 5.5 | Child progress, session report | Ready: `GET /api/me/children/{id}/attendance`, except whether it is paid |

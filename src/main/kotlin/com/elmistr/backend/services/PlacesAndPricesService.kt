@@ -36,6 +36,7 @@ class PlacesAndPricesService(
 		val places = request.places.associateBy { it.place }
 		if (places.size != request.places.size) throw BadRequestException(ErrorCode.DUPLICATE_PLACE)
 		if (places[TeachingPlace.OTHER]?.let { it.address.clean() == null } == true) throw BadRequestException(ErrorCode.PLACE_NOT_DESCRIBED)
+		if (request.places.any { it.place.isHome && (it.lat == null) != (it.lng == null) }) throw BadRequestException(ErrorCode.INVALID_LOCATION)
 		val wanted = request.prices.associateBy { it.grade to it.place }
 		if (wanted.size != request.prices.size) throw BadRequestException(ErrorCode.DUPLICATE_PRICE)
 		if (request.prices.any { it.place !in places }) throw BadRequestException(ErrorCode.PRICE_WITHOUT_PLACE)
@@ -49,6 +50,8 @@ class PlacesAndPricesService(
 			val sent = places.getValue(saved.place)
 			saved.address = sent.address.clean().takeIf { saved.place == TeachingPlace.TEACHER_HOME || saved.place == TeachingPlace.OTHER }
 			saved.maxDistanceKm = sent.maxDistanceKm.takeIf { saved.place == TeachingPlace.STUDENT_HOME }
+			saved.lat = sent.lat.takeIf { saved.place.isHome }
+			saved.lng = sent.lng.takeIf { saved.place.isHome }
 		}
 
 		val existing = prices.findByUserId(userId).associateBy { it.grade to it.place }

@@ -22,4 +22,11 @@ class TeacherPlace(
 
 	/** Only for students' homes: how far the teacher travels. */
 	var maxDistanceKm: Int? = null
+
+	/**
+	 * Only for homes: where the teacher's own is, or where they set out from to those of students. Users only see it
+	 * roughly. Without it they cannot find the teacher there.
+	 */
+	var lat: Double? = null
+	var lng: Double? = null
 }

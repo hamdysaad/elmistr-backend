@@ -39,6 +39,9 @@ class GroupSlot(
 
 	fun isOn(date: LocalDate) = if (onlyOn == null) weekday == date.dayOfWeek else onlyOn == date
 
+	/** Whether it comes after today. */
+	fun isAhead() = onlyOn?.let { it > Season.today() } != false
+
 	fun sameTimeAs(other: GroupSlot) =
 		weekday == other.weekday && onlyOn == other.onlyOn && startMinute == other.startMinute && minutes == other.minutes
 

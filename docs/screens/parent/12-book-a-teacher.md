@@ -2,7 +2,7 @@
 
 Parent app, design screen 4.1 to 4.4, 4.9, 4.10. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-There is no search for teachers yet. The id of a teacher comes from the teachers that the family already has (`GET /api/me/memberships`, or that of a child). Send `groupId` for a group, or one or two `slotIds` with a `place` for free times. `length` is `ONE_SESSION`, `SEVERAL_SESSIONS` (2 to 15), `TERM` (16 weeks) or `FULL_YEAR` (32 weeks). `payWith` is one of those in the options (4.2). The dates in the price are as if the teacher accepts today.
+The id of a teacher comes from [Find a teacher](16-find-a-teacher.md), or from the teachers that the family already has (`GET /api/me/memberships`, or that of a child). Send `groupId` for a group, or one or two `slotIds` with a `place` for free times. `length` is `ONE_SESSION`, `SEVERAL_SESSIONS` (2 to 15), `TERM` (16 weeks) or `FULL_YEAR` (32 weeks). `payWith` is one of those in the options (4.2). The dates in the price are as if the teacher accepts today.
 
 ## Calls
 

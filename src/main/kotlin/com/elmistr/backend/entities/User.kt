@@ -130,5 +130,8 @@ class User(
 			UserStatus.SUSPENDED -> emptySet()
 		}
 
+	/** Whom users may see and book. */
+	val isActiveTeacher: Boolean get() = status == UserStatus.ACTIVE && RoleName.TEACHER in roleNames()
+
 	fun isPrivileged(): Boolean = roles.any { it.name.isPrivileged }
 }

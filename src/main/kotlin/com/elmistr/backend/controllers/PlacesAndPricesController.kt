@@ -30,7 +30,7 @@ class PlacesAndPricesController(private val service: PlacesAndPricesService) : B
 	@Operation(
 		summary = "Save where I teach and my prices",
 		description = "Send the whole screen: a place or price left out is removed, and so are the prices of a removed place. " +
-			"Prices are whole EGP for one session, one row for each grade and place, only for grades in the teacher profile. Works while the account is under review.",
+			"Prices are whole EGP for one session, one row for each grade and place, only for grades in the teacher profile. Parents find the teacher at a home only when it has `lat` and `lng`. Works while the account is under review.",
 	)
 	@PutMapping
 	@PreAuthorize("hasAuthority('MY_TEACHING_UPDATE')")

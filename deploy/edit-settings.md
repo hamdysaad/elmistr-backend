@@ -106,6 +106,7 @@ Real codes are best set up in the dashboard under Settings, OTP. The `WHATSAPP_`
 | `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | Login with Google and Apple. Separate several with commas. Empty: off |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Login with Facebook. Empty: off |
 | `PUBLIC_URL` | The address of the server, such as `https://elmistr.158.101.238.166.sslip.io`. Payment gateways report to it, so parents cannot pay online without it. The gateways and their keys are in the dashboard, under Settings, Payments |
+| `GOOGLE_MAPS_API_KEY` | The map of teachers in the dashboard. A key for Google's Maps JavaScript API. Browsers can see it, so restrict it in Google Cloud to the website `https://elmistr.158.101.238.166.sslip.io/*` and to that API. Empty: no map |
 | `SWAGGER_ENABLED` | `false` hides the API docs. Do that in production |
 | `TEST_DATA_PASSWORD` | A password here creates test teachers, users and children once, at the next start. Development only |
 

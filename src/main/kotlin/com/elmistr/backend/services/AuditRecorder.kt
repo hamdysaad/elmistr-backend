@@ -240,7 +240,8 @@ class AuditRecorder(
 
 	/** Null for a place without details. */
 	private fun placeText(values: Map<String, Any?>): String? =
-		(values["address"] ?: values["maxDistanceKm"])?.let { "${values["place"].text()} $it" }
+		listOfNotNull(values["address"] ?: values["maxDistanceKm"], values["lat"]?.let { "($it, ${values["lng"]})" })
+			.takeIf { it.isNotEmpty() }?.joinToString(" ", "${values["place"].text()} ")
 
 	private class TrackedList(val before: Set<Any>) {
 		var after: Set<Any> = before

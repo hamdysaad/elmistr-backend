@@ -26,6 +26,11 @@ data class PlaceRequest(
 	/** Only for `STUDENT_HOME`. */
 	@field:Range(min = 1, max = 100, message = "{validation.range}")
 	val maxDistanceKm: Int?,
+	/** For `TEACHER_HOME`, and for `STUDENT_HOME`, where the teacher sets out from. Parents find the teacher there only with it, and see it roughly. */
+	@field:Range(min = -90, max = 90, message = "{validation.range}")
+	val lat: Double? = null,
+	@field:Range(min = -180, max = 180, message = "{validation.range}")
+	val lng: Double? = null,
 )
 
 /** EGP for one session, without decimals. */

@@ -62,7 +62,8 @@ class AuthorizationTests {
 	@Test
 	fun `users, teachers and centers reach nothing that is for admins`() {
 		val own = setOf("GET /api/grades/options", "GET /api/centers/options", "GET /api/centers/{id}/media/{mediaId}")
-		val admin = endpoints.filterNot { isPublic(it) || it.path == "/api/me" || it.path.startsWith("/api/me/") || it.name in own }
+		// Finding a teacher is for users, see TeacherSearchTests.
+		val admin = endpoints.filterNot { isPublic(it) || it.path.startsWith("/api/teachers") || it.path == "/api/me" || it.path.startsWith("/api/me/") || it.name in own }
 		for (role in listOf("USER", "TEACHER", "CENTER")) {
 			val email = Unique.email()
 			if (role == "CENTER") api.createCenterAccount(api.createCenter("Rules"), email).expect(201) else api.createUser(role, email).expect(201)

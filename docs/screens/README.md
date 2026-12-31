@@ -88,6 +88,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [My bookings](parent/13-my-bookings.md) | 4.5, 4.6, 4.11 to 4.13 | `GET /api/me/bookings`<br>`GET /api/me/bookings/{id}`<br>`POST /api/me/bookings/{id}/accept-offer`<br>`POST /api/me/bookings/{id}/cancel` |
 | [Payments and refunds](parent/14-payments-and-refunds.md) | 5.3, 7.3, 7.4, 9.1, 9.6, 9.8 | `GET /api/me/payments/totals`<br>`GET /api/me/payments`<br>`GET /api/me/refunds`<br>`GET /api/me/bookings/{id}`<br>`PUT /api/me/refunds/{id}` |
 | [Pay online](parent/15-pay-online.md) | 4.7, 4.8, 4.14, 4.15, 9.7 | `GET /api/me/payments/ways`<br>`GET /api/me/bookings/{id}`<br>`POST /api/me/payments/{id}/online`<br>`GET /api/me/online-payments/{id}` |
+| [Find a teacher](parent/16-find-a-teacher.md) | 3.1 to 3.4, 3.6, 3.7 | `GET /api/teachers`<br>`GET /api/teachers/{id}/photo`<br>`GET /api/teachers/{id}` |
 
 <a id="rules"></a>
 
@@ -333,7 +334,8 @@ The parent app has not been moved to this backend, so this compares only the des
 | 1.1 to 1.4 | Create an account | Ready: `POST /api/auth/codes`, `POST /api/auth/register/user`. The text of the terms is missing |
 | 1.5 to 1.7 | Add your child | Ready: `POST /api/me/children`, `GET /api/grades/options` |
 | 2.1 to 2.6 | Log in and reset password | Ready: the same calls as the teacher app |
-| 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
+| 3.1 to 3.4, 3.6, 3.7 | Find a teacher | Ready: `GET /api/teachers`, `GET /api/teachers/{id}`. Missing: ratings |
+| 3.5 | Ratings and comments | Missing |
 | 4.1 to 4.15 | Book and pay | Ready: `/api/me/bookings`, `POST /api/me/payments/{id}/online`. Missing: undoing a cancelled request, and the first day that the parent chooses |
 | 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, comments and messages. The payments (5.3) are ready: `GET /api/me/payments` |
 | 5.2, 5.4, 5.5 | Child progress, session report | Ready: `GET /api/me/children/{id}/attendance`, except whether it is paid |

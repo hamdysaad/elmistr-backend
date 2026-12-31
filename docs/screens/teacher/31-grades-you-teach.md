@@ -215,7 +215,7 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
         "place": "CENTER",
         "centers": [
           {
-            "id": "01a2c88e-1b1b-758d-8b46-369e23ce7ace",
+            "id": "01a2cb6d-d88d-7ddf-948e-c057aef9fb95",
             "name": "Nile Learning Center",
             "address": "12 Tahrir Street, Dokki, Giza",
             "lat": 30.0385,
@@ -223,23 +223,23 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c88e-1b98-7ef1-8579-a26ffe15c122",
+                "id": "01a2cb6d-d8fd-7851-bb56-9164c7c156b5",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 20738,
-                "uploadedAt": "2026-12-30T20:04:46.104631Z"
+                "sizeBytes": 22205,
+                "uploadedAt": "2026-12-31T09:28:23.549169Z"
               },
               {
-                "id": "01a2c88e-1be0-7283-8f62-3a0debb36408",
+                "id": "01a2cb6d-d91a-72ac-8143-56832f8f14eb",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22217,
-                "uploadedAt": "2026-12-30T20:04:46.176056Z"
+                "sizeBytes": 20777,
+                "uploadedAt": "2026-12-31T09:28:23.578006Z"
               }
             ]
           },
           {
-            "id": "01a2c88e-20c2-77a1-931a-2d7d13e014d5",
+            "id": "01a2cb6d-df5f-7322-8c2e-dc636627e78d",
             "name": "سنتر النور",
             "address": "45 شارع عباس العقاد، مدينة نصر، القاهرة",
             "lat": 30.0626,
@@ -247,30 +247,34 @@ Status 200: `data` is [PlacesAndPricesResponse](#placesandpricesresponse).
             "active": true,
             "media": [
               {
-                "id": "01a2c88e-20d7-7d43-876e-f86b5a3da064",
+                "id": "01a2cb6d-df76-70b4-825a-fe87532e56a1",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22145,
-                "uploadedAt": "2026-12-30T20:04:47.447760Z"
+                "sizeBytes": 20777,
+                "uploadedAt": "2026-12-31T09:28:25.205970Z"
               },
               {
-                "id": "01a2c88e-20eb-7e5e-afb9-aea3a5acc947",
+                "id": "01a2cb6d-df8e-7a7a-804b-e538c2397c3e",
                 "kind": "IMAGE",
                 "contentType": "image/jpeg",
-                "sizeBytes": 22673,
-                "uploadedAt": "2026-12-30T20:04:47.467824Z"
+                "sizeBytes": 21557,
+                "uploadedAt": "2026-12-31T09:28:25.230488Z"
               }
             ]
           }
         ],
         "address": null,
-        "maxDistanceKm": null
+        "maxDistanceKm": null,
+        "lat": null,
+        "lng": null
       },
       {
         "place": "STUDENT_HOME",
         "centers": [],
         "address": null,
-        "maxDistanceKm": 10
+        "maxDistanceKm": 10,
+        "lat": 30.0444,
+        "lng": 31.2156
       }
     ],
     "prices": [
@@ -335,6 +339,8 @@ Only the [errors any call can give](../README.md#any-error).
 | `centers` | list of [CenterOption](#centeroption) | no |  |
 | `address` | text | yes |  |
 | `maxDistanceKm` | number | yes |  |
+| `lat` | number | yes |  |
+| `lng` | number | yes |  |
 
 ### PriceResponse
 

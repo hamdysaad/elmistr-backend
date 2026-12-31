@@ -1,11 +1,12 @@
 # Postman collection
 
-Every endpoint of the backend, with its test cases: 284 endpoints and about 1,700 requests.
+Every endpoint of the backend, with its test cases: 289 endpoints and about 1,700 requests.
 
 | File | What it is |
 |---|---|
 | `elmistr.postman_collection.json` | The requests and their tests |
 | `local.postman_environment.json`, `dev.postman_environment.json` | The address of each server. The passwords are empty |
+| `local.private.postman_environment.json` | Not in git: your own copy with the passwords filled in. Any file named `*.private.postman_environment.json` is ignored |
 | `files/` | A picture and a PDF, for the uploads |
 
 **Only run it on a server with test data, never on one with real users.** Each run makes new accounts, a center and bookings. It deletes what it can and suspends the accounts, but they stay in the database.
@@ -30,7 +31,7 @@ npx newman run elmistr.postman_collection.json -e local.postman_environment.json
 
 ## What is in it
 
-- **01 to 14, flows.** What works and what the rules refuse, by subject: accounts, centers, teacher approval, children, seasons and groups, sessions, bookings and refunds, plans and renewals, the center app and the admin pages.
+- **01 to 14, flows.** What works and what the rules refuse, by subject: accounts, centers, teacher approval, children, seasons and groups, sessions, finding a teacher, bookings and refunds, plans and renewals, the center app and the admin pages.
 - **15, access and input checks.** For each endpoint: not signed in (401), without the permission (403), bad input (400) and an unknown id (404).
 - **16, delete and restore.** Runs last.
 

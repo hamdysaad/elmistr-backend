@@ -10,6 +10,7 @@ import tools.jackson.databind.json.JsonMapper
 import com.elmistr.backend.config.TestDataInitializer
 import org.springframework.boot.DefaultApplicationArguments
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Has its own database, so its users do not appear in other tests. */
 @SpringBootTest(properties = ["app.test-data.password=test-data-pass-1", "spring.datasource.url=jdbc:h2:mem:testdata;MODE=MySQL;DB_CLOSE_DELAY=-1"])
@@ -32,6 +33,10 @@ class TestDataTests {
 		assertEquals(12, total("/api/users?role=USER"))
 
 		assertEquals(14, total("/api/children"))
+		val nadia = api.call("POST", "/api/auth/login", mapOf("identifier" to "parent1@example.com", "password" to "test-data-pass-1")).expect(200).access
+		val ziad = get("/api/me/children", nadia).expect(200).body!!["items"].values().first { it["firstName"].asString() == "Ziad" }["id"].uuid()
+		val nearby = get("/api/teachers?lat=30.0626&lng=31.3379&childId=$ziad", nadia).expect(200).body!!["items"].values().map { it["fullName"].asString() }
+		assertTrue(nearby.containsAll(listOf("Hala Mostafa", "Nour Samir")), "$nearby")
 		assertEquals(2, total("/api/children?search=hassan"))
 		val found = get("/api/children?grade=SEC_3&sort=name").expect(200).body!!["items"]
 		assertEquals(listOf("Adam"), found.values().map { it["firstName"].asString() })
