@@ -32,6 +32,12 @@ It deploys what is on GitHub, not your local changes. It needs the GitHub login 
 env -u GITHUB_TOKEN -u GH_TOKEN gh auth login --hostname github.com --web
 ```
 
+## Who can open it
+
+Only listed internet addresses. Others get `403 Forbidden`.
+To add yours, or when it has changed: `deploy/allow-me.sh`. To remove everyone else: `deploy/allow-me.sh only`.
+The list is in `/etc/nginx/elmistr-allow.conf` on the server. Never open it to all while `OTP_FIXED_CODE` is on, unless every account is made up.
+
 ## Everyday commands
 
 As the server's admin user:

@@ -72,6 +72,8 @@ enable_site() {
   nginx -t -q || { rm -f "/etc/nginx/sites-enabled/elmistr-$1"; echo "nginx refused the $1 site" >&2; exit 1; }
   systemctl reload nginx
 }
+# Closed until allow-me.sh adds someone. An existing list stays.
+[ -f /etc/nginx/elmistr-allow.conf ] || echo "deny all;" > /etc/nginx/elmistr-allow.conf
 enable_site http
 certbot certonly --webroot -w /var/www/elmistr-acme -d "$host" --non-interactive --agree-tos \
   --register-unsafely-without-email --keep-until-expiring --deploy-hook 'systemctl reload nginx'
