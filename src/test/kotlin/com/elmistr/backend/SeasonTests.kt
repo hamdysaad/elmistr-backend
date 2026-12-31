@@ -336,8 +336,8 @@ class SeasonTests {
 		assertFalse(phone in added.toString())
 		val child = added["student"]["id"].uuid()
 
-		// The same student again is still one student.
-		assertEquals(child, teacher.newStudent(group, phone, " yara ", "HISHAM").expect(201).body!!["student"]["id"].uuid())
+		// The same student again is refused, and nothing changes.
+		teacher.newStudent(group, phone, " yara ", "HISHAM").expect(409, "STUDENT_IN_GROUP")
 		assertEquals(listOf(child), teacher.inGroup(group))
 		assertEquals(listOf(child), api.call("GET", "/api/me/students", token = teacher.token).body!!["items"].values().map { it["id"].uuid() })
 
@@ -364,6 +364,60 @@ class SeasonTests {
 		// Removing the child takes them out of the group.
 		api.call("DELETE", "/api/me/children/$child", token = parent.access).expect(200)
 		assertEquals(emptyList(), teacher.inGroup(group))
+	}
+
+	@Test
+	fun `a student who is in a group already is not added again`() {
+		val teacher = teacher()
+		val season = teacher.season()
+		val group = teacher.group(season, "Prep 3 A", weekly("MONDAY"))
+		val other = teacher.group(season, "Prep 3 B", weekly("TUESDAY"))
+		val phone = Unique.phone()
+		fun add(to: UUID, first: String, last: String, by: Person = teacher) = by.newStudent(to, phone, first, last)
+		fun seat() = teacher.call("GET", "groups/$group").expect(200).body!!["students"].values().single()
+		val child = teacher.newStudent(group, phone, "أحمد", "مصطفى", mapOf("paysFor" to "TERM", "paidInCash" to true)).expect(201).body!!["student"]["id"].uuid()
+		val before = seat()
+		assertEquals("true", before["paidInCash"].asString())
+
+		// Also in another group, and with other spellings of the name.
+		for (to in listOf(group, other)) for ((first, last) in listOf("أحمد" to "مصطفى", "احمد" to "مصطفي", " أَحمـد " to "مصطفى")) {
+			assertEquals("This student is already in Prep 3 A", add(to, first, last).expect(409, "STUDENT_IN_GROUP").body!!["message"].asString())
+		}
+		assertEquals(before, seat())
+		assertEquals(emptyList(), teacher.inGroup(other))
+		assertEquals(1, db.queryForObject("select count(*) from children where user_id = (select id from users where phone = ?)", Int::class.java, phone))
+
+		// A sister is someone else, and moving on purpose keeps how they pay.
+		assertTrue(add(group, "فاطمة", "مصطفى").expect(201).body!!["student"]["id"].uuid() != child)
+		teacher.assign(other, child).expect(200)
+		assertEquals("true", teacher.call("GET", "groups/$other").expect(200).body!!["students"][0]["paidInCash"].asString())
+		// Another teacher gets the same student.
+		val colleague = teacher()
+		assertEquals(child, add(colleague.group(colleague.season(), "Prep 3 C", weekly("MONDAY")), "احمد", "مصطفى", colleague).expect(201).body!!["student"]["id"].uuid())
+	}
+
+	@Test
+	fun `a parent adds each child once`() {
+		val parent = signIn("USER")
+		fun add(first: String, last: String = "حسن") =
+			api.call("POST", "/api/me/children", mapOf("firstName" to first, "lastName" to last, "grade" to "PREP_3", "schoolType" to "ARABIC"), parent.token)
+		fun change(id: UUID, vararg fields: Pair<String, Any>) = api.call("PATCH", "/api/me/children/$id", mapOf(*fields), parent.token)
+		val child = add("فاطمة").expect(201).body!!["id"].uuid()
+		for (name in listOf("فاطمة", "فاطمه", " فاطمة ")) add(name).expect(409, "CHILD_EXISTS")
+		val sister = add("منى").expect(201).body!!["id"].uuid()
+		change(sister, "firstName" to "فاطمه").expect(409, "CHILD_EXISTS")
+		change(child, "firstName" to "فاطمه", "school" to "Nile School").expect(200)
+
+		// Pressing the button twice.
+		val pool = Executors.newFixedThreadPool(4)
+		try {
+			assertEquals(listOf(201, 409, 409, 409), pool.invokeAll(List(4) { Callable { add("ليلى").status } }).map { it.get() }.sorted())
+		} finally {
+			pool.shutdown()
+		}
+		// Someone else can have a child with this name, and one that was deleted can be added again.
+		api.call("DELETE", "/api/me/children/$child", token = parent.token).expect(200)
+		add("فاطمة").expect(201)
 	}
 
 	@Test

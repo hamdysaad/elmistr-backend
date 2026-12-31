@@ -68,7 +68,8 @@ class TeachingGroupController(private val groups: TeachingGroupService, private 
 	@Operation(
 		summary = "Create a new student in a group",
 		description = "For a student who joined the teacher outside the app. The parent is invited on WhatsApp, and sees the student after signing up with " +
-			"this number. If the number already has a student with this name, that student is added. Only for approved teachers.",
+			"this number. If the number already has a student with this name, that student is added. Different spellings of Arabic letters, such as أ and ا, are the same name. " +
+			"`STUDENT_IN_GROUP` names the group of this season that they are already in. To move them, use `PUT /{id}/students`. Only for approved teachers.",
 	)
 	@PostMapping("/{id}/students")
 	@ResponseStatus(HttpStatus.CREATED)

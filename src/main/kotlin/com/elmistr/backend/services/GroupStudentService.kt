@@ -73,7 +73,8 @@ class GroupStudentService(
 
 	/**
 	 * Adds a student the teacher knows from outside the app. If the number has no account, one is made that its owner
-	 * takes over by signing up. If that account already has a student with this name, it is them.
+	 * takes over by signing up. If that account already has a student with this name, it is them. Someone who is already
+	 * in a group of this teacher in the season is refused, and nothing changes.
 	 *
 	 * The answer is the same whether or not the number had an account, because a teacher must not find out who uses the app.
 	 */
@@ -92,11 +93,11 @@ class GroupStudentService(
 			}
 			val student = findOrCreate(parent, group, request)
 			val (kind, id) = if (student is Child) StudentKind.CHILD to student.requireId() else StudentKind.USER to parent.requireId()
+			// Adding them again would change how they pay, or move them, without the teacher knowing.
+			group.season.groupsOf(teacherId).find { other -> other.students.any { it.isFor(kind, id) } }
+				?.let { throw ConflictException(ErrorCode.STUDENT_IN_GROUP, it.name) }
 			memberships.addTeacher(teacherId, kind, id, teacherId)
-			val seat = plans.adding(group) {
-				(group.students.find { it.isFor(kind, id) } ?: take(group, student)).also { requireSeats(group) }
-			}
-			payments.requireNoBooking(group, id)
+			val seat = plans.adding(group) { take(group, student).also { requireSeats(group) } }
 			seat.pay(request.paysFor, request.paidInCash ?: false, Season.today())
 			groups.flush()
 			val price = groupService.priceOf(group)

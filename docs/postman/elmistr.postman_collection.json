@@ -8053,6 +8053,66 @@
 					"response": []
 				},
 				{
+					"name": "The same child again",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+									"const body = pm.response.json();",
+									"pm.test('Error code is CHILD_EXISTS', () => pm.expect(body.code).to.be.oneOf([\"CHILD_EXISTS\"]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/me/children",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"me",
+								"children"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{parentToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"firstName\": \"omar \",\n  \"lastName\": \"Hassan {{run}}\",\n  \"grade\": \"PREP_3\",\n  \"schoolType\": \"LANGUAGES\",\n  \"school\": \"Nile School\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
 					"name": "Add a child of another grade",
 					"event": [
 						{
@@ -11525,6 +11585,132 @@
 						"body": {
 							"mode": "raw",
 							"raw": "{\n  \"firstName\": \"Invited\",\n  \"lastName\": \"Student\",\n  \"parentPhone\": \"{{invitedPhone}}\",\n  \"paysFor\": \"ONE_SESSION\",\n  \"paidInCash\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "The same student again",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+									"const body = pm.response.json();",
+									"pm.test('Error code is STUDENT_IN_GROUP', () => pm.expect(body.code).to.be.oneOf([\"STUDENT_IN_GROUP\"]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/me/teacher/groups/{{groupId}}/students",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"me",
+								"teacher",
+								"groups",
+								"{{groupId}}",
+								"students"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{teacherToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"firstName\": \" invited \",\n  \"lastName\": \"STUDENT\",\n  \"parentPhone\": \"{{invitedPhone}}\",\n  \"paysFor\": \"TERM\",\n  \"paidInCash\": true\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "The same student in another group of the season",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+									"const body = pm.response.json();",
+									"pm.test('Error code is STUDENT_IN_GROUP', () => pm.expect(body.code).to.be.oneOf([\"STUDENT_IN_GROUP\"]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/me/teacher/groups/{{group2Id}}/students",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"me",
+								"teacher",
+								"groups",
+								"{{group2Id}}",
+								"students"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{teacherToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"firstName\": \"Invited\",\n  \"lastName\": \"Student\",\n  \"parentPhone\": \"{{invitedPhone}}\",\n  \"paysFor\": \"ONE_SESSION\"\n}",
 							"options": {
 								"raw": {
 									"language": "json"

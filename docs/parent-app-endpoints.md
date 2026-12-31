@@ -3696,6 +3696,7 @@ Status 201: `data` is [ChildResponse](#childresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 400 | `INVALID_GRADE` | unknown or not active | Choose a grade from the list |
+| 409 | `CHILD_EXISTS` | the user already has a child with this name | You already have a child with this name |
 
 For example, status 400:
 
@@ -4195,6 +4196,7 @@ Status 200: `data` is [ChildResponse](#childresponse).
 |---|---|---|---|
 | 404 | `CHILD_NOT_FOUND` | no such child of this user | Child not found |
 | 400 | `INVALID_GRADE` | unknown or not active | Choose a grade from the list |
+| 409 | `CHILD_EXISTS` | another child of the user has this name | You already have a child with this name |
 
 For example, status 404:
 

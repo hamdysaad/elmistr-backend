@@ -1,5 +1,6 @@
 package com.elmistr.backend.services
 
+import com.elmistr.backend.common.Identifiers
 import com.elmistr.backend.entities.Child
 import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.exceptions.ErrorCode
@@ -47,6 +48,9 @@ class ChildService(
 
 	override fun newEntity(userId: UUID, request: CreateChildRequest): Child {
 		gradeService.requireActive(setOf(request.grade))
+		// Locked, so sending the form twice at once adds one child.
+		users.findLockedById(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
+		requireNewName(userId, "${request.firstName} ${request.lastName}")
 		return Child(
 			userId, request.firstName.trim(), request.lastName.trim(), request.grade, request.schoolType,
 			request.school?.trim()?.ifEmpty { null },
@@ -54,6 +58,9 @@ class ChildService(
 	}
 
 	override fun applyUpdate(entity: Child, request: UpdateChildRequest) {
+		val name = "${request.firstName ?: entity.firstName} ${request.lastName ?: entity.lastName}"
+		// Children who already share a name can still be changed.
+		if (Identifiers.name(name) != Identifiers.name(entity.fullName)) requireNewName(entity.userId, name)
 		request.firstName?.let { entity.firstName = it.trim() }
 		request.lastName?.let { entity.lastName = it.trim() }
 		request.grade?.takeIf { it != entity.grade }?.let {
@@ -62,6 +69,11 @@ class ChildService(
 		}
 		request.schoolType?.let { entity.schoolType = it }
 		request.school?.let { entity.school = it.trim().ifEmpty { null } }
+	}
+
+	private fun requireNewName(userId: UUID, name: String) {
+		val wanted = Identifiers.name(name)
+		if (children.findByUserIdOrderById(userId).any { Identifiers.name(it.fullName) == wanted }) throw ConflictException(ErrorCode.CHILD_EXISTS)
 	}
 
 	/** Also takes the child out of their groups. Locked first, so nobody can add them to something at this moment. */

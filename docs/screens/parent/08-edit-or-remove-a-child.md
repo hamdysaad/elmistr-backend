@@ -199,6 +199,7 @@ Status 200: `data` is [ChildResponse](#childresponse).
 |---|---|---|---|
 | 404 | `CHILD_NOT_FOUND` | no such child of this user | Child not found |
 | 400 | `INVALID_GRADE` | unknown or not active | Choose a grade from the list |
+| 409 | `CHILD_EXISTS` | another child of the user has this name | You already have a child with this name |
 
 For example, status 404:
 

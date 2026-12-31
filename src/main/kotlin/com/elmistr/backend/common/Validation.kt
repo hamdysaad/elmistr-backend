@@ -32,10 +32,14 @@ object Identifiers {
 	private val EGYPT_MOBILE = Regex("""01[0125]\d{8}""")
 	private val SEPARATORS = Regex("""[\s\-()]""")
 
+	/** Vowel signs, and the line that makes a word longer. */
+	private val ARABIC_MARKS = Regex("[\u064B-\u065F\u0670\u0640]")
+	private val SAME_LETTERS = mapOf('أ' to 'ا', 'إ' to 'ا', 'آ' to 'ا', 'ٱ' to 'ا', 'ى' to 'ي', 'ة' to 'ه')
+
 	fun email(raw: String): String = raw.trim().lowercase()
 
-	/** Only for comparing names. */
-	fun name(raw: String): String = raw.trim().replace(Regex("\\s+"), " ").lowercase()
+	/** Only for comparing names. Arabic letters that people write in more than one way count as the same. */
+	fun name(raw: String): String = raw.replace(ARABIC_MARKS, "").map { SAME_LETTERS[it] ?: it }.joinToString("").trim().replace(Regex("\\s+"), " ").lowercase()
 
 	/** Returns E.164. Egyptian mobiles may be given locally (010...); other numbers need a country code. */
 	fun phone(raw: String): String = phoneOrNull(raw)

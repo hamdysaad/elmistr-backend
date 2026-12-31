@@ -45,7 +45,7 @@ class TeacherSearchTests {
 		val child = child("PREP_3")
 
 		fun child(grade: String) = api.call(
-			"POST", "/api/me/children", mapOf("firstName" to "Omar", "lastName" to "Hassan", "grade" to grade, "schoolType" to "ARABIC"), token,
+			"POST", "/api/me/children", mapOf("firstName" to "Omar $grade", "lastName" to "Hassan", "grade" to grade, "schoolType" to "ARABIC"), token,
 		).expect(201).body!!["id"].uuid()
 		fun search(more: String = "", child: UUID? = this.child) =
 			api.call("GET", "/api/teachers?lat=${spot.lat}&lng=${spot.lng}" + (child?.let { "&childId=$it" } ?: "") + more, token = token)

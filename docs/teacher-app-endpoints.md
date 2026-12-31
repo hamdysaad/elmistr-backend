@@ -4295,7 +4295,7 @@ For example, status 404:
 
 `POST /api/me/teacher/groups/{id}/students`
 
-Needs `MY_SEASONS_UPDATE`. For a student who joined the teacher outside the app. The parent is invited on WhatsApp, and sees the student after signing up with this number. If the number already has a student with this name, that student is added. Only for approved teachers.
+Needs `MY_SEASONS_UPDATE`. For a student who joined the teacher outside the app. The parent is invited on WhatsApp, and sees the student after signing up with this number. If the number already has a student with this name, that student is added. Different spellings of Arabic letters, such as أ and ا, are the same name. `STUDENT_IN_GROUP` names the group of this season that they are already in. To move them, use `PUT /{id}/students`. Only for approved teachers.
 
 #### Request
 
@@ -4402,6 +4402,7 @@ Status 201: `data` is [NewStudentResponse](#newstudentresponse).
 | 400 | `INVALID_PHONE` | not a phone number | Enter an Egyptian mobile number, or include the country code, such as +201012345678 |
 | 409 | `TEACHER_NOT_ACTIVE` | an admin has not approved the teacher | This teacher is not approved yet, or is suspended |
 | 409 | `PARENT_NOT_ALLOWED` | the number is of a teacher, center or admin, or a suspended account | This number cannot be used for a parent. Ask them for another one |
+| 409 | `STUDENT_IN_GROUP` | the student with this number and name is already in a group of this season. The message names it, and nothing changes. To move them, save the students of the group | This student is already in (Group name) |
 | 409 | `STUDENT_OTHER_GRADE` | a student with this name studies in another grade | A group can only have students of its own grade |
 | 409 | `GROUP_FULL` | no seat left | There are not enough seats in this group |
 | 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |

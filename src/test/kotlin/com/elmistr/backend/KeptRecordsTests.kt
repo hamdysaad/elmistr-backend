@@ -36,7 +36,7 @@ class KeptRecordsTests {
 		return Person(id, api.call("POST", "/api/auth/login", mapOf("identifier" to email, "password" to ApiClient.PASSWORD)).expect(200).access)
 	}
 
-	private fun child(parent: Person, grade: String = "PREP_3") = mapOf("firstName" to "Omar", "lastName" to "Hassan", "grade" to grade, "schoolType" to "ARABIC")
+	private fun child(parent: Person, grade: String = "PREP_3", name: String = "Omar") = mapOf("firstName" to name, "lastName" to "Hassan", "grade" to grade, "schoolType" to "ARABIC")
 		.let { api.call("POST", "/api/me/children", it, parent.token) }
 	private fun Reply.id() = expect(201).body!!["id"].uuid()
 	private fun count(sql: String, vararg values: Any): Int = db.queryForObject("select count(*) from $sql", Int::class.java, *values.map { "$it" }.toTypedArray())!!
@@ -274,10 +274,10 @@ class KeptRecordsTests {
 
 				val code = "RACE_$round"
 				val grade = api.call("POST", "/api/grades", mapOf("code" to code, "nameEn" to code, "nameAr" to code, "sortOrder" to 800), root).id()
-				val chosen = both({ api.call("DELETE", "/api/grades/$grade", token = root) }, { child(parent, code) })
+				val chosen = both({ api.call("DELETE", "/api/grades/$grade", token = root) }, { child(parent, code, "Mona $round") })
 				assertTrue(chosen in setOf(200 to 400, 409 to 201), "grade and child: $chosen")
 
-				val child = child(parent).id()
+				val child = child(parent, name = "Omar $round").id()
 				api.call("PUT", "/api/children/$child/teachers/${lesson.teacher.id}", token = root).expect(200)
 				// Whoever comes first, the child is not in the group afterwards.
 				val seat = both({ api.call("DELETE", "/api/me/children/$child", token = parent.token) }, { lesson.assign(child) })
