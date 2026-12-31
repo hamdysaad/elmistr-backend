@@ -1,6 +1,6 @@
 # Postman collection
 
-Every endpoint of the backend, with its test cases: 289 endpoints and about 1,700 requests.
+Every endpoint of the backend, with its test cases: 289 endpoints and about 1,770 requests.
 
 | File | What it is |
 |---|---|
@@ -18,7 +18,7 @@ Every endpoint of the backend, with its test cases: 289 endpoints and about 1,70
    - `adminEmail`, `adminPassword`: a super admin.
    - `otpCode`: the value of `OTP_FIXED_CODE` on that server. Without a fixed code the accounts cannot be made.
 3. In the settings of Postman, set the working directory to this folder, so that the uploads find `files/`.
-4. Run the whole collection, in its order. The first folder signs in, and later requests use the ids of earlier ones. To try single requests, first run folders 01 to 14.
+4. Run the whole collection, in its order. The first folder signs in, and later requests use the ids of earlier ones. To try single requests, first run folders 01 to 14. Folder 15 needs no other folder.
 
 ## In a terminal
 
@@ -32,8 +32,9 @@ npx newman run elmistr.postman_collection.json -e local.postman_environment.json
 ## What is in it
 
 - **01 to 14, flows.** What works and what the rules refuse, by subject: accounts, centers, teacher approval, children, seasons and groups, sessions, finding a teacher, bookings and refunds, plans and renewals, the center app and the admin pages.
-- **15, access and input checks.** For each endpoint: not signed in (401), without the permission (403), bad input (400) and an unknown id (404).
-- **16, delete and restore.** Runs last.
+- **15, booking journey.** One lesson from beginning to end: a parent finds a teacher nearby, asks for a place, the teacher accepts and gets the cash, starts the session, takes attendance, sends the report and ends it. It also runs alone, with only the admin's email and password.
+- **16, access and input checks.** For each endpoint: not signed in (401), without the permission (403), bad input (400) and an unknown id (404).
+- **17, delete and restore.** Runs last.
 
 Every answer is also checked for its shape: `success`, `code`, `message`, `data` and `errors`.
 

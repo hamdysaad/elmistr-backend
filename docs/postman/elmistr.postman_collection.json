@@ -2,7 +2,7 @@
 	"info": {
 		"name": "Elmistr API",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-		"description": "Every endpoint of the Elmistr backend, with its test cases.\n\nChoose an environment, fill in `adminEmail`, `adminPassword` and `otpCode`, and run the whole collection in its order. The first folder makes new accounts, and the later folders use their ids, so single requests work after folder 01 and the folders before them have run.\n\n- Folders 01 to 14 are complete flows: what works, and what the rules refuse.\n- Folder 15 has the checks that each endpoint needs: not signed in, no permission, bad input, unknown ids.\n- Folder 16 deletes what can be deleted, and suspends the accounts.\n\nOnly run it on a server with test data. Never on one with real users.\n"
+		"description": "Every endpoint of the Elmistr backend, with its test cases.\n\nChoose an environment, fill in `adminEmail`, `adminPassword` and `otpCode`, and run the whole collection in its order. The first folder makes new accounts, and the later folders use their ids, so single requests work after folder 01 and the folders before them have run.\n\n- Folders 01 to 14 are complete flows: what works, and what the rules refuse.\n- Folder 15 is one whole journey: a parent finds a teacher nearby and books, the teacher accepts, and the lesson is held and ended. It also runs alone.\n- Folder 16 has the checks that each endpoint needs: not signed in, no permission, bad input, unknown ids.\n- Folder 17 deletes what can be deleted, and suspends the accounts.\n\nOnly run it on a server with test data. Never on one with real users.\n"
 	},
 	"item": [
 		{
@@ -26326,7 +26326,2424 @@
 			]
 		},
 		{
-			"name": "15 Access and input checks",
+			"name": "15 Booking journey, from the search to the end of the lesson",
+			"description": "The whole way of one lesson, step by step: a parent looks for a teacher nearby, asks for a place, the teacher accepts, the money is paid in cash, and the lesson is held and ended.\n\nIt also runs alone: choose \"Run folder\". It only needs `adminEmail` and `adminPassword`, because it makes its own teacher, parent and child. They stay active, so you can look at them in the dashboard. Only a run of the whole collection suspends them at the end.\n\nThe lesson is today at 23:30 in Egypt, but the teacher can start it at any time of the day.",
+			"item": [
+				{
+					"name": "A. Prepare a teacher and a parent",
+					"description": "What has to be there before: an approved teacher with a location, prices and a group that meets today, and a parent with a child.",
+					"item": [
+						{
+							"name": "1. Admin signs in",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"user\", \"tokens\"]));",
+											"pm.collectionVariables.set('adminToken', result.tokens.accessToken);"
+										]
+									}
+								},
+								{
+									"listen": "prerequest",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"// New people for each run.",
+											"const digits = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');",
+											"const set = (key, value) => pm.collectionVariables.set(key, value);",
+											"const id = Date.now().toString(36).toUpperCase() + digits(2);",
+											"set('tripRun', id);",
+											"set('tripPassword', 'Pj-' + digits(6) + '-' + id);",
+											"for (const who of ['tripTeacher', 'tripParent']) { set(who + 'Phone', '+2010' + digits(8)); set(who + 'Email', (who + id + '@example.com').toLowerCase()); }",
+											"// Somewhere around Cairo, with the parent about 1 km away.",
+											"const lat = 29.9 + Math.random() * 0.3, lng = 31.1 + Math.random() * 0.4;",
+											"set('tripTeacherLat', lat.toFixed(5)); set('tripTeacherLng', lng.toFixed(5)); set('tripLat', (lat + 0.009).toFixed(5)); set('tripLng', lng.toFixed(5));",
+											"// Days in Egypt, where the lessons are.",
+											"const last = (month, weekday) => { // The last Friday of April, or Thursday of October: summer time is between them.",
+											"    const end = new Date(Date.UTC(new Date().getUTCFullYear(), month + 1, 0));",
+											"    return end.getTime() - ((end.getUTCDay() - weekday + 7) % 7) * 86400000;",
+											"};",
+											"const isSummer = Date.now() >= last(3, 5) - 2 * 3600000 && Date.now() < last(9, 4) + 21 * 3600000;",
+											"const today = new Date(new Date(Date.now() + (isSummer ? 3 : 2) * 3600000).toISOString().slice(0, 10) + 'T12:00:00Z');",
+											"const day = (n) => new Date(today.getTime() + n * 86400000);",
+											"const date = (n) => day(n).toISOString().slice(0, 10);",
+											"const name = (n) => ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][day(n).getUTCDay()];",
+											"",
+											"set('tripToday', date(0)); set('tripDay', name(0)); set('tripNextWeek', date(7)); set('tripSeasonEnd', date(120));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/auth/login",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"login"
+									]
+								},
+								"auth": {
+									"type": "noauth"
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"identifier\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"deviceName\": \"Postman\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "2. Admin adds a teacher",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"firstName\", \"lastName\", \"fullName\", \"email\", \"emailVerified\", \"phone\", \"phoneVerified\", \"hasPassword\", \"invited\", \"status\", \"roles\", \"permissions\", \"relation\", \"grade\", \"subjects\", \"teachingPlaces\", \"managedCenterId\", \"reviewRequestedAt\", \"rejectionReason\", \"passwordChangedAt\", \"createdAt\"]));",
+											"pm.collectionVariables.set('tripTeacherId', result.id);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/users",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"users"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{adminToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"firstName\": \"Journey\",\n  \"lastName\": \"Teacher {{tripRun}}\",\n  \"email\": \"{{tripTeacherEmail}}\",\n  \"phone\": \"{{tripTeacherPhone}}\",\n  \"password\": \"{{tripPassword}}\",\n  \"roles\": [\n    \"TEACHER\"\n  ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "3. Admin sets the subject and the grade",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"about\", \"yearsOfExperience\", \"takingNewStudents\", \"grades\", \"subjects\"]));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/users/{{tripTeacherId}}/teaching",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"users",
+										"{{tripTeacherId}}",
+										"teaching"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{adminToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"subjects\": [\n    \"MATH\"\n  ],\n  \"grades\": [\n    \"PREP_3\"\n  ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "4. Admin approves the teacher",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"firstName\", \"lastName\", \"fullName\", \"email\", \"emailVerified\", \"phone\", \"phoneVerified\", \"hasPassword\", \"invited\", \"status\", \"roles\", \"permissions\", \"relation\", \"grade\", \"subjects\", \"teachingPlaces\", \"managedCenterId\", \"reviewRequestedAt\", \"rejectionReason\", \"passwordChangedAt\", \"createdAt\"]));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/users/{{tripTeacherId}}/status",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"users",
+										"{{tripTeacherId}}",
+										"status"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{adminToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"status\": \"ACTIVE\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "5. Teacher signs in to the teacher app",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"user\", \"tokens\"]));",
+											"pm.collectionVariables.set('tripTeacherToken', result.tokens ? result.tokens.accessToken : result.accessToken);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/auth/login/mobile",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"login",
+										"mobile"
+									]
+								},
+								"auth": {
+									"type": "noauth"
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"identifier\": \"{{tripTeacherPhone}}\",\n  \"password\": \"{{tripPassword}}\",\n  \"role\": \"TEACHER\",\n  \"device\": {\n    \"name\": \"Postman phone\",\n    \"platform\": \"ANDROID\",\n    \"osVersion\": \"16\",\n    \"appVersion\": \"1.0.0\"\n  }\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "6. Teacher takes new students",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"about\", \"yearsOfExperience\", \"takingNewStudents\", \"grades\", \"subjects\"]));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/profile",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"profile"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"about\": \"I explain maths step by step.\",\n  \"yearsOfExperience\": 7,\n  \"takingNewStudents\": true\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "7. Teacher saves the home, its location and the prices",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"places\", \"prices\"]));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/places-and-prices",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"places-and-prices"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"places\": [{ \"place\": \"TEACHER_HOME\", \"address\": \"8 El Nasr Road, Cairo\", \"lat\": {{tripTeacherLat}}, \"lng\": {{tripTeacherLng}} }],\n  \"prices\": [{ \"grade\": \"PREP_3\", \"place\": \"TEACHER_HOME\", \"oneSession\": 150, \"severalSessions\": 120, \"term\": 100, \"fullYear\": 90 }]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "8. Teacher adds a season",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"center\", \"startDate\", \"endDate\", \"status\", \"groupCount\", \"studentCount\"]));",
+											"pm.collectionVariables.set('tripSeasonId', result.id);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/seasons",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"seasons"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"startDate\": \"{{tripToday}}\",\n  \"endDate\": \"{{tripSeasonEnd}}\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "9. Teacher adds a slot",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer is a list', () => pm.expect(result).to.be.an('array'));",
+											"if (result.length) pm.test('The answer has all its fields', () => pm.expect(result[0]).to.include.all.keys([\"id\", \"day\", \"date\", \"startTime\", \"minutes\", \"group\"]));",
+											"pm.collectionVariables.set('tripSlotId', result[0].id);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/seasons/{{tripSeasonId}}/slots",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"seasons",
+										"{{tripSeasonId}}",
+										"slots"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"slots\": [\n    {\n      \"day\": \"{{tripDay}}\",\n      \"startTime\": \"23:30\",\n      \"minutes\": 30\n    }\n  ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "10. Teacher adds a group with it",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"seasonId\", \"teacher\", \"name\", \"grade\", \"place\", \"center\", \"seats\", \"studentCount\", \"slots\", \"price\"]));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/seasons/{{tripSeasonId}}/groups",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"seasons",
+										"{{tripSeasonId}}",
+										"groups"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name\": \"Journey group\",\n  \"grade\": \"PREP_3\",\n  \"place\": \"TEACHER_HOME\",\n  \"seats\": 5,\n  \"slotIds\": [\n    \"{{tripSlotId}}\"\n  ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "11. Admin adds a parent",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"firstName\", \"lastName\", \"fullName\", \"email\", \"emailVerified\", \"phone\", \"phoneVerified\", \"hasPassword\", \"invited\", \"status\", \"roles\", \"permissions\", \"relation\", \"grade\", \"subjects\", \"teachingPlaces\", \"managedCenterId\", \"reviewRequestedAt\", \"rejectionReason\", \"passwordChangedAt\", \"createdAt\"]));",
+											"pm.collectionVariables.set('tripParentId', result.id);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/users",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"users"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{adminToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"firstName\": \"Journey\",\n  \"lastName\": \"Parent {{tripRun}}\",\n  \"email\": \"{{tripParentEmail}}\",\n  \"phone\": \"{{tripParentPhone}}\",\n  \"password\": \"{{tripPassword}}\",\n  \"roles\": [\n    \"USER\"\n  ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "12. Parent signs in to the parent app",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"user\", \"tokens\"]));",
+											"pm.collectionVariables.set('tripParentToken', result.tokens ? result.tokens.accessToken : result.accessToken);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/auth/login/mobile",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"auth",
+										"login",
+										"mobile"
+									]
+								},
+								"auth": {
+									"type": "noauth"
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"identifier\": \"{{tripParentPhone}}\",\n  \"password\": \"{{tripPassword}}\",\n  \"role\": \"USER\",\n  \"device\": {\n    \"name\": \"Postman phone\",\n    \"platform\": \"ANDROID\",\n    \"osVersion\": \"16\",\n    \"appVersion\": \"1.0.0\"\n  }\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "13. Parent adds a child",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"firstName\", \"lastName\", \"grade\", \"schoolType\", \"school\"]));",
+											"pm.collectionVariables.set('tripChildId', result.id);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/children",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"children"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"firstName\": \"Omar\",\n  \"lastName\": \"Journey\",\n  \"grade\": \"PREP_3\",\n  \"schoolType\": \"ARABIC\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "B. The parent finds a teacher and asks for a place",
+					"description": "",
+					"item": [
+						{
+							"name": "1. Find maths teachers nearby",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"items\", \"page\", \"size\", \"totalItems\", \"totalPages\"]));",
+											"pm.test(\"The teacher is found\", () => pm.expect(result.items.find((it) => it.id === pm.collectionVariables.get('tripTeacherId')) !== undefined).to.be.true);",
+											"pm.test(\"Not more than 3 km away\", () => pm.expect(result.items.find((it) => it.id === pm.collectionVariables.get('tripTeacherId')).places[0].distanceKm <= 3).to.be.true);",
+											"pm.test(\"With the price of one lesson\", () => pm.expect(result.items.find((it) => it.id === pm.collectionVariables.get('tripTeacherId')).places[0].price === 150).to.be.true);",
+											"pm.test(\"The home is only shown roughly\", () => pm.expect(result.items.find((it) => it.id === pm.collectionVariables.get('tripTeacherId')).places[0].approximate).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/teachers?childId={{tripChildId}}&lat={{tripLat}}&lng={{tripLng}}&subject=MATH&distanceKm=3&size=100",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"teachers"
+									],
+									"query": [
+										{
+											"key": "childId",
+											"value": "{{tripChildId}}"
+										},
+										{
+											"key": "lat",
+											"value": "{{tripLat}}"
+										},
+										{
+											"key": "lng",
+											"value": "{{tripLng}}"
+										},
+										{
+											"key": "subject",
+											"value": "MATH"
+										},
+										{
+											"key": "distanceKm",
+											"value": "3"
+										},
+										{
+											"key": "size",
+											"value": "100"
+										}
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "2. Open the teacher",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"fullName\", \"photoId\", \"about\", \"yearsOfExperience\", \"subjects\", \"grades\", \"idChecked\", \"degreeChecked\", \"takingNewStudents\", \"places\", \"times\"]));",
+											"pm.test(\"Takes new students\", () => pm.expect(result.takingNewStudents).to.be.true);",
+											"pm.test(\"The address is not shown yet\", () => pm.expect(result.places[0].address === null).to.be.true);",
+											"pm.test(\"Has a free time\", () => pm.expect(result.times.some((it) => it.free)).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/teachers/{{tripTeacherId}}?childId={{tripChildId}}&lat={{tripLat}}&lng={{tripLng}}",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"teachers",
+										"{{tripTeacherId}}"
+									],
+									"query": [
+										{
+											"key": "childId",
+											"value": "{{tripChildId}}"
+										},
+										{
+											"key": "lat",
+											"value": "{{tripLat}}"
+										},
+										{
+											"key": "lng",
+											"value": "{{tripLng}}"
+										}
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "3. See the groups and prices",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"teacher\", \"takingNewStudents\", \"groups\", \"freeSlots\", \"prices\", \"payWith\"]));",
+											"pm.test(\"A group with 5 seats\", () => pm.expect(result.groups.length === 1 && result.groups[0].seatsLeft === 5).to.be.true);",
+											"pm.test(\"Cash is possible\", () => pm.expect(result.payWith.includes('CASH')).to.be.true);",
+											"pm.collectionVariables.set('tripGroupId', result.groups[0].id);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/bookings/options/{{tripTeacherId}}?childId={{tripChildId}}",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"bookings",
+										"options",
+										"{{tripTeacherId}}"
+									],
+									"query": [
+										{
+											"key": "childId",
+											"value": "{{tripChildId}}"
+										}
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "4. See what it costs",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"sessions\", \"price\", \"total\", \"payments\"]));",
+											"pm.test(\"One lesson for 150 EGP\", () => pm.expect(result.sessions === 1 && result.total === 150).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/bookings/quote",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"bookings",
+										"quote"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"teacherId\": \"{{tripTeacherId}}\",\n  \"childId\": \"{{tripChildId}}\",\n  \"groupId\": \"{{tripGroupId}}\",\n  \"length\": \"ONE_SESSION\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "5. Ask for a place",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"booking\", \"payments\", \"refunds\", \"unusedSessions\"]));",
+											"pm.test(\"Waits for the teacher\", () => pm.expect(result.booking.status === 'WAITING').to.be.true);",
+											"pm.test(\"Nothing to pay yet\", () => pm.expect(result.payments.length === 0).to.be.true);",
+											"pm.collectionVariables.set('tripBookingId', result.booking.id);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/bookings",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"bookings"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"teacherId\": \"{{tripTeacherId}}\",\n  \"childId\": \"{{tripChildId}}\",\n  \"groupId\": \"{{tripGroupId}}\",\n  \"length\": \"ONE_SESSION\",\n  \"note\": \"A little shy at first.\",\n  \"payWith\": \"CASH\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "C. The teacher accepts and gets the money",
+					"description": "",
+					"item": [
+						{
+							"name": "1. Requests that wait for the teacher",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"items\", \"page\", \"size\", \"totalItems\", \"totalPages\"]));",
+											"pm.test(\"The one of this parent\", () => pm.expect(result.items.length === 1 && result.items[0].id === pm.collectionVariables.get('tripBookingId')).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/bookings?status=WAITING",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"bookings"
+									],
+									"query": [
+										{
+											"key": "status",
+											"value": "WAITING"
+										}
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "2. Open the request",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"booking\", \"payments\", \"refunds\", \"unusedSessions\"]));",
+											"pm.test(\"With the note of the parent\", () => pm.expect(result.booking.note === 'A little shy at first.').to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/bookings/{{tripBookingId}}",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"bookings",
+										"{{tripBookingId}}"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "3. The lesson of today, still without students",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer is a list', () => pm.expect(result).to.be.an('array'));",
+											"if (result.length) pm.test('The answer has all its fields', () => pm.expect(result[0]).to.include.all.keys([\"group\", \"grade\", \"place\", \"center\", \"startTime\", \"minutes\", \"studentCount\", \"session\"]));",
+											"pm.test(\"Not started\", () => pm.expect(result.length === 1 && result[0].studentCount === 0 && result[0].session === null).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/sessions/today",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"sessions",
+										"today"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "4. Accept it",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"booking\", \"payments\", \"refunds\", \"unusedSessions\"]));",
+											"pm.test(\"Accepted\", () => pm.expect(result.booking.status === 'ACCEPTED').to.be.true);",
+											"pm.test(\"One payment of 150 EGP\", () => pm.expect(result.payments.length === 1 && result.payments[0].amount === 150).to.be.true);",
+											"pm.collectionVariables.set('tripPaymentId', result.payments[0].id);",
+											"pm.collectionVariables.set('tripFirstDate', result.booking.firstDate);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/bookings/{{tripBookingId}}/accept",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"bookings",
+										"{{tripBookingId}}",
+										"accept"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "5. The parent sees that it is accepted",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"booking\", \"payments\", \"refunds\", \"unusedSessions\"]));",
+											"pm.test(\"Accepted\", () => pm.expect(result.booking.status === 'ACCEPTED').to.be.true);",
+											"pm.test(\"The address only comes with the first payment\", () => pm.expect(result.booking.address === null).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/bookings/{{tripBookingId}}",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"bookings",
+										"{{tripBookingId}}"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "6. The child is in the group",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer is a list', () => pm.expect(result).to.be.an('array'));",
+											"if (result.length) pm.test('The answer has all its fields', () => pm.expect(result[0]).to.include.all.keys([\"teacher\", \"season\", \"group\", \"paysFor\", \"paidInCash\", \"pricePerSession\"]));",
+											"pm.test(\"One group\", () => pm.expect(result.length === 1).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/children/{{tripChildId}}/study-groups",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"children",
+										"{{tripChildId}}",
+										"study-groups"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "7. The teacher got the cash",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"booking\", \"payments\", \"refunds\", \"unusedSessions\"]));",
+											"pm.test(\"Confirmed\", () => pm.expect(result.booking.status === 'CONFIRMED').to.be.true);",
+											"pm.test(\"Nothing left to pay\", () => pm.expect(result.booking.paid === 150 && result.booking.notPaid === 0).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/payments/{{tripPaymentId}}/paid",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"payments",
+										"{{tripPaymentId}}",
+										"paid"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "8. The parent sees the address now",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"booking\", \"payments\", \"refunds\", \"unusedSessions\"]));",
+											"pm.test(\"Confirmed\", () => pm.expect(result.booking.status === 'CONFIRMED').to.be.true);",
+											"pm.test(\"With the address\", () => pm.expect(result.booking.address === '8 El Nasr Road, Cairo').to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/bookings/{{tripBookingId}}",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"bookings",
+										"{{tripBookingId}}"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "D. The lesson, from start to end",
+					"description": "",
+					"item": [
+						{
+							"name": "1. Lessons of today",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer is a list', () => pm.expect(result).to.be.an('array'));",
+											"if (result.length) pm.test('The answer has all its fields', () => pm.expect(result[0]).to.include.all.keys([\"group\", \"grade\", \"place\", \"center\", \"startTime\", \"minutes\", \"studentCount\", \"session\"]));",
+											"pm.test(\"The student is expected\", () => pm.expect(result.length === 1 && result[0].studentCount === 1).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/sessions/today",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"sessions",
+										"today"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "2. Start the session",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"session\", \"students\"]));",
+											"pm.test(\"It runs\", () => pm.expect(result.session.status === 'RUNNING').to.be.true);",
+											"pm.test(\"With the child\", () => pm.expect(result.students.length === 1 && result.students[0].id === pm.collectionVariables.get('tripChildId')).to.be.true);",
+											"pm.collectionVariables.set('tripSessionId', result.session.id);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/groups/{{tripGroupId}}/sessions",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"groups",
+										"{{tripGroupId}}",
+										"sessions"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"startTime\": \"23:30\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "3. It cannot end without attendance",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+											"const body = pm.response.json();",
+											"pm.test('Error code is ATTENDANCE_MISSING', () => pm.expect(body.code).to.be.oneOf([\"ATTENDANCE_MISSING\"]));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/sessions/{{tripSessionId}}/end",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"sessions",
+										"{{tripSessionId}}",
+										"end"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "4. Take the attendance",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"session\", \"students\"]));",
+											"pm.test(\"One is present\", () => pm.expect(result.session.presentCount === 1).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/sessions/{{tripSessionId}}/attendance",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"sessions",
+										"{{tripSessionId}}",
+										"attendance"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"students\": [\n    {\n      \"kind\": \"CHILD\",\n      \"id\": \"{{tripChildId}}\",\n      \"attendance\": \"PRESENT\"\n    }\n  ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "5. Marks of a quiz",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"session\", \"students\"]));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/sessions/{{tripSessionId}}/quiz",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"sessions",
+										"{{tripSessionId}}",
+										"quiz"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"title\": \"Short quiz\",\n  \"students\": [\n    {\n      \"kind\": \"CHILD\",\n      \"id\": \"{{tripChildId}}\",\n      \"mark\": 9\n    }\n  ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "6. Behavior",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"session\", \"students\"]));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/sessions/{{tripSessionId}}/behavior",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"sessions",
+										"{{tripSessionId}}",
+										"behavior"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"students\": [\n    {\n      \"kind\": \"CHILD\",\n      \"id\": \"{{tripChildId}}\",\n      \"behavior\": \"GREAT\"\n    }\n  ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "7. Send the report to the parent",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"session\", \"students\"]));",
+											"pm.test(\"It was sent\", () => pm.expect(result.session.reportSentAt !== null).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/sessions/{{tripSessionId}}/report",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"sessions",
+										"{{tripSessionId}}",
+										"report"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"topic\": \"Fractions\",\n  \"homework\": \"Page 12\",\n  \"homeworkDue\": \"{{tripNextWeek}}\",\n  \"notes\": [\n    {\n      \"kind\": \"CHILD\",\n      \"id\": \"{{tripChildId}}\",\n      \"note\": \"Asked good questions\"\n    }\n  ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "8. End the session",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"session\", \"students\"]));",
+											"pm.test(\"It has ended\", () => pm.expect(result.session.status === 'ENDED' && result.session.endedAt !== null).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/sessions/{{tripSessionId}}/end",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"sessions",
+										"{{tripSessionId}}",
+										"end"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "E. What everyone sees after it",
+					"description": "",
+					"item": [
+						{
+							"name": "1. The booking is finished",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"booking\", \"payments\", \"refunds\", \"unusedSessions\"]));",
+											"pm.test(\"Its only lesson was held (accepted after 23:30, it is next week)\", () => pm.expect(result.booking.status === (pm.collectionVariables.get('tripFirstDate') !== pm.collectionVariables.get('tripToday') ? 'CONFIRMED' : 'FINISHED')).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/bookings/{{tripBookingId}}",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"bookings",
+										"{{tripBookingId}}"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "2. The parent reads the report",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"presentCount\", \"lateCount\", \"absentCount\", \"quizAverage\", \"greatCount\", \"goodCount\", \"needsCareCount\", \"sessions\"]));",
+											"pm.test(\"Present once\", () => pm.expect(result.presentCount === 1).to.be.true);",
+											"pm.test(\"With homework, mark and note\", () => pm.expect(result.sessions.items[0].homework === 'Page 12' && result.sessions.items[0].mark === 9 && result.sessions.items[0].parentNote === 'Asked good questions').to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/children/{{tripChildId}}/attendance?teacherId={{tripTeacherId}}",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"children",
+										"{{tripChildId}}",
+										"attendance"
+									],
+									"query": [
+										{
+											"key": "teacherId",
+											"value": "{{tripTeacherId}}"
+										}
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "3. What the parent paid",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"received\", \"notPaid\", \"upcoming\", \"toRefund\", \"refunded\"]));",
+											"pm.test(\"150 EGP\", () => pm.expect(result.received === 150 && result.notPaid === 0).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/payments/totals",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"payments",
+										"totals"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripParentToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "4. What the teacher earned",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"received\", \"notPaid\", \"upcoming\", \"toRefund\", \"refunded\"]));",
+											"pm.test(\"150 EGP\", () => pm.expect(result.received === 150).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/payments/totals",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"payments",
+										"totals"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "5. The session is in the history of the teacher",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"items\", \"page\", \"size\", \"totalItems\", \"totalPages\"]));",
+											"pm.test(\"One\", () => pm.expect(result.totalItems === 1).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/me/teacher/sessions?groupId={{tripGroupId}}&status=ENDED",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"me",
+										"teacher",
+										"sessions"
+									],
+									"query": [
+										{
+											"key": "groupId",
+											"value": "{{tripGroupId}}"
+										},
+										{
+											"key": "status",
+											"value": "ENDED"
+										}
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{tripTeacherToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "6. Admin sees the booking",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+											"const body = pm.response.json();",
+											"const result = body.data;",
+											"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"booking\", \"payments\", \"refunds\", \"unusedSessions\"]));",
+											"pm.test(\"Paid\", () => pm.expect(result.booking.paid === 150).to.be.true);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "en"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/bookings/{{tripBookingId}}",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"bookings",
+										"{{tripBookingId}}"
+									]
+								},
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{adminToken}}",
+											"type": "string"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "16 Access and input checks",
 			"description": "For each endpoint: not signed in, without the permission, an id that is not one, an unknown id, and bad input. Nothing is changed.",
 			"item": [
 				{
@@ -94373,7 +96790,7 @@
 			]
 		},
 		{
-			"name": "16 Delete and restore",
+			"name": "17 Delete and restore",
 			"description": "Runs last. It deletes what the run made, as far as the backend allows it. The accounts stay, but are suspended.",
 			"item": [
 				{
@@ -95899,6 +98316,130 @@
 								"api",
 								"users",
 								"{{parentId}}",
+								"status"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{adminToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"SUSPENDED\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Suspend tripTeacher",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"firstName\", \"lastName\", \"fullName\", \"email\", \"emailVerified\", \"phone\", \"phoneVerified\", \"hasPassword\", \"invited\", \"status\", \"roles\", \"permissions\", \"relation\", \"grade\", \"subjects\", \"teachingPlaces\", \"managedCenterId\", \"reviewRequestedAt\", \"rejectionReason\", \"passwordChangedAt\", \"createdAt\"]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/users/{{tripTeacherId}}/status",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"{{tripTeacherId}}",
+								"status"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{adminToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"SUSPENDED\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Suspend tripParent",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+									"const body = pm.response.json();",
+									"const result = body.data;",
+									"pm.test('The answer has all its fields', () => pm.expect(result).to.include.all.keys([\"id\", \"firstName\", \"lastName\", \"fullName\", \"email\", \"emailVerified\", \"phone\", \"phoneVerified\", \"hasPassword\", \"invited\", \"status\", \"roles\", \"permissions\", \"relation\", \"grade\", \"subjects\", \"teachingPlaces\", \"managedCenterId\", \"reviewRequestedAt\", \"rejectionReason\", \"passwordChangedAt\", \"createdAt\"]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Accept-Language",
+								"value": "en"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/users/{{tripParentId}}/status",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"{{tripParentId}}",
 								"status"
 							]
 						},
