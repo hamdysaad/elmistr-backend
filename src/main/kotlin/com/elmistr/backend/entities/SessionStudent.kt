@@ -3,6 +3,7 @@ package com.elmistr.backend.entities
 import com.elmistr.backend.enums.Attendance
 import com.elmistr.backend.enums.Behavior
 import com.elmistr.backend.enums.BookingLength
+import com.elmistr.backend.enums.HomeworkStatus
 import com.elmistr.backend.enums.StudentKind
 import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
@@ -44,6 +45,15 @@ class SessionStudent(
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	var behavior: Behavior? = null
+
+	var behaviorNote: String? = null
+
+	/** Of the homework they had for this session. */
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	var homeworkStatus: HomeworkStatus? = null
+
+	var homeworkNote: String? = null
 
 	/** A part of the report, only for the parent of this student. */
 	var parentNote: String? = null

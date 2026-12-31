@@ -21,6 +21,7 @@ import com.elmistr.backend.repositories.TeachingGroupRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.AttendanceRequest
 import com.elmistr.backend.requests.BehaviorRequest
+import com.elmistr.backend.requests.HomeworkRequest
 import com.elmistr.backend.requests.QuizRequest
 import com.elmistr.backend.requests.ReportRequest
 import com.elmistr.backend.requests.StartSessionRequest
@@ -133,7 +134,7 @@ class GroupSessionService(
 		return sessions.saveAndFlush(session).toDetails()
 	}
 
-	/** The same goes for the three below: they can be corrected after the session has ended, until the season ends. */
+	/** The same goes for the four below: they can be corrected after the session has ended, until the season ends. */
 	fun takeAttendance(teacherId: UUID, id: UUID, request: AttendanceRequest) = change(teacherId, id) { session ->
 		for (sent in request.students) {
 			val student = session.student(sent.kind, sent.id)
@@ -148,7 +149,19 @@ class GroupSessionService(
 	}
 
 	fun noteBehavior(teacherId: UUID, id: UUID, request: BehaviorRequest) = change(teacherId, id) { session ->
-		for (sent in request.students) session.student(sent.kind, sent.id).behavior = sent.behavior
+		for (sent in request.students) {
+			val student = session.student(sent.kind, sent.id)
+			student.behavior = sent.behavior
+			student.behaviorNote = sent.note.orNullIfBlank()
+		}
+	}
+
+	fun checkHomework(teacherId: UUID, id: UUID, request: HomeworkRequest) = change(teacherId, id) { session ->
+		for (sent in request.students) {
+			val student = session.student(sent.kind, sent.id)
+			student.homeworkStatus = sent.status
+			student.homeworkNote = sent.note.orNullIfBlank()
+		}
 	}
 
 	/** From then on the parents see it, and any later correction. */
@@ -234,7 +247,8 @@ class GroupSessionService(
 				StudentSessionResponse(
 					session.requireId(), group.season.requireId(), group.teacher.toTeacherOption(), GroupOption(group.requireId(), group.name),
 					session.sessionDate, minuteOfDay(session.startMinute), session.minutes, session.status(), it.attendance, it.note.takeIf { withNotes },
-					it.mark.takeIf { report }, it.behavior.takeIf { report }, session.topic, session.homework, session.homeworkDue, it.parentNote.takeIf { report },
+					it.mark.takeIf { report }, it.behavior.takeIf { report }, it.behaviorNote.takeIf { report }, session.topic, session.homework, session.homeworkDue,
+					it.homeworkStatus.takeIf { report }, it.homeworkNote.takeIf { report }, it.parentNote.takeIf { report },
 					session.reportSentAt,
 				)
 			}.toResponse(),

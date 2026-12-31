@@ -239,6 +239,19 @@ class GroupSessionTests {
 		assertTrue(save("quiz", "mark", ziad to null).expect(200).body!!["students"][2]["mark"].isNull)
 		save("behavior", "behavior", omar to "GREAT", nour to "NEEDS_CARE", ziad to "GOOD").expect(200)
 		assertEquals(listOf("1", "0", "1"), save("behavior", "behavior", ziad to null).expect(200).body!!["session"].text("greatCount", "goodCount", "needsCareCount"))
+		fun homework(child: Child, status: String?, note: String?) =
+			teacher.call("PUT", "sessions/$id/homework", mapOf("students" to listOf(mapOf("kind" to "CHILD", "id" to child.id, "status" to status, "note" to note))))
+		fun behaved(child: Child, behavior: String, note: String?) =
+			teacher.call("PUT", "sessions/$id/behavior", mapOf("students" to listOf(mapOf("kind" to "CHILD", "id" to child.id, "behavior" to behavior, "note" to note))))
+		homework(nour, "MISSING", " ").expect(200)
+		val checked = homework(omar, "NOT_DONE", " Forgot the book ").expect(200).body!!["students"].values().associateBy { it["id"].uuid() }
+		assertEquals(listOf("NOT_DONE", "Forgot the book"), checked.getValue(omar.id).text("homeworkStatus", "homeworkNote"))
+		assertEquals("MISSING", checked.getValue(nour.id)["homeworkStatus"].asString())
+		assertTrue(checked.getValue(nour.id)["homeworkNote"].isNull && checked.getValue(ziad.id)["homeworkStatus"].isNull)
+		homework(omar, "SOMETIMES", null).expect(400, "VALIDATION_FAILED")
+		homework(omar, "DONE", "x".repeat(501)).expect(400, "VALIDATION_FAILED")
+		behaved(omar, "GREAT", "x".repeat(501)).expect(400, "VALIDATION_FAILED")
+		assertEquals("Helped others", behaved(omar, "GREAT", "Helped others").expect(200).body!!["students"].values().single { it["id"].uuid() == omar.id }["behaviorNote"].asString())
 		teacher.mark(id, omar to "PRESENT", nour to "LATE", ziad to "ABSENT").expect(200)
 		teacher.end(id).expect(200)
 
@@ -246,7 +259,7 @@ class GroupSessionTests {
 		val before = seen(omar)
 		assertEquals(listOf("1", "0"), before.text("presentCount", "greatCount"))
 		assertTrue(before["quizAverage"].isNull)
-		assertTrue(listOf("mark", "behavior", "topic", "homework", "parentNote", "reportSentAt").all { before["sessions"]["items"][0][it].isNull })
+		assertTrue(listOf("mark", "behavior", "behaviorNote", "homeworkStatus", "homeworkNote", "topic", "homework", "parentNote", "reportSentAt").all { before["sessions"]["items"][0][it].isNull })
 
 		val report = mapOf("topic" to "Similar triangles", "homework" to "Page 42", "homeworkDue" to "${today.plusDays(4)}")
 		save("report", "note", extra = report - "topic", list = "notes").expect(400, "VALIDATION_FAILED")
@@ -258,6 +271,7 @@ class GroupSessionTests {
 			listOf("8", "GREAT", "Similar triangles", "Page 42", "${today.plusDays(4)}", "Solved both proofs"),
 			after["sessions"]["items"][0].text("mark", "behavior", "topic", "homework", "homeworkDue", "parentNote"),
 		)
+		assertEquals(listOf("Helped others", "NOT_DONE", "Forgot the book"), after["sessions"]["items"][0].text("behaviorNote", "homeworkStatus", "homeworkNote"))
 		assertTrue(seen(nour)["sessions"]["items"][0]["parentNote"].isNull)
 		// A correction shows at once, and the report keeps its time.
 		save("quiz", "mark", omar to 9).expect(200)
@@ -265,7 +279,7 @@ class GroupSessionTests {
 		assertEquals(sent, save("report", "note", extra = report, list = "notes").expect(200).body!!["session"]["reportSentAt"].asString())
 		val other = Teacher()
 		assertEquals(0, api.call("GET", "/api/me/children/${omar.id}/attendance?teacherId=${other.me.id}", token = omar.parent.token).expect(200).body!!["sessions"]["totalItems"].asInt())
-		for (what in listOf("quiz", "behavior")) other.call("PUT", "sessions/$id/$what", mapOf("students" to listOf(mapOf("kind" to "CHILD", "id" to omar.id)))).expect(404, "SESSION_NOT_FOUND")
+		for (what in listOf("quiz", "behavior", "homework")) other.call("PUT", "sessions/$id/$what", mapOf("students" to listOf(mapOf("kind" to "CHILD", "id" to omar.id)))).expect(404, "SESSION_NOT_FOUND")
 		other.call("PUT", "sessions/$id/report", report).expect(404, "SESSION_NOT_FOUND")
 
 		// The numbers of the group, its students and the season. A running session does not count.

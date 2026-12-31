@@ -13,6 +13,7 @@ Not built in the app yet, so when it calls what is a suggestion. Work out what i
 | Save attendance (8.3) | [`PUT /api/me/teacher/sessions/{id}/attendance`](#attendance-save) |
 | Save quiz marks (8.4) | [`PUT /api/me/teacher/sessions/{id}/quiz`](#quiz-save) |
 | Save behavior (8.5) | [`PUT /api/me/teacher/sessions/{id}/behavior`](#behavior-save) |
+| Save who did the homework | [`PUT /api/me/teacher/sessions/{id}/homework`](#homework-save) |
 | End session (8.2) | [`POST /api/me/teacher/sessions/{id}/end`](#sess-end) |
 | Finish and send reports (8.7). End the session first if it is still running | [`POST /api/me/teacher/sessions/{id}/end`](#sess-end)<br>[`PUT /api/me/teacher/sessions/{id}/report`](#report-save) |
 | Correct something (8.8, 8.9): the same calls again | [`PUT /api/me/teacher/sessions/{id}/attendance`](#attendance-save)<br>[`PUT /api/me/teacher/sessions/{id}/quiz`](#quiz-save)<br>[`PUT /api/me/teacher/sessions/{id}/behavior`](#behavior-save)<br>[`PUT /api/me/teacher/sessions/{id}/report`](#report-save) |
@@ -568,6 +569,35 @@ For example, status 404:
 }
 ```
 
+<a id="homework-save"></a>
+
+### Save who did the homework
+
+`PUT /api/me/teacher/sessions/{id}/homework`
+
+Needs `MY_SESSIONS_UPDATE`. Of the homework that the students had for this session. The new homework is in the report. Can be corrected like the attendance. Students left out are not changed. The answer and errors are those of [behavior](#behavior-save).
+
+Body: `students`, each with
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | `USER` \| `CHILD` | yes |  |
+| `id` | id | yes | of the user or child |
+| `status` | `DONE` \| `MISSING` \| `NOT_DONE` | no | null removes it |
+| `note` | text | no | up to 500 characters. The parent sees it with the report. Leaving it out removes it |
+
+```http
+PUT /api/me/teacher/sessions/01a2c88e-273e-74e9-a190-decd525bd612/homework
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{
+  "students": [
+    { "kind": "CHILD", "id": "01a2c88e-1f37-7c5e-9d2a-0f4b8f1f6a11", "status": "NOT_DONE", "note": "Forgot the book" }
+  ]
+}
+```
+
 <a id="behavior-save"></a>
 
 ### Save the behavior in a session
@@ -595,6 +625,7 @@ Body:
 | `kind` | `USER` \| `CHILD` | yes |  |
 | `id` | UUID | yes |  |
 | `behavior` | `GREAT` \| `GOOD` \| `NEEDS_CARE` | no | null removes it |
+| `note` | text | no | up to 500 characters. The parent sees it with the report. Leaving it out removes it |
 
 ```http
 PUT /api/me/teacher/sessions/01a2c88e-273e-74e9-a190-decd525bd612/behavior

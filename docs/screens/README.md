@@ -28,7 +28,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [Reset code](teacher/10-reset-code.md) | 2.4 | `POST /api/auth/verify-reset-code`<br>`GET /api/auth/codes/channels`<br>`POST /api/auth/forgot-password` |
 | [New password](teacher/11-new-password.md) | 2.5, 2.6 | `POST /api/auth/reset-password` |
 | [Today](teacher/12-today.md) | 9.1 | `GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}`<br>`GET /api/me` |
-| [Inside a session](teacher/13-inside-a-session.md) | 8.2 to 8.9 | `GET /api/me/teacher/sessions/today`<br>`GET /api/me/teacher/sessions/{id}`<br>`POST /api/me/teacher/groups/{id}/sessions`<br>`PUT /api/me/teacher/sessions/{id}/attendance`<br>`PUT /api/me/teacher/sessions/{id}/quiz`<br>`PUT /api/me/teacher/sessions/{id}/behavior`<br>`POST /api/me/teacher/sessions/{id}/end`<br>`PUT /api/me/teacher/sessions/{id}/report`<br>`DELETE /api/me/teacher/sessions/{id}` |
+| [Inside a session](teacher/13-inside-a-session.md) | 8.2 to 8.9 | `GET /api/me/teacher/sessions/today`<br>`GET /api/me/teacher/sessions/{id}`<br>`POST /api/me/teacher/groups/{id}/sessions`<br>`PUT /api/me/teacher/sessions/{id}/attendance`<br>`PUT /api/me/teacher/sessions/{id}/quiz`<br>`PUT /api/me/teacher/sessions/{id}/behavior`<br>`PUT /api/me/teacher/sessions/{id}/homework`<br>`POST /api/me/teacher/sessions/{id}/end`<br>`PUT /api/me/teacher/sessions/{id}/report`<br>`DELETE /api/me/teacher/sessions/{id}` |
 | [Requests](teacher/14-requests.md) | 3.2, 3.5, 3.13 to 3.15 | `GET /api/me/teacher/bookings`<br>`GET /api/me/teacher/bookings/{id}` |
 | [My week](teacher/15-my-week.md) | 9.2 | `GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}` |
 | [Groups](teacher/16-groups.md) | 6.1 | `GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}`<br>`GET /api/grades/options` |
@@ -111,11 +111,11 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | 5 | On the day, starts a session in the group | `POST /api/me/teacher/groups/{id}/sessions` |
 | 6 | Takes attendance inside the session | `PUT /api/me/teacher/sessions/{id}/attendance` |
 | 7 | Notes quiz marks out of 10 | `PUT /api/me/teacher/sessions/{id}/quiz` |
-| 8 | Notes behavior | `PUT /api/me/teacher/sessions/{id}/behavior` |
+| 8 | Notes behavior and who did the homework | `PUT /api/me/teacher/sessions/{id}/behavior`<br>`PUT /api/me/teacher/sessions/{id}/homework` |
 | 9 | Ends the session | `POST /api/me/teacher/sessions/{id}/end` |
 | 10 | Sends the report to the parents | `PUT /api/me/teacher/sessions/{id}/report` |
 
-Steps 6 to 8 can be in any order. Ending needs the attendance of every student. After the end, attendance, marks, behavior and the report can still be corrected until the season ends. Parents pay for bookings in cash, which the teacher marks, or online, which is marked by itself.
+Steps 6 to 8 can be in any order. Ending needs the attendance of every student. After the end, attendance, marks, behavior, homework and the report can still be corrected until the season ends. Parents pay for bookings in cash, which the teacher marks, or online, which is marked by itself.
 
 > **Added on 31 December 2026.** [My plan](teacher/44-my-plan.md): how many students a teacher can have in their own groups, and what happens after a plan has ended. Groups of centers are never counted. The limits are switched off until an admin turns them on, and the new `PLAN_...` errors do not come before that.
 >
@@ -124,6 +124,10 @@ Steps 6 to 8 can be in any order. Ending needs the attendance of every student. 
 > **Also added on 31 December 2026.** [Buying a plan](teacher/52-pay-for-a-plan.md#plan-buy) in Google Play or the App Store, with [receipts](teacher/52-pay-for-a-plan.md#plan-payments).
 >
 > **Also added on 31 December 2026.** [How parents pay](teacher/50-how-parents-pay-me.md): in cash, online or both. Bookings have `payWith` and `payBy`, and payments have `online`. A student whose parent chose online is in the group after accepting, but leaves it by itself (`NOT_PAID`) when nothing is paid by `payBy`: 48 hours, and never after the first lesson starts.
+
+> **Also changed on 31 December 2026.** One phone number or email can have two accounts: one of a teacher and one of a user, each with its own password. So the apps send their `role`, `TEACHER` or `USER`, with `POST /api/auth/codes` for `LOGIN`, `POST /api/auth/login-with-code`, `POST /api/auth/forgot-password` and `POST /api/auth/verify-reset-code` and `POST /api/auth/social`, like they already do with `POST /api/auth/login/mobile`. Without it, the account of the teacher comes first.
+
+> **Also added on 31 December 2026.** Notes on each student in a session: [behavior](teacher/13-inside-a-session.md#behavior-save) takes a `note`, and [homework](teacher/13-inside-a-session.md#homework-save) a `status` and a `note`. Answers have them as `behaviorNote`, `homeworkStatus` and `homeworkNote`. Parents see them with the report. The `note` of the attendance stays for the teacher only, and `parentNote` is the one in the report.
 
 > **Changed on 30 December 2026.** What was called a session is now a season: `/api/me/teacher/sessions` became `/api/me/teacher/seasons`, `session` and `sessionId` in answers became `season` and `seasonId`, and the error codes changed the same way. The old paths now mean lessons. A group is now created with `slotIds` instead of `slots`. The teacher app as built still uses the old names and does not work with this version until it is changed.
 

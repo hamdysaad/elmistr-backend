@@ -3,6 +3,7 @@ package com.elmistr.backend.controllers
 import com.elmistr.backend.enums.SessionStatus
 import com.elmistr.backend.requests.AttendanceRequest
 import com.elmistr.backend.requests.BehaviorRequest
+import com.elmistr.backend.requests.HomeworkRequest
 import com.elmistr.backend.requests.QuizRequest
 import com.elmistr.backend.requests.ReportRequest
 import com.elmistr.backend.requests.StartSessionRequest
@@ -100,7 +101,7 @@ class SessionController(private val sessions: GroupSessionService) : BaseControl
 
 	@Operation(
 		summary = "Save the behavior in a session",
-		description = "Can be corrected like the attendance. Students left out are not changed, and a null `behavior` removes it.",
+		description = "Can be corrected like the attendance. Students left out are not changed, and a null `behavior` removes it. The `note` is for the parent, who sees it with the report.",
 	)
 	@PutMapping("/sessions/{id}/behavior")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
@@ -108,8 +109,18 @@ class SessionController(private val sessions: GroupSessionService) : BaseControl
 		ok(sessions.noteBehavior(jwt.userId, id, request))
 
 	@Operation(
+		summary = "Save who did the homework",
+		description = "Of the homework that the students had for this session. The new homework is in the report. Can be corrected like the attendance. Students left out " +
+			"are not changed, and a null `status` removes it. The `note` is for the parent, who sees both with the report.",
+	)
+	@PutMapping("/sessions/{id}/homework")
+	@PreAuthorize("hasAuthority('MY_SESSIONS_UPDATE')")
+	fun checkHomework(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: HomeworkRequest): BaseResponse<SessionDetailsResponse> =
+		ok(sessions.checkHomework(jwt.userId, id, request))
+
+	@Operation(
 		summary = "Send the report of a session to the parents",
-		description = "From then on each parent sees the topic, the homework, and the mark, behavior and note of their own child. Sending it again corrects it. " +
+		description = "From then on each parent sees the topic, the homework, and the mark, behavior, homework status and notes of their own child. Sending it again corrects it. " +
 			"It does not end the session, and no message is sent to the phone yet.",
 	)
 	@PutMapping("/sessions/{id}/report")

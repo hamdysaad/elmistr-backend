@@ -5,6 +5,7 @@ import com.elmistr.backend.entities.SessionStudent
 import com.elmistr.backend.enums.Attendance
 import com.elmistr.backend.enums.Behavior
 import com.elmistr.backend.enums.BookingLength
+import com.elmistr.backend.enums.HomeworkStatus
 import com.elmistr.backend.enums.SessionStatus
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeachingPlace
@@ -64,6 +65,10 @@ data class SessionStudentResponse(
 	@field:Schema(description = "Of the quiz, 0 to 10")
 	val mark: Int?,
 	val behavior: Behavior?,
+	val behaviorNote: String?,
+	@field:Schema(description = "Of the homework they had for this session")
+	val homeworkStatus: HomeworkStatus?,
+	val homeworkNote: String?,
 	@field:Schema(description = "The note to the parent in the report")
 	val parentNote: String?,
 	val paysFor: BookingLength,
@@ -116,9 +121,13 @@ data class StudentSessionResponse(
 	@field:Schema(description = "For students and parents, this and the fields below are null until the report is sent. 0 to 10")
 	val mark: Int?,
 	val behavior: Behavior?,
+	val behaviorNote: String?,
 	val topic: String?,
 	val homework: String?,
 	val homeworkDue: LocalDate?,
+	@field:Schema(description = "Of the homework they had for this session")
+	val homeworkStatus: HomeworkStatus?,
+	val homeworkNote: String?,
 	@field:Schema(description = "The teacher's note about this student")
 	val parentNote: String?,
 	val reportSentAt: Instant?,
@@ -143,4 +152,4 @@ fun GroupSession.toResponse(): SessionResponse {
 
 fun GroupSession.toDetails() = SessionDetailsResponse(toResponse(), students.sortedBy { it.fullName }.map { it.toResponse() })
 
-fun SessionStudent.toResponse() = SessionStudentResponse(kind, studentId, fullName, attendance, note, mark, behavior, parentNote, paysFor, pricePerSession)
+fun SessionStudent.toResponse() = SessionStudentResponse(kind, studentId, fullName, attendance, note, mark, behavior, behaviorNote, homeworkStatus, homeworkNote, parentNote, paysFor, pricePerSession)

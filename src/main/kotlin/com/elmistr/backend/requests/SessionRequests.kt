@@ -2,6 +2,7 @@ package com.elmistr.backend.requests
 
 import com.elmistr.backend.enums.Attendance
 import com.elmistr.backend.enums.Behavior
+import com.elmistr.backend.enums.HomeworkStatus
 import com.elmistr.backend.enums.StudentKind
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
@@ -57,7 +58,30 @@ data class BehaviorRequest(
 )
 
 /** A null [behavior] removes it. */
-data class StudentBehaviorRequest(val kind: StudentKind, val id: UUID, val behavior: Behavior?)
+data class StudentBehaviorRequest(
+	val kind: StudentKind,
+	val id: UUID,
+	val behavior: Behavior?,
+	/** The parent sees it with the report. Leaving it out removes it. */
+	@field:Size(max = 500, message = "{validation.max}")
+	val note: String? = null,
+)
+
+/** Students left out are not changed. */
+data class HomeworkRequest(
+	@field:Valid @field:Size(min = 1, max = 500, message = "{validation.invalid}")
+	val students: List<StudentHomeworkRequest>,
+)
+
+data class StudentHomeworkRequest(
+	val kind: StudentKind,
+	val id: UUID,
+	/** Of the homework they had for this session. Null removes it. */
+	val status: HomeworkStatus?,
+	/** The parent sees it with the report. Leaving it out removes it. */
+	@field:Size(max = 500, message = "{validation.max}")
+	val note: String? = null,
+)
 
 /** Replaces the topic and homework. */
 data class ReportRequest(
