@@ -23,6 +23,15 @@ the previous one is put back.
 | nginx sites | `/etc/nginx/sites-available/elmistr-http`, `elmistr-https` |
 | Daily database backups, kept 14 days | `/var/backups/elmistr` (same server, so not safe against losing it) |
 
+## Deploy by hand
+
+To deploy `dev` again without a push, choose **Deploy dev** in the run menu of IntelliJ, or run `deploy/deploy-dev.sh`.
+It deploys what is on GitHub, not your local changes. It needs the GitHub login of the repository's owner once:
+
+```sh
+env -u GITHUB_TOKEN -u GH_TOKEN gh auth login --hostname github.com --web
+```
+
 ## Everyday commands
 
 As the server's admin user:
