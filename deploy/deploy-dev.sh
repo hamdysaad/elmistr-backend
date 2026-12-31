@@ -16,7 +16,8 @@ fi
 # Goes before a GITHUB_TOKEN of another account.
 export GH_TOKEN=$token
 
-git fetch -q origin dev
+# Only for the lines below, so a bad connection must not hold up the deploy.
+perl -e 'alarm 20; exec @ARGV' git fetch -q origin dev || echo "Note: could not fetch dev, so the next line may be out of date."
 echo "Deploying: $(git log -1 --format='%h %s' origin/dev)"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || echo "Note: your uncommitted changes are not deployed."
 git merge-base --is-ancestor HEAD origin/dev || echo "Note: $(git branch --show-current) has commits that are not in dev on GitHub. They are not deployed."
@@ -28,15 +29,23 @@ gh workflow run deploy.yml -R "$repo" --ref dev
 run=$before
 for _ in $(seq 20); do
   sleep 3
-  run=$(latest)
+  run=$(latest || echo "$before")
   [ "$run" = "$before" ] || break
 done
 [ "$run" != "$before" ] || { echo "The deploy was started, but it is not in the list yet: https://github.com/$repo/actions"; exit 1; }
 
 echo "https://github.com/$repo/actions/runs/$run"
-if gh run watch "$run" -R "$repo" --exit-status --interval 10; then
-  echo "Deployed. The dev server is up."
-else
-  echo "The deploy did not succeed. See the link above."
-  exit 1
-fi
+# The watch also ends when the connection drops, so only the result on GitHub counts.
+result=
+for _ in $(seq 60); do
+  gh run watch "$run" -R "$repo" --interval 10 || true
+  result=$(gh run view "$run" -R "$repo" --json conclusion -q .conclusion || true)
+  [ -z "$result" ] || break
+  sleep 5
+done
+
+case $result in
+  success) echo "Deployed. The dev server is up." ;;
+  "") echo "Could not reach GitHub to see the result. See the link above."; exit 1 ;;
+  *) echo "The deploy did not succeed ($result). See the link above."; exit 1 ;;
+esac
