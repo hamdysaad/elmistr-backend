@@ -20,6 +20,9 @@ Everyone's code can be the same there, so only a copy without real people may go
 .venv/bin/python import_to_dev.py --apply  # makes a backup on the server, and saves
 ```
 
+With `--real` it takes the data of the real people instead. That is refused unless only listed addresses can open the server: see `deploy/allow-me.sh`.
+With `--take-logins`, accounts that are there lose a phone or email that is also in the old app. Without it, the import stops.
+
 What is on the server stays. It cannot run twice, because the same phone numbers would be there already.
 
 ## Run it step by step

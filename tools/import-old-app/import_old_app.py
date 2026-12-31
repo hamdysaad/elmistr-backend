@@ -364,12 +364,25 @@ class Importer:
         self.people[person["id"]] = self.by_phone[phone] = person
         return person
 
+    def take_from_others(self, login, column, values):
+        """Accounts that were there before lose a phone or email that is also in the old app, but keep everything else."""
+        with self.new_db.cursor() as sql:
+            sql.execute(f"select id from users where {login} in %s", (values,))
+            for (user_id,) in sql.fetchall():
+                sql.execute(f"update users set {column} = null, {column}_verified = false where id = %s", (user_id,))
+                self.problem("account that was there", user_id, f"lost its {column}, because the account from the old app has it now")
+                sql.execute("select 1 from users u join user_roles h on h.user_id = u.id join roles r on r.id = h.role_id where u.id = %s and u.phone is null and u.email is null and r.name not in ('TEACHER', 'USER')", (user_id,))
+                if sql.fetchone():
+                    raise Stop(f"An admin or center account would lose its only {column}. Give it another one first.")
+
     def write_accounts(self):
         for column, wanted in (("teacher_phone", self.teacher_phones), ("user_phone", self.by_phone), 
                                *((f"{role.lower()}_email", {p["email"] for p in self.people.values() if role in p["roles"]}) for role in ("TEACHER", "USER"))):
             taken = [r[column] for r in self.query(f"select {column} from users where {column} is not null") if r[column] in wanted]
-            column = column.split("_")[-1]
-            if taken:
+            login, column = column, column.split("_")[-1]
+            if taken and self.args.take_logins:
+                self.take_from_others(login, column, taken)
+            elif taken:
                 raise Stop(f"{len(taken)} accounts of the new database have a {column} that is also in the old one. Import into a database without them, or change them first:\n  " + "\n  ".join(sorted(taken)[:20]))
         for p in self.people.values():
             self.add("users", id=p["id"], first_name=p["first"], last_name=p["last"], email=p["email"], email_verified=p["email_verified"], phone=p["phone"],
@@ -707,6 +720,7 @@ def main():
     options.add_argument("--year-starts", type=month_and_day, default=(8, 1), metavar="MM-DD", help="the first day of a season (default 08-01)")
     options.add_argument("--old-timezone", default="UTC", help="the time zone of the server that ran the old app (default UTC, as on Heroku)")
     options.add_argument("--seats", type=int, default=30, help="the seats of a current group with fewer students (default 30)")
+    options.add_argument("--take-logins", action="store_true", help="accounts that are there lose a phone or email that is also in the old app (default: stop)")
     options.add_argument("--report", default="import-report.csv", help="where to write what was changed or left out")
     args = options.parse_args()
     try:
