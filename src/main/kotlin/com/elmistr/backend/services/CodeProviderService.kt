@@ -60,13 +60,7 @@ class CodeProviderService(
 
 	fun update(id: UUID, request: UpdateCodeProviderRequest): CodeProviderResponse = inTransaction {
 		val provider = find(id)
-		val fields = provider.type.fields.map { it.name }
-		val secrets = provider.type.fields.filter { it.secret }.map { it.name }
-		// Without the settings that an older version had.
-		val before = (settings.visible(provider) + settings.secrets(provider).orEmpty()).filterKeys { it in fields }
-		val (visible, secret) = check(provider.type, before + request.settings.filterNot { (name, value) -> name in secrets && value.isBlank() })
-		provider.settings = settings.write(visible)
-		provider.secrets = settings.writeSecrets(secret)
+		settings.change(provider, request.settings)
 		// It was about the old settings.
 		provider.lastFailedAt = null
 		provider.lastError = null
@@ -122,28 +116,8 @@ class CodeProviderService(
 		provider.lastSentAt, provider.lastFailedAt, provider.lastError,
 	)
 
-	/** Returns the visible settings and the secrets. */
-	private fun check(type: OtpProvider, values: Map<String, String>): Pair<Map<String, String>, Map<String, String>> {
-		val given = values.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
-		val errors = mutableMapOf<String, String>()
-		(given.keys - type.fields.map { it.name }.toSet()).forEach { errors["settings.$it"] = "validation.invalid" }
-		for (field in type.fields) {
-			val value = given[field.name]
-			if (value == null) {
-				if (field.required) errors["settings.${field.name}"] = "validation.required"
-			} else if (value.length > MAX_LENGTH || value.any { it.isISOControl() } || field.format?.matches(value) == false) {
-				errors["settings.${field.name}"] = "validation.invalid"
-			}
-		}
-		if (type == OtpProvider.SMTP && given["port"]?.toIntOrNull()?.let { it in 1..65535 } == false) errors["settings.port"] = "validation.invalid"
-		if (errors.isNotEmpty()) throw InvalidFieldsException(errors)
-		val secret = type.fields.filter { it.secret }.map { it.name }.toSet()
-		return given.filterKeys { it !in secret } to given.filterKeys { it in secret }
-	}
-
 	private companion object {
 		const val TEST_CODE = "123456"
-		const val MAX_LENGTH = 1000
 		val EMAIL = Regex("[^@\\s<>,;]+@[^@\\s<>,;]+\\.[^@\\s<>,;]+")
 	}
 }

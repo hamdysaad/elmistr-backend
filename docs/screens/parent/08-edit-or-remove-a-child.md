@@ -251,6 +251,7 @@ Status 200: `data` is null.
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `CHILD_NOT_FOUND` | no such child of this user | Child not found |
+| 409 | `STUDENT_HAS_BOOKING` | a booking is running: cancel it, or ask the teacher to end it | This student has a booking. Use its payments, or end it first |
 
 For example, status 404:
 

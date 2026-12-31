@@ -1,8 +1,10 @@
 package com.elmistr.backend.services
 
 import com.elmistr.backend.entities.Child
+import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.exceptions.NotFoundException
+import com.elmistr.backend.repositories.BookingRepository
 import com.elmistr.backend.repositories.ChildRepository
 import com.elmistr.backend.repositories.GroupStudentRepository
 import com.elmistr.backend.repositories.UserRepository
@@ -31,6 +33,7 @@ class ChildService(
 	private val users: UserRepository,
 	private val gradeService: GradeService,
 	private val seats: GroupStudentRepository,
+	private val bookings: BookingRepository,
 ) :
 	CrudService<Child, ChildFilter, CreateChildRequest, UpdateChildRequest, ChildResponse>(children, ErrorCode.CHILD_NOT_FOUND) {
 
@@ -64,6 +67,7 @@ class ChildService(
 	/** Also takes the child out of their groups. Locked first, so nobody can add them to something at this moment. */
 	fun remove(userId: UUID, id: UUID) {
 		val child = children.findLockedByIdAndUserId(id, userId).orNotFound(ErrorCode.CHILD_NOT_FOUND)
+		if (bookings.existsRunning(id, null)) throw ConflictException(ErrorCode.STUDENT_HAS_BOOKING)
 		// Loaded first, so the logs of these teachers and centers show that the child has left.
 		child.teachers.size
 		child.studyCenters.size

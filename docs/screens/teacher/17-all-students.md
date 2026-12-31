@@ -181,6 +181,7 @@ Status 200: `data` is a [page](#page) of [SeasonStudentResponse](#seasonstudentr
 |---|---|---|---|
 | 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
 | 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 

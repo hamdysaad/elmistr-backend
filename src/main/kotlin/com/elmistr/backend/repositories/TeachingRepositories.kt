@@ -52,6 +52,10 @@ interface TeachingGroupRepository : JpaRepository<TeachingGroup, UUID>, JpaSpeci
 	@Query("select g from TeachingGroup g where g.teacher.id = :teacherId and g.season.endDate >= :start and g.season.startDate <= :end")
 	fun findOfTeacherBetween(teacherId: UUID, start: LocalDate, end: LocalDate): List<TeachingGroup>
 
+	/** Only in the teacher's own seasons that have not ended. */
+	@Query("select g from TeachingGroup g where g.season.teacherId = :teacherId and g.season.endDate >= :today order by g.season.startDate, g.name, g.id")
+	fun findOwnOpen(teacherId: UUID, today: LocalDate): List<TeachingGroup>
+
 	@Query("select distinct g.teacher.id from TeachingGroup g where g.season.id = :seasonId")
 	fun findTeacherIds(seasonId: UUID): List<UUID>
 

@@ -260,6 +260,7 @@ Status 200: `data` is [SeasonDetailsResponse](#seasondetailsresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 
@@ -614,6 +615,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `GROUP_NOT_FOUND` | no such group of this teacher | Group not found |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 
@@ -699,6 +701,7 @@ Status 200: `data` is a [page](#page) of [SeasonStudentResponse](#seasonstudentr
 |---|---|---|---|
 | 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
 | 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 
@@ -865,6 +868,10 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
 | 409 | `STUDENT_OTHER_GRADE` | they study in another grade | A group can only have students of its own grade |
 | 409 | `SEASON_OF_CENTER` | a center made it, so only the center can change it | This season belongs to the center, so only the center can change it and its groups |
 | 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+| 409 | `PLAN_FULL` | more students than the plan allows; the text names the next plan and its price | The Free plan is full: it is for up to 20 students. The next plan is Start, for 149 EGP a month or 1,190 EGP a season |
+| 409 | `PLAN_CHOOSE_GROUPS` | the plan ended and the teacher has not chosen which groups to keep | There are more students than the plan allows. First choose which groups to keep |
+| 409 | `PLAN_GROUP_LOCKED` | not one of the groups that they kept | You did not keep this group, so it can only be changed with a bigger plan |
+| 409 | `BOOKING_OTHER_PRICE` | a student with a booking would move to a group with another grade, place or number of lessons a week | This student has a booking, so they can only move to a group with the same grade and place that meets as often |
 
 For example, status 404:
 

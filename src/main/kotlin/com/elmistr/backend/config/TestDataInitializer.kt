@@ -61,6 +61,18 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import javax.imageio.ImageIO
+import com.elmistr.backend.enums.DeclineReason
+import com.elmistr.backend.enums.PlanCode
+import com.elmistr.backend.enums.PlanPeriod
+import com.elmistr.backend.repositories.BookingRepository
+import com.elmistr.backend.repositories.PaymentRepository
+import com.elmistr.backend.requests.AssignBookingRequest
+import com.elmistr.backend.requests.BookingRequest
+import com.elmistr.backend.requests.DeclineBookingRequest
+import com.elmistr.backend.requests.GivePlanRequest
+import com.elmistr.backend.responses.BookingDetailsResponse
+import com.elmistr.backend.services.BookingService
+import com.elmistr.backend.services.PlanService
 import com.elmistr.backend.enums.CenterMediaKind
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.exceptions.ApiException
@@ -111,6 +123,10 @@ class TestDataInitializer(
 	private val sessionRepository: GroupSessionRepository,
 	private val centerSeasons: CenterSeasonService,
 	private val slotService: SlotService,
+	private val bookings: BookingService,
+	private val bookingRepository: BookingRepository,
+	private val paymentRepository: PaymentRepository,
+	private val plans: PlanService,
 	private val transaction: TransactionTemplate,
 ) : ApplicationRunner {
 	private val log = LoggerFactory.getLogger(javaClass)
@@ -137,6 +153,10 @@ class TestDataInitializer(
 		if (sessionRepository.count() == 0L) {
 			transaction.executeWithoutResult { heldSessions() }
 			log.info("Created the test sessions with attendance")
+		}
+		if (bookingRepository.count() == 0L) {
+			bookings()
+			log.info("Created the test bookings, payments and plans")
 		}
 	}
 
@@ -349,6 +369,57 @@ class TestDataInitializer(
 					sessionRepository.save(session)
 				}
 			}
+		}
+	}
+
+	/** One of each kind that an admin can see: requests, payments that are paid, due and late, a refund, and plans of teachers. */
+	private fun bookings() {
+		fun teacherId(number: Int) = transaction.execute { activeTeacher(number) }
+		fun childId(mailbox: String, name: String) = users.findByEmail("$mailbox@example.com")?.let { findChild(it, name) }?.requireId()
+		fun groupId(teacherId: UUID, name: String) = transaction.execute { groupRepository.findOwnOpen(teacherId, Season.today()).find { it.name == name }?.requireId() }
+
+		fun assigned(teacher: Int, group: String, mailbox: String, child: String, length: BookingLength, after: (UUID, BookingDetailsResponse) -> Unit) = attempt("a booking of $child") {
+			val teacherId = teacherId(teacher) ?: return@attempt
+			val id = childId(mailbox, child) ?: return@attempt
+			val sessions = if (length == BookingLength.SEVERAL_SESSIONS) 8 else null
+			after(teacherId, bookings.assign(teacherId, groupId(teacherId, group) ?: return@attempt, StudentKind.CHILD, id, AssignBookingRequest(length, sessions)))
+		}
+		val payFirst = { teacherId: UUID, made: BookingDetailsResponse -> bookings.markPaid(teacherId, made.payments.first().id); Unit }
+		assigned(1, "Prep 3 A", "parent1", "Ziad", BookingLength.TERM, payFirst)
+		assigned(2, "سادسة ابتدائي", "parent2", "يوسف", BookingLength.TERM, payFirst)
+		assigned(2, "خامسة ابتدائي", "parent1", "Malak", BookingLength.SEVERAL_SESSIONS) { _, _ -> }
+		assigned(3, "Secondary 3 English", "parent3", "Adam", BookingLength.FULL_YEAR) { _, made ->
+			val payment = paymentRepository.findById(made.payments.first().id).orElseThrow()
+			payment.dueDate = Season.today().minusDays(3)
+			paymentRepository.save(payment)
+		}
+
+		fun asked(teacher: Int, group: String, mailbox: String, child: String, length: BookingLength, note: String?, after: (UUID, UUID) -> Unit) = attempt("a request for $child") {
+			val teacherId = teacherId(teacher) ?: return@attempt
+			val parentId = users.findByEmail("$mailbox@example.com")?.requireId() ?: return@attempt
+			val request = BookingRequest(teacherId, childId(mailbox, child) ?: return@attempt, groupId(teacherId, group) ?: return@attempt, null, null, length, null, note)
+			after(teacherId, bookings.request(parentId, request).booking.id)
+		}
+		// Longer than a real request, so there is something to look at for a while.
+		val wait = { _: UUID, id: UUID ->
+			val booking = bookingRepository.findById(id).orElseThrow()
+			booking.answerBy = Season.startOf(Season.today().plusDays(60))
+			bookingRepository.save(booking)
+			Unit
+		}
+		asked(9, "Secondary 1 Maths", "parent2", "سلمى", BookingLength.TERM, "She needs help with algebra.", wait)
+		asked(1, "Prep 1 A", "parent2", "حمزة", BookingLength.ONE_SESSION, null, wait)
+		asked(1, "Prep 2 B", "parent4", "Lina", BookingLength.TERM, null) { teacherId, id ->
+			bookings.decline(teacherId, id, DeclineBookingRequest(DeclineReason.FULL, "The group is full this month.", null))
+		}
+		asked(2, "رابعة ابتدائي", "parent4", "Fares", BookingLength.TERM, null) { teacherId, id ->
+			payFirst(teacherId, bookings.accept(teacherId, id, null))
+			bookings.end(teacherId, id)
+		}
+
+		for ((teacher, plan) in listOf(1 to GivePlanRequest(PlanCode.PLUS, PlanPeriod.SEASON), 2 to GivePlanRequest(PlanCode.START, PlanPeriod.MONTH))) {
+			val id = teacherId(teacher) ?: continue
+			if (plans.details(id).history.isEmpty()) attempt("the plan of teacher $teacher") { plans.give(id, plan) }
 		}
 	}
 

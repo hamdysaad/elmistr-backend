@@ -1,6 +1,5 @@
 package com.elmistr.backend.entities
 
-import com.elmistr.backend.enums.OtpChannel
 import com.elmistr.backend.enums.OtpProvider
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -19,13 +18,13 @@ class CodeProvider(
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(nullable = false, updatable = false)
 	var type: OtpProvider,
-	/** JSON, without the secrets. */
 	@Column(nullable = false)
-	var settings: String,
-	/** Encrypted JSON, see `ProviderSettings`. */
+	override var settings: String,
 	@Column(nullable = false)
-	var secrets: String,
-) : AuditedEntity() {
+	override var secrets: String,
+) : AuditedEntity(), ProviderAccount {
+	override val fields get() = type.fields
+
 	@Column(nullable = false)
 	var active: Boolean = false
 
@@ -37,19 +36,4 @@ class CodeProvider(
 	var lastFailedAt: Instant? = null
 	/** What went wrong at [lastFailedAt]. */
 	var lastError: String? = null
-}
-
-/** Whether a channel is used, and its place in the order in which they are tried. */
-@Entity
-@Table(name = "code_channels")
-class CodeChannelOrder(
-	@Enumerated(EnumType.STRING)
-	@JdbcTypeCode(SqlTypes.VARCHAR)
-	@Column(nullable = false, updatable = false)
-	var channel: OtpChannel,
-	@Column(nullable = false)
-	var sortOrder: Int,
-) : BaseEntity() {
-	@Column(nullable = false)
-	var active: Boolean = true
 }

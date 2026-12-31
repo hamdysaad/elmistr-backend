@@ -1,5 +1,6 @@
 package com.elmistr.backend.entities
 
+import com.elmistr.backend.enums.BookingLength
 import com.elmistr.backend.enums.TeachingPlace
 import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
@@ -27,4 +28,11 @@ class TeacherPrice(
 	var term: Int,
 	@Column(nullable = false)
 	var fullYear: Int,
-) : AuditedEntity()
+) : AuditedEntity() {
+	fun of(length: BookingLength) = when (length) {
+		BookingLength.ONE_SESSION -> oneSession
+		BookingLength.SEVERAL_SESSIONS -> severalSessions
+		BookingLength.TERM -> term
+		BookingLength.FULL_YEAR -> fullYear
+	}
+}

@@ -2,7 +2,7 @@
 
 Teacher app, design screen 6.3, 6.4, 8.1, 14.2, 14.3. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-Read only when its season is `SAVED`. `progress` has the attendance of the group and `studentProgress` that of each student. The app works out the planned sessions from the `slots`. The list of sessions is not built in the app yet. The unpaid amount has no endpoint yet.
+Read only when its season is `SAVED`. `progress` has the attendance of the group and `studentProgress` that of each student. The app works out the planned sessions from the `slots`. The list of sessions is not built in the app yet. The unpaid amount is `notPaid` in the totals of [Earnings](48-earnings.md).
 
 ## Calls
 
@@ -221,6 +221,7 @@ Status 200: `data` is [SeasonDetailsResponse](#seasondetailsresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 
@@ -400,6 +401,7 @@ Status 200: `data` is [GroupDetailsResponse](#groupdetailsresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `GROUP_NOT_FOUND` | no such group of this teacher | Group not found |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 
@@ -629,6 +631,7 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 

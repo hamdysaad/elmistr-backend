@@ -61,6 +61,21 @@ interface SessionStudentRepository : JpaRepository<SessionStudent, UUID> {
 	)
 	fun countResultsOfStudent(studentId: UUID, teacherId: UUID?, centerId: UUID?, sentOnly: Boolean): List<ResultCount>
 
+	/** Of the ended sessions with a teacher in a season, from the first. Those without attendance are left out. */
+	@Query(
+		"""
+		select s.session.sessionDate as date, s.attendance as attendance from SessionStudent s where s.session.endedAt is not null and s.attendance is not null
+		and s.session.teachingGroup.teacher.id = :teacherId and s.session.teachingGroup.season.id = :seasonId
+		and (s.childId = :studentId or s.userId = :studentId) order by s.session.sessionDate, s.id
+		""",
+	)
+	fun findHeld(teacherId: UUID, seasonId: UUID, studentId: UUID): List<HeldSession>
+
+	interface HeldSession {
+		val date: LocalDate
+		val attendance: Attendance
+	}
+
 	interface ResultCount {
 		val behavior: Behavior?
 		val total: Long

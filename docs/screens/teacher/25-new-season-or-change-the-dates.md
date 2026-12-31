@@ -289,6 +289,7 @@ Status 200: `data` is [SeasonDetailsResponse](#seasondetailsresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 

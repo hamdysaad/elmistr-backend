@@ -1,8 +1,13 @@
 package com.elmistr.backend.services
 
+import com.elmistr.backend.entities.Booking
+import com.elmistr.backend.enums.BookingStatus
+import com.elmistr.backend.repositories.BookingRepository
+import java.time.Instant
 import com.elmistr.backend.common.Identifiers
 import com.elmistr.backend.entities.Child
 import com.elmistr.backend.entities.GroupStudent
+import com.elmistr.backend.entities.Season
 import com.elmistr.backend.entities.Student
 import com.elmistr.backend.entities.TeachingGroup
 import com.elmistr.backend.entities.User
@@ -41,6 +46,9 @@ class GroupStudentService(
 	private val memberships: MembershipService,
 	private val userService: UserService,
 	private val invitations: InvitationSender,
+	private val plans: PlanService,
+	private val payments: PaymentService,
+	private val bookings: BookingRepository,
 	transaction: TransactionTemplate,
 	@param:Qualifier("applicationTaskExecutor") private val executor: TaskExecutor,
 ) : TransactionalService(transaction) {
@@ -53,11 +61,12 @@ class GroupStudentService(
 	/** [find] is for those who are not in it yet, and refuses anyone who may not be added. The teacher must be locked. */
 	fun replace(group: TeachingGroup, request: GroupStudentsRequest, find: (StudentReference) -> Student): GroupDetailsResponse {
 		val wanted = request.students.toSet()
-		group.students.removeIf { seat -> wanted.none { seat.isFor(it.kind, it.id) } }
-		for (student in wanted) if (group.students.none { it.isFor(student.kind, student.id) }) {
-			take(group, find(student))
+		plans.adding(group) {
+			group.students.filter { seat -> wanted.none { seat.isFor(it.kind, it.id) } }.forEach { leave(group, it) }
+			val added = wanted.filter { student -> group.students.none { it.isFor(student.kind, student.id) } }
+			added.forEach { take(group, find(it)) }
+			if (added.isNotEmpty()) requireSeats(group)
 		}
-		requireSeats(group)
 		groups.flush()
 		return groupService.details(group)
 	}
@@ -84,10 +93,11 @@ class GroupStudentService(
 			val student = findOrCreate(parent, group, request)
 			val (kind, id) = if (student is Child) StudentKind.CHILD to student.requireId() else StudentKind.USER to parent.requireId()
 			memberships.addTeacher(teacherId, kind, id, teacherId)
-			val seat = group.students.find { it.isFor(kind, id) } ?: take(group, student)
-			requireSeats(group)
-			seat.paysFor = request.paysFor
-			seat.paidInCash = request.paidInCash ?: false
+			val seat = plans.adding(group) {
+				(group.students.find { it.isFor(kind, id) } ?: take(group, student)).also { requireSeats(group) }
+			}
+			payments.requireNoBooking(group, id)
+			seat.pay(request.paysFor, request.paidInCash ?: false, Season.today())
 			groups.flush()
 			val price = groupService.priceOf(group)
 			NewStudentResponse(seat.toResponse(price), invitations.canInvite, group.toResponse(price))
@@ -103,8 +113,8 @@ class GroupStudentService(
 
 	fun update(group: TeachingGroup, kind: StudentKind, id: UUID, request: UpdateGroupStudentRequest): GroupStudentResponse {
 		val seat = group.students.find { it.isFor(kind, id) }.orNotFound(ErrorCode.NOT_YOUR_STUDENT)
-		request.paysFor?.let { seat.paysFor = it }
-		request.paidInCash?.let { seat.paidInCash = it }
+		payments.requireNoBooking(group, id)
+		seat.pay(request.paysFor ?: seat.paysFor, request.paidInCash ?: seat.paidInCash, Season.today())
 		return seat.toResponse(groupService.priceOf(group))
 	}
 
@@ -112,8 +122,27 @@ class GroupStudentService(
 	fun remove(teacherId: UUID, groupId: UUID, kind: StudentKind, id: UUID) {
 		inTransaction {
 			val group = groupService.findOpen(teacherId, groupId)
-			if (!group.students.removeIf { it.isFor(kind, id) }) throw NotFoundException(ErrorCode.NOT_YOUR_STUDENT)
+			leave(group, group.students.find { it.isFor(kind, id) }.orNotFound(ErrorCode.NOT_YOUR_STUDENT))
 		}
+	}
+
+	/** For a booking, whose [Booking.status] must already be past waiting. The teacher must be locked. */
+	fun join(group: TeachingGroup, booking: Booking) {
+		val student: Student = booking.childId?.let { children.findSharedById(it).orNotFound(ErrorCode.CHILD_NOT_FOUND) } ?: booking.user
+		memberships.addTeacher(group.teacher.requireId(), booking.kind, booking.studentId, group.teacher.requireId())
+		plans.adding(group) {
+			if (group.students.none { it.isFor(booking.kind, booking.studentId) }) {
+				take(group, student)
+				requireSeats(group)
+			}
+		}
+		groups.flush()
+	}
+
+	/** Also closes the booking of the student. */
+	fun leave(group: TeachingGroup, seat: GroupStudent, status: BookingStatus = BookingStatus.ENDED) {
+		payments.studentLeft(group, seat.studentId, status)
+		group.students.remove(seat)
 	}
 
 	private fun findOwn(teacherId: UUID, kind: StudentKind, id: UUID): Student {
@@ -133,8 +162,11 @@ class GroupStudentService(
 		if (!groupService.fits(seat.studentGrade, group.grade)) throw ConflictException(ErrorCode.STUDENT_OTHER_GRADE)
 		for (other in group.season.groupsOf(group.teacher.requireId())) if (other !== group) {
 			val left = other.students.find { it.isFor(seat.kind, seat.studentId) } ?: continue
+			plans.requireUnlocked(other)
+			payments.studentMoves(other, group, seat.studentId)
 			seat.paysFor = left.paysFor
 			seat.paidInCash = left.paidInCash
+			seat.paidUntil = left.paidUntil
 			other.students.remove(left)
 		}
 		group.students += seat
@@ -142,6 +174,7 @@ class GroupStudentService(
 	}
 
 	private fun requireSeats(group: TeachingGroup) {
-		if (group.students.size > group.seats) throw ConflictException(ErrorCode.GROUP_FULL)
+		// A seat that is offered to a parent is kept until they answer.
+		if (group.students.size + bookings.countOffers(group.requireId(), Instant.now()) > group.seats) throw ConflictException(ErrorCode.GROUP_FULL)
 	}
 }

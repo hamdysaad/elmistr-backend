@@ -99,6 +99,7 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 

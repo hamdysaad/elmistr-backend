@@ -29,12 +29,12 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [New password](teacher/11-new-password.md) | 2.5, 2.6 | `POST /api/auth/reset-password` |
 | [Today](teacher/12-today.md) | 9.1 | `GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}`<br>`GET /api/me` |
 | [Inside a session](teacher/13-inside-a-session.md) | 8.2 to 8.9 | `GET /api/me/teacher/sessions/today`<br>`GET /api/me/teacher/sessions/{id}`<br>`POST /api/me/teacher/groups/{id}/sessions`<br>`PUT /api/me/teacher/sessions/{id}/attendance`<br>`PUT /api/me/teacher/sessions/{id}/quiz`<br>`PUT /api/me/teacher/sessions/{id}/behavior`<br>`POST /api/me/teacher/sessions/{id}/end`<br>`PUT /api/me/teacher/sessions/{id}/report`<br>`DELETE /api/me/teacher/sessions/{id}` |
-| [Requests](teacher/14-requests.md) | 3.2 | None |
+| [Requests](teacher/14-requests.md) | 3.2, 3.5, 3.13 to 3.15 | `GET /api/me/teacher/bookings`<br>`GET /api/me/teacher/bookings/{id}` |
 | [My week](teacher/15-my-week.md) | 9.2 | `GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}` |
 | [Groups](teacher/16-groups.md) | 6.1 | `GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}`<br>`GET /api/grades/options` |
 | [All students](teacher/17-all-students.md) | 6.2 | `GET /api/me/teacher/seasons`<br>`GET /api/grades/options`<br>`GET /api/me/teacher/seasons/{id}/students` |
 | [Group](teacher/18-group.md) | 6.3, 6.4, 8.1, 14.2, 14.3 | `GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}`<br>`GET /api/grades/options`<br>`GET /api/me/teacher/groups/{id}`<br>`GET /api/me/teacher/sessions`<br>`GET /api/me/teacher/sessions/{id}` |
-| [Student in a group](teacher/19-student-in-a-group.md) | 6.7 | `GET /api/me/teacher/groups/{id}`<br>`PATCH /api/me/teacher/groups/{id}/students/{kind}/{studentId}`<br>`DELETE /api/me/teacher/groups/{id}/students/{kind}/{studentId}`<br>`GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}`<br>`GET /api/me/teacher/students/{studentId}/attendance` |
+| [Student in a group](teacher/19-student-in-a-group.md) | 6.7 | `GET /api/me/teacher/groups/{id}`<br>`PATCH /api/me/teacher/groups/{id}/students/{kind}/{studentId}`<br>`DELETE /api/me/teacher/groups/{id}/students/{kind}/{studentId}`<br>`GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}`<br>`GET /api/me/teacher/payments`<br>`POST /api/me/teacher/groups/{groupId}/students/{kind}/{studentId}/booking`<br>`GET /api/me/teacher/students/{studentId}/attendance` |
 | [Move a student](teacher/20-move-a-student.md) | 7.1, 7.2 | `GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}`<br>`GET /api/me/teacher/groups/{id}`<br>`PUT /api/me/teacher/groups/{id}/students`<br>`DELETE /api/me/teacher/groups/{id}/students/{kind}/{studentId}` |
 | [New student](teacher/21-new-student.md) | 6.5, 6.6, 12.14 to 12.16 | `POST /api/me/teacher/groups/{id}/students`<br>`GET /api/me/teacher/seasons`<br>`GET /api/me/teacher/seasons/{id}` |
 | [Seasons](teacher/22-seasons.md) | 12.1, 12.18 | `GET /api/me/teacher/seasons` |
@@ -59,6 +59,12 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [Logged-in devices](teacher/41-logged-in-devices.md) | 11.4 | `GET /api/me/devices`<br>`DELETE /api/me/devices/{id}` |
 | [Language](teacher/42-language.md) | 11.5 | `GET /api/grades/options`<br>`GET /api/subjects/options` |
 | [Help](teacher/43-help.md) | 11.6 | None |
+| [My plan](teacher/44-my-plan.md) | 15.1, 15.9, 15.14, 15.15, 15.18 to 15.20 | `GET /api/me/teacher/plan` |
+| [Choose a plan](teacher/45-choose-a-plan.md) | 3.11, 15.2 to 15.4, 15.11, 15.12 | `GET /api/me/teacher/plan`<br>`GET /api/me/teacher/plans` |
+| [Choose the groups to keep](teacher/46-choose-the-groups-to-keep.md) | 15.16, 15.17 | `GET /api/me/teacher/plan`<br>`PUT /api/me/teacher/plan/groups` |
+| [Answer a request](teacher/47-answer-a-request.md) | 3.3, 3.4, 3.6 to 3.12 | `GET /api/me/teacher/bookings/{id}`<br>`POST /api/me/teacher/bookings/{id}/accept`<br>`POST /api/me/teacher/seasons/{id}/groups`<br>`POST /api/me/teacher/bookings/{id}/offer`<br>`POST /api/me/teacher/bookings/{id}/decline` |
+| [Earnings](teacher/48-earnings.md) | 7.6, 7.7, 10.1 to 10.3 | `GET /api/me/teacher/payments/totals`<br>`GET /api/me/teacher/payments`<br>`GET /api/me/teacher/refunds`<br>`POST /api/me/teacher/refunds/{id}/refunded` |
+| [Payments of a student](teacher/49-payments-of-a-student.md) | 7.8, 7.9, 8.6, 10.4 to 10.6 | `GET /api/me/teacher/bookings/{id}`<br>`POST /api/me/teacher/payments/{id}/paid`<br>`DELETE /api/me/teacher/payments/{id}/paid`<br>`POST /api/me/teacher/payments/{id}/more-time`<br>`POST /api/me/teacher/payments/{id}/free-seat`<br>`POST /api/me/teacher/bookings/{id}/end` |
 
 ## Parent app
 
@@ -75,6 +81,9 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [Password, devices and language](parent/09-password-devices-and-language.md) | 10.7 to 10.10 | `PUT /api/me/password`<br>`GET /api/me/devices`<br>`DELETE /api/me/devices/{id}`<br>`GET /api/grades/options` |
 | [New school year](parent/10-new-school-year.md) | 11.1 to 11.3 | `GET /api/me/children`<br>`GET /api/grades/options`<br>`PATCH /api/me/children/{id}` |
 | [Past years](parent/11-past-years.md) | 11.6 | `GET /api/me/children`<br>`GET /api/me/children/{id}/study-groups`<br>`GET /api/me/children/{id}/attendance` |
+| [Book a teacher](parent/12-book-a-teacher.md) | 4.1 to 4.4, 4.9, 4.10 | `GET /api/me/bookings/options/{teacherId}`<br>`POST /api/me/bookings/quote`<br>`POST /api/me/bookings` |
+| [My bookings](parent/13-my-bookings.md) | 4.5, 4.6, 4.11 to 4.13 | `GET /api/me/bookings`<br>`GET /api/me/bookings/{id}`<br>`POST /api/me/bookings/{id}/accept-offer`<br>`POST /api/me/bookings/{id}/cancel` |
+| [Payments and refunds](parent/14-payments-and-refunds.md) | 5.3, 7.3, 7.4, 9.1, 9.6, 9.8 | `GET /api/me/payments/totals`<br>`GET /api/me/payments`<br>`GET /api/me/refunds`<br>`GET /api/me/bookings/{id}`<br>`PUT /api/me/refunds/{id}` |
 
 <a id="rules"></a>
 
@@ -101,7 +110,11 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | 9 | Ends the session | `POST /api/me/teacher/sessions/{id}/end` |
 | 10 | Sends the report to the parents | `PUT /api/me/teacher/sessions/{id}/report` |
 
-Steps 6 to 8 can be in any order. Ending needs the attendance of every student. After the end, attendance, marks, behavior and the report can still be corrected until the season ends. Payment has no endpoint yet.
+Steps 6 to 8 can be in any order. Ending needs the attendance of every student. After the end, attendance, marks, behavior and the report can still be corrected until the season ends. Parents pay for bookings in cash, and the teacher marks it. Paying online has no endpoint yet.
+
+> **Added on 31 December 2026.** [My plan](teacher/44-my-plan.md): how many students a teacher can have in their own groups, and what happens after a plan has ended. Groups of centers are never counted. The limits are switched off until an admin turns them on, and the new `PLAN_...` errors do not come before that.
+>
+> **Also added on 31 December 2026.** [Requests](teacher/14-requests.md) of parents, with [answers](teacher/47-answer-a-request.md), [payments](teacher/49-payments-of-a-student.md) in cash and [refunds](teacher/48-earnings.md).
 
 > **Changed on 30 December 2026.** What was called a session is now a season: `/api/me/teacher/sessions` became `/api/me/teacher/seasons`, `session` and `sessionId` in answers became `season` and `seasonId`, and the error codes changed the same way. The old paths now mean lessons. A group is now created with `slotIds` instead of `slots`. The teacher app as built still uses the old names and does not work with this version until it is changed.
 
@@ -277,29 +290,31 @@ For example, status 401:
 
 ## What is missing
 
-Screens of the design that this backend cannot serve yet. No paths are proposed here, because the rules for money and bookings have to be decided first.
+Screens of the design that this backend cannot serve yet. No paths are proposed here, because their rules have to be decided first.
 
 ### Missing for the teacher app
 
 | Design | Screen | What the backend needs |
 |---|---|---|
 | 1.3 | Terms and privacy | The text of the terms. The app only links to the privacy policy |
-| 3.1 | Notifications | A list of notifications, and push messages |
-| 3.2 to 3.7 | Booking requests | Requests from parents: list, detail, accept, decline with a reason, undo |
+| 3.1 | Notifications | A list of notifications, and push messages. Nobody is told about a new request, an answer or a payment yet |
+| 3.4, 3.7 | Undo an answer | Undoing after accepting or declining. Answering requests works |
 | 4.6 | Ratings and comments | Ratings with replies |
 | 5.4 | Slots of the season | Turning one off for new bookings. The slots, their groups and free seats work |
 | 5.5, 5.6 | Days off | Days off, and what happens to their lessons |
-| 6.7 | Student record | Payments and comments of the parent. Attendance, marks, behavior and how they pay work |
+| 6.7 | Student record | Comments of the parent. Payments, attendance, marks and behavior work |
 | 6.8 | Messages | Messages between teacher and parent |
-| 7.3, 7.4 | Move to a dearer place | The price difference and the parent's approval. The move itself works |
-| 7.5 to 7.9 | Refunds | The amount to refund, and marking it paid. Removing a student works |
-| 6.3, 8.1, 8.6, 9.1 | Payment | Who paid for each session, and what is due. The rest of a session works |
+| 7.3 to 7.5 | Move to a place with another price | The price difference, and the parent's approval. A student with a booking can only move to a group with the same grade, place and number of lessons a week |
+| 6.3, 8.1, 8.6 | Payment for each session | Who paid, inside the session itself. A booking has payments for one or more sessions |
 | 9.3 to 9.6 | Move or cancel a session | A change to one planned session of a weekly slot |
-| 10.1 to 10.3 | Earnings | Money received, not paid and to refund |
+| 10.4, 10.5 | Reminders | Reminding parents to pay |
+| 16.1 to 16.4 | Get paid online | Choosing cash or online, the wallet or bank account, and the money on the way |
+| 15.5 to 15.10, 15.12 to 15.14, 15.20 | Paying for a plan | Payments in Google Play and the App Store, with renewing and receipts, and a message 7 days before the end. An admin gives plans until then |
 | 11.1 | Delete my account | Deleting one's own account. The app stores require it |
 | 11.7 | Report a problem | Sending a problem to support. The app opens phone and WhatsApp instead |
+| 13.6 | Copy more students than the plan holds | Leaving out a group. Adding too many is refused with `PLAN_FULL` |
 | 13.3, 13.5 | Invite parents, who is joining | Invitations to the next season, with answers and a last day |
-| 14.1, 14.2 | Season history | The money, and which sessions are in which term. The rest works |
+| 14.1, 14.2 | Season history | The money of one season, and which sessions are in which term. The rest works |
 
 ### Missing for the parent app
 
@@ -311,14 +326,16 @@ The parent app has not been moved to this backend, so this compares only the des
 | 1.5 to 1.7 | Add your child | Ready: `POST /api/me/children`, `GET /api/grades/options` |
 | 2.1 to 2.6 | Log in and reset password | Ready: the same calls as the teacher app |
 | 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
-| 4.1 to 4.8 | Book and pay | Missing: bookings and payments |
-| 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, payments, comments and messages |
+| 4.1 to 4.15 | Book and pay | Ready for cash: `/api/me/bookings`. Missing: paying online, undoing a cancelled request, and the first day that the parent chooses |
+| 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, comments and messages. The payments (5.3) are ready: `GET /api/me/payments` |
 | 5.2, 5.4, 5.5 | Child progress, session report | Ready: `GET /api/me/children/{id}/attendance`, except whether it is paid |
 | 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times, and `GET /api/me/children/{id}/attendance` who came |
 | 6.2, 6.3 | Tell about an absence | Missing |
-| 7.1 to 7.4 | Move and refund | Missing |
+| 7.1, 7.2 | Approve a move | Missing |
+| 7.3, 7.4 | Refund from the teacher | Ready: `GET /api/me/refunds`, `PUT /api/me/refunds/{id}` |
 | 8.1, 8.2 | Rate the teacher | Missing |
-| 9.1, 9.2 | Payments and receipts | Missing |
+| 9.1, 9.6, 9.8 | Payments | Ready for cash: `GET /api/me/payments`, `GET /api/me/payments/totals`, `GET /api/me/refunds` |
+| 9.2 to 9.5, 9.7 | Receipts, paying online, a session that did not happen | Missing |
 | 10.1, 10.2 | Account and details | Ready: `GET` and `PATCH /api/me`. The number changes as in the teacher app. Notification choices are missing |
 | 10.3 to 10.5 | Edit or remove a child | Ready: `PATCH` and `DELETE /api/me/children/{id}` |
 | 10.6 | Saved teachers | Missing. `GET /api/me/memberships` gives the teachers they learn with |
@@ -327,4 +344,4 @@ The parent app has not been moved to this backend, so this compares only the des
 | 10.13 | Delete account | Missing. The app stores require it |
 | 11.1 to 11.3 | New school year | Can be built: one `PATCH /api/me/children/{id}` for each child |
 | 11.4, 11.5 | Keep the seat | Missing |
-| 11.6 | Past years | Partly: `study-groups` and `attendance` include seasons that have ended. Money is missing |
+| 11.6 | Past years | Partly: `study-groups` and `attendance` include seasons that have ended. The payments are in `GET /api/me/payments` |

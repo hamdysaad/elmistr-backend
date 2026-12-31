@@ -18,6 +18,9 @@ enum class Permission {
 	CHILD_READ,
 	/** The seasons of any teacher or center, with their slots, groups and who is in them. */
 	SEASON_UPDATE,
+	/** What the plans of teachers allow and cost, and which one a teacher has. */
+	PLAN_READ,
+	PLAN_UPDATE,
 	/** Who learns with which teachers and at which centers. */
 	MEMBERSHIP_READ,
 	MEMBERSHIP_UPDATE,
@@ -51,6 +54,11 @@ enum class Permission {
 	/** Whoever has the second decides where codes go, and could so sign in as anyone. Only a super admin has it at first. */
 	CODE_PROVIDER_READ,
 	CODE_PROVIDER_UPDATE,
+	/** Whoever has the second decides where the money of payments goes. Only a super admin has it at first. */
+	PAYMENT_GATEWAY_READ,
+	PAYMENT_GATEWAY_UPDATE,
+	/** What parents booked with any teacher, and their payments and refunds. */
+	BOOKING_READ,
 
 	// For a person's own data. Teachers and centers share MY_STUDENTS_READ.
 	MY_CHILDREN_READ,
@@ -58,6 +66,9 @@ enum class Permission {
 	MY_CHILDREN_UPDATE,
 	MY_CHILDREN_DELETE,
 	MY_MEMBERSHIPS_READ,
+	/** Only for users: what they booked, with the payments and refunds. */
+	MY_BOOKINGS_READ,
+	MY_BOOKINGS_UPDATE,
 	/** A teacher's profile, places and prices. */
 	MY_TEACHING_READ,
 	MY_TEACHING_UPDATE,
@@ -69,6 +80,9 @@ enum class Permission {
 	/** Only for teachers: starting and ending sessions, with attendance. */
 	MY_SESSIONS_READ,
 	MY_SESSIONS_UPDATE,
+	/** Only for teachers: the requests of parents, and the payments and refunds. */
+	MY_EARNINGS_READ,
+	MY_EARNINGS_UPDATE,
 	MY_STUDENTS_READ,
 	/** Only for centers: adding and removing their students. */
 	MY_STUDENTS_UPDATE,
@@ -79,5 +93,5 @@ enum class Permission {
 	val isOwn get() = name.startsWith("MY_")
 
 	/** No other role can be given these. */
-	val isForAdmins get() = this == CODE_PROVIDER_READ || this == CODE_PROVIDER_UPDATE
+	val isForAdmins get() = this in setOf(CODE_PROVIDER_READ, CODE_PROVIDER_UPDATE, PAYMENT_GATEWAY_READ, PAYMENT_GATEWAY_UPDATE)
 }

@@ -76,7 +76,7 @@ When all is well, remove the copy, because it holds the passwords too: `sudo rm 
 
 | Setting | What it does | When you change it |
 |---|---|---|
-| `JWT_SECRET` | Signs the logins, and encrypts the provider keys saved in the dashboard. At least 32 characters | Everyone has to log in again, and the keys in Settings, OTP have to be entered again |
+| `JWT_SECRET` | Signs the logins, and encrypts the provider keys saved in the dashboard. At least 32 characters | Everyone has to log in again, and the keys in Settings, OTP and Settings, Payments have to be entered again. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The MySQL database | They must match MySQL, or the backend does not start |
 | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | The first super admin | Only used while there is no super admin. **It does not change the password of one that exists** |
 | `SERVER_ADDRESS`, `SERVER_PORT`, `SERVER_FORWARD_HEADERS_STRATEGY` | Where the backend listens | On the server nginx expects `127.0.0.1` and `8081`, so leave them |
@@ -105,6 +105,7 @@ Real codes are best set up in the dashboard under Settings, OTP. The `WHATSAPP_`
 |---|---|
 | `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | Login with Google and Apple. Separate several with commas. Empty: off |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Login with Facebook. Empty: off |
+| `PUBLIC_URL` | The address of the server, such as `https://elmistr.158.101.238.166.sslip.io`. Payment gateways will report to it when parents can pay online, which is not possible yet. The gateways and their keys are in the dashboard, under Settings, Payments |
 | `SWAGGER_ENABLED` | `false` hides the API docs. Do that in production |
 | `TEST_DATA_PASSWORD` | A password here creates test teachers, users and children once, at the next start. Development only |
 

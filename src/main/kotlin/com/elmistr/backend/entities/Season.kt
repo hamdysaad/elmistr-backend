@@ -3,6 +3,7 @@ package com.elmistr.backend.entities
 import com.elmistr.backend.enums.SeasonStatus
 import jakarta.persistence.*
 import org.hibernate.annotations.SQLRestriction
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -35,6 +36,11 @@ class Season(
 
 	companion object {
 		/** Dates and times of seasons are those in Egypt, wherever the server runs. */
-		fun today(): LocalDate = LocalDate.now(ZoneId.of("Africa/Cairo"))
+		private val EGYPT = ZoneId.of("Africa/Cairo")
+
+		fun today(): LocalDate = LocalDate.now(EGYPT)
+		fun startOf(day: LocalDate): Instant = day.atStartOfDay(EGYPT).toInstant()
+		fun momentOf(day: LocalDate, minute: Int): Instant = day.atTime(minute / 60, minute % 60).atZone(EGYPT).toInstant()
+		fun dayOf(moment: Instant): LocalDate = moment.atZone(EGYPT).toLocalDate()
 	}
 }

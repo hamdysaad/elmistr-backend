@@ -48,6 +48,7 @@ class SeasonService(
 	private val groups: TeachingGroupRepository,
 	private val slots: GroupSlotRepository,
 	private val progress: ProgressService,
+	private val plans: PlanService,
 	private val jdbc: JdbcClient,
 ) : BaseService() {
 
@@ -60,9 +61,11 @@ class SeasonService(
 		return list(teacherId)
 	}
 
+	/** With [byTeacher], one that has ended needs a plan. */
 	@Transactional(readOnly = true)
-	fun get(teacherId: UUID, id: UUID): SeasonDetailsResponse {
+	fun get(teacherId: UUID, id: UUID, byTeacher: Boolean = false): SeasonDetailsResponse {
 		val season = find(teacherId, id)
+		if (byTeacher) plans.requireMayOpen(season)
 		val prices = prices.findByUserId(teacherId).associateBy { it.grade to it.place }
 		val groups = season.groupsOf(teacherId)
 		return details(season, groups) { prices[it.grade to it.place] }
@@ -152,7 +155,7 @@ class SeasonService(
 	fun students(
 		teacherId: UUID, id: UUID, search: String?, grade: String?, inGroup: Boolean?, page: Int, size: Int,
 	): PageResponse<SeasonStudentResponse> {
-		find(teacherId, id)
+		plans.requireMayOpen(find(teacherId, id))
 		val pageable = pageOf(page, size, null, emptyMap(), Sort.unsorted())
 		fun groupOf(column: String) = """
 			left join (

@@ -2,7 +2,7 @@
 
 Teacher app, design screen 8.2 to 8.9. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-Not built in the app yet, so when it calls what is a suggestion. Work out what is done from the answer: attendance when no student has a null `attendance`, quiz when `quizAverage` is there, and the report when `reportSentAt` is there. Payment (8.6) has no endpoint yet. Moving or cancelling a planned session has none either: `DELETE` is only for one started by mistake.
+Not built in the app yet, so when it calls what is a suggestion. Work out what is done from the answer: attendance when no student has a null `attendance`, quiz when `quizAverage` is there, and the report when `reportSentAt` is there. For payment (8.6), a student with a booking has payments for several sessions: see [Payments of a student](49-payments-of-a-student.md). Moving or cancelling a planned session has none either: `DELETE` is only for one started by mistake.
 
 ## Calls
 
@@ -174,6 +174,7 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 
@@ -290,6 +291,8 @@ Status 201: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 | 409 | `SESSION_ALREADY_HELD` | this slot was started today | This session was already held today |
 | 409 | `TEACHER_NOT_ACTIVE` | an admin has not approved the teacher | This teacher is not approved yet, or is suspended |
 | 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+| 409 | `PLAN_CHOOSE_GROUPS` | the plan ended and the teacher has not chosen which groups to keep, and nobody in the group has paid for today | There are more students than the plan allows. First choose which groups to keep |
+| 409 | `PLAN_GROUP_LOCKED` | not one of the groups that they kept, and nobody in the group has paid for today | You did not keep this group, so it can only be changed with a bigger plan |
 
 For example, status 404:
 
@@ -419,6 +422,8 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 | 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
 | 404 | `NOT_YOUR_STUDENT` | not in this session | This is not one of your students |
 | 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+| 409 | `PLAN_CHOOSE_GROUPS` | the plan ended and the teacher has not chosen which groups to keep, and nobody in the group has paid for today; only after the session has ended | There are more students than the plan allows. First choose which groups to keep |
+| 409 | `PLAN_GROUP_LOCKED` | not one of the groups that they kept, and nobody in the group has paid for today; only after the session has ended | You did not keep this group, so it can only be changed with a bigger plan |
 
 For example, status 404:
 
@@ -548,6 +553,8 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 | 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
 | 404 | `NOT_YOUR_STUDENT` | not in this session | This is not one of your students |
 | 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+| 409 | `PLAN_CHOOSE_GROUPS` | the plan ended and the teacher has not chosen which groups to keep, and nobody in the group has paid for today; only after the session has ended | There are more students than the plan allows. First choose which groups to keep |
+| 409 | `PLAN_GROUP_LOCKED` | not one of the groups that they kept, and nobody in the group has paid for today; only after the session has ended | You did not keep this group, so it can only be changed with a bigger plan |
 
 For example, status 404:
 
@@ -675,6 +682,8 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 | 404 | `SESSION_NOT_FOUND` | no such session of this teacher | Session not found |
 | 404 | `NOT_YOUR_STUDENT` | not in this session | This is not one of your students |
 | 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+| 409 | `PLAN_CHOOSE_GROUPS` | the plan ended and the teacher has not chosen which groups to keep, and nobody in the group has paid for today; only after the session has ended | There are more students than the plan allows. First choose which groups to keep |
+| 409 | `PLAN_GROUP_LOCKED` | not one of the groups that they kept, and nobody in the group has paid for today; only after the session has ended | You did not keep this group, so it can only be changed with a bigger plan |
 
 For example, status 404:
 
@@ -911,6 +920,8 @@ Status 200: `data` is [SessionDetailsResponse](#sessiondetailsresponse).
 | 404 | `NOT_YOUR_STUDENT` | not in this session | This is not one of your students |
 | 400 | `INVALID_HOMEWORK_DATE` | it is due before the day of the session | The homework cannot be due before the day of the session |
 | 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+| 409 | `PLAN_CHOOSE_GROUPS` | the plan ended and the teacher has not chosen which groups to keep, and nobody in the group has paid for today; only after the session has ended | There are more students than the plan allows. First choose which groups to keep |
+| 409 | `PLAN_GROUP_LOCKED` | not one of the groups that they kept, and nobody in the group has paid for today; only after the session has ended | You did not keep this group, so it can only be changed with a bigger plan |
 
 For example, status 404:
 

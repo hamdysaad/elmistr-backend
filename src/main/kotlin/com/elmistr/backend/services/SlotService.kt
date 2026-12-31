@@ -25,10 +25,15 @@ import java.util.UUID
  */
 @Service
 @Transactional
-class SlotService(private val slots: GroupSlotRepository, private val seasons: SeasonService) : BaseService() {
+class SlotService(
+	private val slots: GroupSlotRepository,
+	private val seasons: SeasonService,
+	private val plans: PlanService,
+) : BaseService() {
 
 	@Transactional(readOnly = true)
-	fun list(teacherId: UUID, seasonId: UUID): List<SeasonSlotResponse> = list(seasons.findOwn(teacherId, seasonId))
+	fun list(teacherId: UUID, seasonId: UUID, byTeacher: Boolean = false): List<SeasonSlotResponse> =
+		list(seasons.findOwn(teacherId, seasonId).also { if (byTeacher) plans.requireMayOpen(it) })
 
 	fun add(teacherId: UUID, seasonId: UUID, request: CreateSlotsRequest): List<SeasonSlotResponse> = add(seasons.findOpen(teacherId, seasonId), request)
 
@@ -59,6 +64,7 @@ class SlotService(private val slots: GroupSlotRepository, private val seasons: S
 		val wanted = read(request, season)
 		val all = of(season)
 		val group = all[slot]
+		group?.let(plans::requireUnlocked)
 		val teacherId = season.teacherId
 		if (teacherId != null) requireFree(teacherId, wanted, all - slot, group)
 		else if (group != null) {

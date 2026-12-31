@@ -6,13 +6,13 @@ What this backend already offers to the parent app, and what each call sends and
 
 - **Screens** below lists the calls of each screen, with the screen numbers of `Elmistr-app-screens.pdf`.
 - **[Endpoints](#endpoints)** has the full request, the full response and the errors of each call.
-- **[What is missing](#missing)** lists the screens of the design that have no endpoint yet, such as finding a teacher, booking and paying.
+- **[What is missing](#missing)** lists the screens of the design that have no endpoint yet, such as finding a teacher and paying online.
 
 The parent app does not use this backend yet, so when a screen calls what is a suggestion.
 
 The fields come from the OpenAPI document of the backend, and the requests and responses are real calls with test data. The error examples are put together from the codes and texts of the backend. In examples, lists show at most two items, and tokens and passwords are replaced.
 
-> This describes the code of 30 December 2026. **[screens](screens/README.md#parent-app)** has the same details as one file for each screen. The teacher app: [teacher-app-endpoints.md](teacher-app-endpoints.md).
+> This describes the code of 31 December 2026. **[screens](screens/README.md#parent-app)** has the same details as one file for each screen. The teacher app: [teacher-app-endpoints.md](teacher-app-endpoints.md).
 
 ## Seasons and sessions
 
@@ -20,6 +20,8 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 - A **session** is one lesson of a group. The teacher starts it, takes attendance and ends it. Parents can only look. They see the marks, behavior and report once the teacher has sent the report, and never the teacher's own notes on the attendance.
 
 > **Changed on 30 December 2026.** In `study-groups`, `session` and `sessionId` are now `season` and `seasonId`.
+>
+> **Added on 31 December 2026.** [Bookings](#bk-options), [payments](#payments) in cash and [refunds](#refunds).
 
 ## Rules for every call
 
@@ -192,7 +194,41 @@ There is no single call for all children. Keeping the seat (11.4, 11.5) has no e
 | Opens | [`GET /api/me/children`](#children) |
 | For each child | [`GET /api/me/children/{id}/study-groups`](#child-groups)<br>[`GET /api/me/children/{id}/attendance`](#child-attendance) |
 
-Seasons with `status` `SAVED` have ended. Money has no endpoint yet.
+Seasons with `status` `SAVED` have ended. Money is in Payments and refunds.
+
+### Booking and paying
+
+#### Book a teacher (4.1 to 4.4, 4.9, 4.10)
+
+| When | Calls |
+|---|---|
+| Opens | [`GET /api/me/bookings/options/{teacherId}`](#bk-options) |
+| After each choice: the price and the payments | [`POST /api/me/bookings/quote`](#bk-quote) |
+| Send request | [`POST /api/me/bookings`](#bk-new) |
+
+There is no search for teachers yet. The id of a teacher comes from the teachers that the family already has (`GET /api/me/memberships`, or that of a child). Send `groupId` for a group, or one or two `slotIds` with a `place` for free times. `length` is `ONE_SESSION`, `SEVERAL_SESSIONS` (2 to 15), `TERM` (16 weeks) or `FULL_YEAR` (32 weeks). Everything is paid in cash for now, so there is nothing to choose for that. The dates in the price are as if the teacher accepts today.
+
+#### My bookings (4.5, 4.6, 4.11 to 4.13)
+
+| When | Calls |
+|---|---|
+| Opens, or scrolls | [`GET /api/me/bookings`](#bk-list) |
+| Opens one | [`GET /api/me/bookings/{id}`](#bk) |
+| Agree to the offered group (4.11) | [`POST /api/me/bookings/{id}/accept-offer`](#bk-accept-offer) |
+| No, thank you, or cancel (4.6) | [`POST /api/me/bookings/{id}/cancel`](#bk-cancel) |
+
+`WAITING`: the teacher has until `answerBy`. `OFFERED`: compare `asked` with the rest, and answer before `answerBy`. `ACCEPTED`: the student is in the group, so bring the first payment in cash (4.13). `CONFIRMED`: the first payment has been marked, and the `address` is there. Closed: `DECLINED` with its reason, `NOT_ANSWERED`, `NOT_PAID`, `CANCELLED`, `ENDED` and `FINISHED`. Cancelling cannot be undone, but the parent can ask again.
+
+#### Payments and refunds (5.3, 7.3, 7.4, 9.1, 9.6, 9.8)
+
+| When | Calls |
+|---|---|
+| Opens | [`GET /api/me/payments/totals`](#totals)<br>[`GET /api/me/payments`](#payments)<br>[`GET /api/me/refunds`](#refunds) |
+| Payments of one child: with `studentId` | [`GET /api/me/payments`](#payments) |
+| Payment 2 of 4 (9.6) | [`GET /api/me/bookings/{id}`](#bk) |
+| The refund arrived, or not (7.3, 7.4) | [`PUT /api/me/refunds/{id}`](#refund-answer) |
+
+Only the teacher can mark a payment. `LATE` payments show until when the seat is kept in `seatKeptUntil` (9.8). `missed` sessions are already taken off `amount`. Paying online and receipts have no endpoint yet.
 
 ### A user who studies
 
@@ -1084,6 +1120,1467 @@ Status 200: `data` is [UserResponse](#userresponse).
 #### Errors
 
 Only the [errors any call can give](#any-error).
+
+<a id="bk-options"></a>
+
+### See what a teacher offers
+
+`GET /api/me/bookings/options/{teacherId}`
+
+Needs `MY_BOOKINGS_READ`. The groups for the grade of the student, the free times and the prices. Without `childId` I am the student.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `teacherId` | path | UUID | yes |  |
+| `childId` | query | UUID | no |  |
+
+```http
+GET /api/me/bookings/options/01a2c982-9825-7b16-9af1-61ed26afb690?childId=01a2c982-9d10-7737-bd6c-4d7da05a777a
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [BookingOptionsResponse](#bookingoptionsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "teacher": {
+      "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+      "fullName": "Hala Mostafa"
+    },
+    "takingNewStudents": true,
+    "groups": [
+      {
+        "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+        "name": "Prep 2 B",
+        "grade": "PREP_2",
+        "place": "CENTER",
+        "center": {
+          "id": "01a2c982-9d51-71eb-a11f-8bb62dcc7af3",
+          "name": "سنتر النور"
+        },
+        "slots": [
+          {
+            "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+            "day": "SUNDAY",
+            "date": null,
+            "startTime": "16:00",
+            "minutes": 90
+          },
+          {
+            "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+            "day": "MONDAY",
+            "date": "2027-01-04",
+            "startTime": "16:00",
+            "minutes": 90
+          }
+        ],
+        "seatsLeft": 9,
+        "endDate": "2027-05-31"
+      },
+      {
+        "id": "01a2c982-a05d-731e-928a-c732d5a38f1e",
+        "name": "Prep 2 Exam revision",
+        "grade": "PREP_2",
+        "place": "CENTER",
+        "center": {
+          "id": "01a2c982-974c-7e7a-a32a-aabbf429475a",
+          "name": "Nile Learning Center"
+        },
+        "slots": [
+          {
+            "id": "01a2c982-a057-7ed0-b163-8577825e0cf4",
+            "day": "FRIDAY",
+            "date": "2027-01-01",
+            "startTime": "18:00",
+            "minutes": 90
+          },
+          {
+            "id": "01a2c982-a057-7fe7-8cd2-094f16af97c0",
+            "day": "FRIDAY",
+            "date": "2027-01-08",
+            "startTime": "18:00",
+            "minutes": 90
+          }
+        ],
+        "seatsLeft": 29,
+        "endDate": "2027-05-31"
+      }
+    ],
+    "freeSlots": [
+      {
+        "slot": {
+          "id": "01a2c982-a0e8-788f-9129-8d6aa42fc742",
+          "day": "SUNDAY",
+          "date": null,
+          "startTime": "08:00",
+          "minutes": 90
+        },
+        "seasonId": "01a2c982-9ee2-78c4-ae9a-c48354f6d955",
+        "endDate": "2027-05-31"
+      },
+      {
+        "slot": {
+          "id": "01a2c982-a0e8-799d-b6ba-e0d9727f645d",
+          "day": "THURSDAY",
+          "date": null,
+          "startTime": "08:00",
+          "minutes": 90
+        },
+        "seasonId": "01a2c982-9ee2-78c4-ae9a-c48354f6d955",
+        "endDate": "2027-05-31"
+      }
+    ],
+    "prices": [
+      {
+        "grade": "PREP_2",
+        "place": "CENTER",
+        "oneSession": 200,
+        "severalSessions": 190,
+        "term": 180,
+        "fullYear": 170
+      },
+      {
+        "grade": "PREP_2",
+        "place": "STUDENT_HOME",
+        "oneSession": 250,
+        "severalSessions": 240,
+        "term": 230,
+        "fullYear": 220
+      }
+    ]
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `USER_NOT_FOUND` | no such active teacher | User not found |
+| 404 | `CHILD_NOT_FOUND` | no such child of this user | Child not found |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "USER_NOT_FOUND",
+  "message": "User not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="bk-quote"></a>
+
+### See what a booking would cost
+
+`POST /api/me/bookings/quote`
+
+Needs `MY_BOOKINGS_READ`. Saves nothing. Gives the same errors as sending it. The dates are as if it started tomorrow.
+
+#### Request
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `teacherId` | UUID | yes |  |
+| `childId` | UUID | no | Null when I am the student |
+| `groupId` | UUID | no | One of the groups in the options. The student comes to all of its lessons |
+| `slotIds` | list of UUID | no | at least one; at most 2; One or two of the free times in the options, for which the teacher then makes a group |
+| `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no | Only with `slotIds` |
+| `length` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | yes |  |
+| `sessions` | number | no | Only for `SEVERAL_SESSIONS`, and needed then |
+| `note` | text | no | up to 500 characters |
+
+```http
+POST /api/me/bookings/quote
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "teacherId": "01a2c982-9825-7b16-9af1-61ed26afb690",
+  "childId": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+  "groupId": "01a2c982-9f38-72f5-8461-b62c89982832",
+  "length": "TERM",
+  "note": "She is shy at first."
+}
+```
+
+#### Response
+
+Status 200: `data` is [BookingQuoteResponse](#bookingquoteresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "sessions": 17,
+    "price": 180,
+    "total": 3060,
+    "payments": [
+      {
+        "number": 1,
+        "sessions": 5,
+        "amount": 900,
+        "firstDate": "2027-01-03",
+        "lastDate": "2027-01-24",
+        "dueDate": "2027-01-03"
+      },
+      {
+        "number": 2,
+        "sessions": 4,
+        "amount": 720,
+        "firstDate": "2027-01-31",
+        "lastDate": "2027-02-21",
+        "dueDate": "2027-01-30"
+      }
+    ]
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `USER_NOT_FOUND` | no such active teacher | User not found |
+| 404 | `CHILD_NOT_FOUND` | no such child of this user | Child not found |
+| 409 | `TEACHER_NOT_BOOKABLE` | `takingNewStudents` is false, and the student does not learn with them | This teacher is not taking new students |
+| 400 | `BOOKING_NEEDS_TIMES` | send `groupId`, or `slotIds` with `place` | Choose either a group, or one or two free times with a place |
+| 400 | `VALIDATION_FAILED` | `sessions` is missing for `SEVERAL_SESSIONS`, or sent for another length | Some fields are not valid |
+| 404 | `GROUP_NOT_FOUND` | no such group of this teacher in an open season | Group not found |
+| 409 | `GROUP_FULL` | no seat is left | There are not enough seats in this group |
+| 409 | `STUDENT_OTHER_GRADE` | the group is for another grade | A group can only have students of its own grade |
+| 409 | `BOOKING_TIME_TAKEN` | a slot is not free any more, or the two are at the same time | This time is no longer free, please choose another |
+| 409 | `BOOKING_EXISTS` | the student has an open booking with this teacher in this season | This student already has a booking or a request with this teacher |
+| 400 | `PLACE_NOT_TAUGHT` | the teacher does not teach there | Add this place to your places and prices before creating a group there |
+| 409 | `BOOKING_NO_PRICE` | no price for this grade and place | The teacher has not set a price for this grade at this place |
+| 409 | `BOOKING_TOO_LONG` | not enough lessons left in the season | There are not enough lessons left in the season for this booking |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "USER_NOT_FOUND",
+  "message": "User not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="bk-new"></a>
+
+### Ask for a booking
+
+`POST /api/me/bookings`
+
+Needs `MY_BOOKINGS_UPDATE`. The teacher has 24 hours to answer, but never longer than until the first lesson. The price stays that of now. A student has one open booking with each teacher in a season.
+
+#### Request
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `teacherId` | UUID | yes |  |
+| `childId` | UUID | no | Null when I am the student |
+| `groupId` | UUID | no | One of the groups in the options. The student comes to all of its lessons |
+| `slotIds` | list of UUID | no | at least one; at most 2; One or two of the free times in the options, for which the teacher then makes a group |
+| `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no | Only with `slotIds` |
+| `length` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | yes |  |
+| `sessions` | number | no | Only for `SEVERAL_SESSIONS`, and needed then |
+| `note` | text | no | up to 500 characters |
+
+```http
+POST /api/me/bookings
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "teacherId": "01a2c982-9825-7b16-9af1-61ed26afb690",
+  "childId": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+  "groupId": "01a2c982-9f38-72f5-8461-b62c89982832",
+  "length": "TERM",
+  "note": "She is shy at first."
+}
+```
+
+#### Response
+
+Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "booking": {
+      "id": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+      "status": "WAITING",
+      "teacher": {
+        "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+        "fullName": "Hala Mostafa"
+      },
+      "parent": {
+        "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+        "fullName": "Hossam Badr"
+      },
+      "student": {
+        "kind": "CHILD",
+        "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+        "fullName": "Lina Badr",
+        "grade": "PREP_2"
+      },
+      "group": {
+        "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+        "name": "Prep 2 B"
+      },
+      "place": "CENTER",
+      "slots": [
+        {
+          "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+          "day": "SUNDAY",
+          "date": null,
+          "startTime": "16:00",
+          "minutes": 90
+        },
+        {
+          "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+          "day": "MONDAY",
+          "date": "2027-01-04",
+          "startTime": "16:00",
+          "minutes": 90
+        }
+      ],
+      "length": "TERM",
+      "sessions": 17,
+      "price": 180,
+      "total": 3060,
+      "asked": null,
+      "address": null,
+      "note": "She is shy at first.",
+      "createdAt": "2026-12-31T00:34:06.903264Z",
+      "answerBy": "2027-01-01T00:34:06.903114Z",
+      "closedAt": null,
+      "declineReason": null,
+      "message": null,
+      "suggestedGroup": null,
+      "firstDate": null,
+      "lastDate": null,
+      "paid": 0,
+      "notPaid": 0,
+      "late": false
+    },
+    "payments": [],
+    "refunds": [],
+    "unusedSessions": 0
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `USER_NOT_FOUND` | no such active teacher | User not found |
+| 404 | `CHILD_NOT_FOUND` | no such child of this user | Child not found |
+| 409 | `TEACHER_NOT_BOOKABLE` | `takingNewStudents` is false, and the student does not learn with them | This teacher is not taking new students |
+| 400 | `BOOKING_NEEDS_TIMES` | send `groupId`, or `slotIds` with `place` | Choose either a group, or one or two free times with a place |
+| 400 | `VALIDATION_FAILED` | `sessions` is missing for `SEVERAL_SESSIONS`, or sent for another length | Some fields are not valid |
+| 404 | `GROUP_NOT_FOUND` | no such group of this teacher in an open season | Group not found |
+| 409 | `GROUP_FULL` | no seat is left | There are not enough seats in this group |
+| 409 | `STUDENT_OTHER_GRADE` | the group is for another grade | A group can only have students of its own grade |
+| 409 | `BOOKING_TIME_TAKEN` | a slot is not free any more, or the two are at the same time | This time is no longer free, please choose another |
+| 409 | `BOOKING_EXISTS` | the student has an open booking with this teacher in this season | This student already has a booking or a request with this teacher |
+| 400 | `PLACE_NOT_TAUGHT` | the teacher does not teach there | Add this place to your places and prices before creating a group there |
+| 409 | `BOOKING_NO_PRICE` | no price for this grade and place | The teacher has not set a price for this grade at this place |
+| 409 | `BOOKING_TOO_LONG` | not enough lessons left in the season | There are not enough lessons left in the season for this booking |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "USER_NOT_FOUND",
+  "message": "User not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="bk-list"></a>
+
+### List my bookings
+
+`GET /api/me/bookings`
+
+Needs `MY_BOOKINGS_READ`. The latest first. `studentId` is that of a child, or mine. `page` starts at 0 and `size` is at most 100.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `studentId` | query | UUID | no |  |
+| `status` | query | text | no |  |
+| `page` | query | number | no | 0 |
+| `size` | query | number | no | 20 |
+
+```http
+GET /api/me/bookings?studentId=01a2c982-9d10-7737-bd6c-4d7da05a777a
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a [page](#page) of [BookingResponse](#bookingresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "items": [
+      {
+        "id": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+        "status": "CONFIRMED",
+        "teacher": {
+          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "fullName": "Hala Mostafa"
+        },
+        "parent": {
+          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "fullName": "Hossam Badr"
+        },
+        "student": {
+          "kind": "CHILD",
+          "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+          "fullName": "Lina Badr",
+          "grade": "PREP_2"
+        },
+        "group": {
+          "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+          "name": "Prep 2 B"
+        },
+        "place": "CENTER",
+        "slots": [
+          {
+            "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+            "day": "SUNDAY",
+            "date": null,
+            "startTime": "16:00",
+            "minutes": 90
+          },
+          {
+            "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+            "day": "MONDAY",
+            "date": "2027-01-04",
+            "startTime": "16:00",
+            "minutes": 90
+          }
+        ],
+        "length": "TERM",
+        "sessions": 17,
+        "price": 180,
+        "total": 3060,
+        "asked": null,
+        "address": null,
+        "note": "She is shy at first.",
+        "createdAt": "2026-12-31T00:34:06.903264Z",
+        "answerBy": "2027-01-01T00:34:06.903114Z",
+        "closedAt": null,
+        "declineReason": null,
+        "message": null,
+        "suggestedGroup": null,
+        "firstDate": "2027-01-03",
+        "lastDate": "2027-04-18",
+        "paid": 900,
+        "notPaid": 2160,
+        "late": false
+      },
+      {
+        "id": "01a2c982-d527-7dce-80fe-44fb8ed29329",
+        "status": "DECLINED",
+        "teacher": {
+          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "fullName": "Hala Mostafa"
+        },
+        "parent": {
+          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "fullName": "Hossam Badr"
+        },
+        "student": {
+          "kind": "CHILD",
+          "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+          "fullName": "Lina Badr",
+          "grade": "PREP_2"
+        },
+        "group": {
+          "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+          "name": "Prep 2 B"
+        },
+        "place": "CENTER",
+        "slots": [
+          {
+            "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+            "day": "SUNDAY",
+            "date": null,
+            "startTime": "16:00",
+            "minutes": 90
+          },
+          {
+            "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+            "day": "MONDAY",
+            "date": "2027-01-04",
+            "startTime": "16:00",
+            "minutes": 90
+          }
+        ],
+        "length": "TERM",
+        "sessions": 17,
+        "price": 180,
+        "total": 3060,
+        "asked": null,
+        "address": null,
+        "note": null,
+        "createdAt": "2026-12-31T00:32:04.391914Z",
+        "answerBy": "2027-01-01T00:32:04.391782Z",
+        "closedAt": "2026-12-31T00:32:04.400965Z",
+        "declineReason": "FULL",
+        "message": "The group is full this month.",
+        "suggestedGroup": null,
+        "firstDate": null,
+        "lastDate": null,
+        "paid": 0,
+        "notPaid": 0,
+        "late": false
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 2,
+    "totalPages": 1
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_PAGE",
+  "message": "The page must be 0 or more, and the page size between 1 and 100",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="bk"></a>
+
+### Get one of my bookings with its payments and refunds
+
+`GET /api/me/bookings/{id}`
+
+Needs `MY_BOOKINGS_READ`.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+```http
+GET /api/me/bookings/01a2c984-b3b7-73be-b64a-4b79c8ae2860
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "booking": {
+      "id": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+      "status": "CONFIRMED",
+      "teacher": {
+        "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+        "fullName": "Hala Mostafa"
+      },
+      "parent": {
+        "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+        "fullName": "Hossam Badr"
+      },
+      "student": {
+        "kind": "CHILD",
+        "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+        "fullName": "Lina Badr",
+        "grade": "PREP_2"
+      },
+      "group": {
+        "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+        "name": "Prep 2 B"
+      },
+      "place": "CENTER",
+      "slots": [
+        {
+          "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+          "day": "SUNDAY",
+          "date": null,
+          "startTime": "16:00",
+          "minutes": 90
+        },
+        {
+          "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+          "day": "MONDAY",
+          "date": "2027-01-04",
+          "startTime": "16:00",
+          "minutes": 90
+        }
+      ],
+      "length": "TERM",
+      "sessions": 17,
+      "price": 180,
+      "total": 3060,
+      "asked": null,
+      "address": null,
+      "note": "She is shy at first.",
+      "createdAt": "2026-12-31T00:34:06.903264Z",
+      "answerBy": "2027-01-01T00:34:06.903114Z",
+      "closedAt": null,
+      "declineReason": null,
+      "message": null,
+      "suggestedGroup": null,
+      "firstDate": "2027-01-03",
+      "lastDate": "2027-04-18",
+      "paid": 900,
+      "notPaid": 2160,
+      "late": false
+    },
+    "payments": [
+      {
+        "id": "01a2c984-b3ed-76ac-b445-d64e1e37f4d5",
+        "bookingId": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+        "teacher": {
+          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "fullName": "Hala Mostafa"
+        },
+        "parent": {
+          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "fullName": "Hossam Badr"
+        },
+        "student": {
+          "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+          "fullName": "Lina Badr"
+        },
+        "group": {
+          "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+          "name": "Prep 2 B"
+        },
+        "number": 1,
+        "sessions": 5,
+        "missed": 0,
+        "price": 180,
+        "amount": 900,
+        "firstDate": "2027-01-03",
+        "lastDate": "2027-01-24",
+        "dueDate": "2027-01-03",
+        "seatKeptUntil": "2027-01-10",
+        "status": "PAID",
+        "method": "CASH",
+        "paidAt": "2026-12-31T00:34:07.017855Z",
+        "markedBy": {
+          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "fullName": "Hala Mostafa"
+        }
+      },
+      {
+        "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
+        "bookingId": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+        "teacher": {
+          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "fullName": "Hala Mostafa"
+        },
+        "parent": {
+          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "fullName": "Hossam Badr"
+        },
+        "student": {
+          "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+          "fullName": "Lina Badr"
+        },
+        "group": {
+          "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+          "name": "Prep 2 B"
+        },
+        "number": 2,
+        "sessions": 4,
+        "missed": 0,
+        "price": 180,
+        "amount": 720,
+        "firstDate": "2027-01-31",
+        "lastDate": "2027-02-21",
+        "dueDate": "2027-01-30",
+        "seatKeptUntil": "2027-02-06",
+        "status": "DUE",
+        "method": "CASH",
+        "paidAt": null,
+        "markedBy": null
+      }
+    ],
+    "refunds": [],
+    "unusedSessions": 0
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `BOOKING_NOT_FOUND` | no such booking of this user | Booking not found |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "BOOKING_NOT_FOUND",
+  "message": "Booking not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="bk-accept-offer"></a>
+
+### Accept the group that the teacher offered
+
+`POST /api/me/bookings/{id}/accept-offer`
+
+Needs `MY_BOOKINGS_UPDATE`. Only while the booking is `OFFERED`. To refuse it, cancel the booking.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+```http
+POST /api/me/bookings/01a2c982-d50e-78bc-ab12-8aa5c85ca6c3/accept-offer
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "booking": {
+      "id": "01a2c982-d50e-78bc-ab12-8aa5c85ca6c3",
+      "status": "ACCEPTED",
+      "teacher": {
+        "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+        "fullName": "Hala Mostafa"
+      },
+      "parent": {
+        "id": "01a2c982-9c8f-714b-9d54-334b3b37a576",
+        "fullName": "خالد عبد الله"
+      },
+      "student": {
+        "kind": "CHILD",
+        "id": "01a2c982-9c96-78d0-ab9d-f1329c79cbe9",
+        "fullName": "حمزة خالد",
+        "grade": "PREP_1"
+      },
+      "group": {
+        "id": "01a2c982-9f55-7b3f-943c-1860b08895e2",
+        "name": "Private"
+      },
+      "place": "STUDENT_HOME",
+      "slots": [
+        {
+          "id": "01a2c982-9f52-7408-8656-90d3bd890698",
+          "day": "WEDNESDAY",
+          "date": null,
+          "startTime": "19:00",
+          "minutes": 60
+        }
+      ],
+      "length": "ONE_SESSION",
+      "sessions": 1,
+      "price": 230,
+      "total": 230,
+      "asked": {
+        "place": "CENTER",
+        "slots": [
+          {
+            "id": "01a2c982-a04b-7b85-8a85-430cbbbc75e0",
+            "day": "SATURDAY",
+            "date": null,
+            "startTime": "20:00",
+            "minutes": 60
+          },
+          {
+            "id": "01a2c982-a04b-7ca3-b022-76d27e9390ec",
+            "day": "MONDAY",
+            "date": null,
+            "startTime": "20:00",
+            "minutes": 60
+          }
+        ],
+        "sessions": 1,
+        "price": 180,
+        "total": 180
+      },
+      "address": null,
+      "note": null,
+      "createdAt": "2026-12-31T00:32:04.366563Z",
+      "answerBy": "2027-01-01T00:34:07.156600Z",
+      "closedAt": null,
+      "declineReason": null,
+      "message": null,
+      "suggestedGroup": null,
+      "firstDate": "2027-01-06",
+      "lastDate": "2027-01-06",
+      "paid": 0,
+      "notPaid": 230,
+      "late": false
+    },
+    "payments": [
+      {
+        "id": "01a2c984-b4c6-7ecc-ab77-685e87145571",
+        "bookingId": "01a2c982-d50e-78bc-ab12-8aa5c85ca6c3",
+        "teacher": {
+          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "fullName": "Hala Mostafa"
+        },
+        "parent": {
+          "id": "01a2c982-9c8f-714b-9d54-334b3b37a576",
+          "fullName": "خالد عبد الله"
+        },
+        "student": {
+          "id": "01a2c982-9c96-78d0-ab9d-f1329c79cbe9",
+          "fullName": "حمزة خالد"
+        },
+        "group": {
+          "id": "01a2c982-9f55-7b3f-943c-1860b08895e2",
+          "name": "Private"
+        },
+        "number": 1,
+        "sessions": 1,
+        "missed": 0,
+        "price": 230,
+        "amount": 230,
+        "firstDate": "2027-01-06",
+        "lastDate": "2027-01-06",
+        "dueDate": "2027-01-06",
+        "seatKeptUntil": "2027-01-13",
+        "status": "DUE",
+        "method": "CASH",
+        "paidAt": null,
+        "markedBy": null
+      }
+    ],
+    "refunds": [],
+    "unusedSessions": 0
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `BOOKING_NOT_FOUND` | no such booking of this user | Booking not found |
+| 409 | `BOOKING_NOT_WAITING` | not `OFFERED`, or `answerBy` has passed | This request has already been answered or closed |
+| 409 | `GROUP_FULL` | the seats are taken | There are not enough seats in this group |
+| 409 | `STUDENT_OTHER_GRADE` | the group is for another grade | A group can only have students of its own grade |
+| 409 | `BOOKING_TOO_LONG` | not enough lessons left in the season | There are not enough lessons left in the season for this booking |
+| 409 | `PLAN_FULL` | more students than the plan allows; the text names the next plan and its price | The Free plan is full: it is for up to 20 students. The next plan is Start, for 149 EGP a month or 1,190 EGP a season |
+| 409 | `SEASON_ENDED` | its last day has passed | This season has ended, so it can only be read |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "BOOKING_NOT_FOUND",
+  "message": "Booking not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="bk-cancel"></a>
+
+### Cancel a booking
+
+`POST /api/me/bookings/{id}/cancel`
+
+Needs `MY_BOOKINGS_UPDATE`. Only before the first payment. If the student was already in the group, they leave it. Lessons they came to are still to be paid.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+```http
+POST /api/me/bookings/01a2c982-d50e-78bc-ab12-8aa5c85ca6c3/cancel
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "booking": {
+      "id": "01a2c982-d50e-78bc-ab12-8aa5c85ca6c3",
+      "status": "CANCELLED",
+      "teacher": {
+        "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+        "fullName": "Hala Mostafa"
+      },
+      "parent": {
+        "id": "01a2c982-9c8f-714b-9d54-334b3b37a576",
+        "fullName": "خالد عبد الله"
+      },
+      "student": {
+        "kind": "CHILD",
+        "id": "01a2c982-9c96-78d0-ab9d-f1329c79cbe9",
+        "fullName": "حمزة خالد",
+        "grade": "PREP_1"
+      },
+      "group": {
+        "id": "01a2c982-9f55-7b3f-943c-1860b08895e2",
+        "name": "Private"
+      },
+      "place": "STUDENT_HOME",
+      "slots": [
+        {
+          "id": "01a2c982-9f52-7408-8656-90d3bd890698",
+          "day": "WEDNESDAY",
+          "date": null,
+          "startTime": "19:00",
+          "minutes": 60
+        }
+      ],
+      "length": "ONE_SESSION",
+      "sessions": 1,
+      "price": 230,
+      "total": 230,
+      "asked": {
+        "place": "CENTER",
+        "slots": [
+          {
+            "id": "01a2c982-a04b-7b85-8a85-430cbbbc75e0",
+            "day": "SATURDAY",
+            "date": null,
+            "startTime": "20:00",
+            "minutes": 60
+          },
+          {
+            "id": "01a2c982-a04b-7ca3-b022-76d27e9390ec",
+            "day": "MONDAY",
+            "date": null,
+            "startTime": "20:00",
+            "minutes": 60
+          }
+        ],
+        "sessions": 1,
+        "price": 180,
+        "total": 180
+      },
+      "address": null,
+      "note": null,
+      "createdAt": "2026-12-31T00:32:04.366563Z",
+      "answerBy": "2027-01-01T00:34:07.156600Z",
+      "closedAt": "2026-12-31T00:34:07.195050Z",
+      "declineReason": null,
+      "message": null,
+      "suggestedGroup": null,
+      "firstDate": "2027-01-06",
+      "lastDate": "2027-01-06",
+      "paid": 0,
+      "notPaid": 0,
+      "late": false
+    },
+    "payments": [
+      {
+        "id": "01a2c984-b4c6-7ecc-ab77-685e87145571",
+        "bookingId": "01a2c982-d50e-78bc-ab12-8aa5c85ca6c3",
+        "teacher": {
+          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "fullName": "Hala Mostafa"
+        },
+        "parent": {
+          "id": "01a2c982-9c8f-714b-9d54-334b3b37a576",
+          "fullName": "خالد عبد الله"
+        },
+        "student": {
+          "id": "01a2c982-9c96-78d0-ab9d-f1329c79cbe9",
+          "fullName": "حمزة خالد"
+        },
+        "group": {
+          "id": "01a2c982-9f55-7b3f-943c-1860b08895e2",
+          "name": "Private"
+        },
+        "number": 1,
+        "sessions": 1,
+        "missed": 0,
+        "price": 230,
+        "amount": 230,
+        "firstDate": "2027-01-06",
+        "lastDate": "2027-01-06",
+        "dueDate": "2027-01-06",
+        "seatKeptUntil": "2027-01-13",
+        "status": "CANCELLED",
+        "method": "CASH",
+        "paidAt": null,
+        "markedBy": null
+      }
+    ],
+    "refunds": [],
+    "unusedSessions": 0
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `BOOKING_NOT_FOUND` | no such booking of this user | Booking not found |
+| 409 | `BOOKING_PAID` | ask the teacher to end it | This booking has been paid. Ask the teacher to end it |
+| 409 | `BOOKING_CLOSED` | it is closed already | This booking is closed |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "BOOKING_NOT_FOUND",
+  "message": "Booking not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="totals"></a>
+
+### Get my totals
+
+`GET /api/me/payments/totals`
+
+Needs `MY_BOOKINGS_READ`. `received` is what I paid. `from` and `to` only limit what was paid and refunded.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `from` | query | date `2028-09-16` | no |  |
+| `to` | query | date `2028-09-16` | no |  |
+
+```http
+GET /api/me/payments/totals
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [MoneyResponse](#moneyresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "received": 1120,
+    "notPaid": 0,
+    "upcoming": 3360,
+    "toRefund": 0,
+    "refunded": 0
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+Only the [errors any call can give](#any-error).
+
+<a id="payments"></a>
+
+### List my payments
+
+`GET /api/me/payments`
+
+Needs `MY_BOOKINGS_READ`. In order of the day they are due, the latest first. `from` and `to` are the first and last of these days. `page` starts at 0 and `size` is at most 100.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `studentId` | query | UUID | no |  |
+| `status` | query | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
+| `from` | query | date `2028-09-16` | no |  |
+| `to` | query | date `2028-09-16` | no |  |
+| `page` | query | number | no | 0 |
+| `size` | query | number | no | 20 |
+
+```http
+GET /api/me/payments
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a [page](#page) of [PaymentResponse](#paymentresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "items": [
+      {
+        "id": "01a2c982-d453-7041-8d36-d23d31636222",
+        "bookingId": "01a2c982-d44c-7eb4-97e4-000ff9a344c4",
+        "teacher": {
+          "id": "01a2c982-98ec-7ced-aba0-0331ab9b2f08",
+          "fullName": "طارق فؤاد"
+        },
+        "parent": {
+          "id": "01a2c982-9c8f-714b-9d54-334b3b37a576",
+          "fullName": "خالد عبد الله"
+        },
+        "student": {
+          "id": "01a2c982-9c91-793b-9107-40bd232ab1e7",
+          "fullName": "يوسف خالد"
+        },
+        "group": {
+          "id": "01a2c982-9f75-7441-b013-4ed9bb51438b",
+          "name": "سادسة ابتدائي"
+        },
+        "number": 4,
+        "sessions": 8,
+        "missed": 0,
+        "price": 140,
+        "amount": 1120,
+        "firstDate": "2027-03-25",
+        "lastDate": "2027-04-19",
+        "dueDate": "2027-03-24",
+        "seatKeptUntil": "2027-03-31",
+        "status": "DUE",
+        "method": "CASH",
+        "paidAt": null,
+        "markedBy": null
+      },
+      {
+        "id": "01a2c982-d452-7f81-945f-8ee83cba38f1",
+        "bookingId": "01a2c982-d44c-7eb4-97e4-000ff9a344c4",
+        "teacher": {
+          "id": "01a2c982-98ec-7ced-aba0-0331ab9b2f08",
+          "fullName": "طارق فؤاد"
+        },
+        "parent": {
+          "id": "01a2c982-9c8f-714b-9d54-334b3b37a576",
+          "fullName": "خالد عبد الله"
+        },
+        "student": {
+          "id": "01a2c982-9c91-793b-9107-40bd232ab1e7",
+          "fullName": "يوسف خالد"
+        },
+        "group": {
+          "id": "01a2c982-9f75-7441-b013-4ed9bb51438b",
+          "name": "سادسة ابتدائي"
+        },
+        "number": 3,
+        "sessions": 8,
+        "missed": 0,
+        "price": 140,
+        "amount": 1120,
+        "firstDate": "2027-02-25",
+        "lastDate": "2027-03-22",
+        "dueDate": "2027-02-24",
+        "seatKeptUntil": "2027-03-03",
+        "status": "DUE",
+        "method": "CASH",
+        "paidAt": null,
+        "markedBy": null
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 5,
+    "totalPages": 1
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_PAGE",
+  "message": "The page must be 0 or more, and the page size between 1 and 100",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="refunds"></a>
+
+### List my refunds
+
+`GET /api/me/refunds`
+
+Needs `MY_BOOKINGS_READ`. The latest first. `page` starts at 0 and `size` is at most 100.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `status` | query | `TO_REFUND` \| `REFUNDED` \| `NOT_RECEIVED` | no |  |
+| `page` | query | number | no | 0 |
+| `size` | query | number | no | 20 |
+
+```http
+GET /api/me/refunds
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a [page](#page) of [RefundResponse](#refundresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "items": [
+      {
+        "id": "01a2c984-b459-7656-8888-ee5683087984",
+        "bookingId": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+        "teacher": {
+          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "fullName": "Hala Mostafa"
+        },
+        "parent": {
+          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "fullName": "Hossam Badr"
+        },
+        "student": {
+          "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+          "fullName": "Lina Badr"
+        },
+        "sessions": 5,
+        "amount": 900,
+        "status": "NOT_RECEIVED",
+        "method": "CASH",
+        "createdAt": "2026-12-31T00:34:07.065438Z",
+        "refundedAt": "2026-12-31T00:34:07.098881Z"
+      },
+      {
+        "id": "01a2c982-d5e5-7fdf-96dc-8a49255c7c44",
+        "bookingId": "01a2c982-d543-7445-a5dd-22d675673a2a",
+        "teacher": {
+          "id": "01a2c982-98ec-7ced-aba0-0331ab9b2f08",
+          "fullName": "طارق فؤاد"
+        },
+        "parent": {
+          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "fullName": "Hossam Badr"
+        },
+        "student": {
+          "id": "01a2c982-9d12-74d0-aee4-6f120d3e57df",
+          "fullName": "Fares Badr"
+        },
+        "sessions": 20,
+        "amount": 2000,
+        "status": "TO_REFUND",
+        "method": null,
+        "createdAt": "2026-12-31T00:32:04.582057Z",
+        "refundedAt": null
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 2,
+    "totalPages": 1
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_PAGE",
+  "message": "The page must be 0 or more, and the page size between 1 and 100",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="refund-answer"></a>
+
+### Say whether a refund arrived
+
+`PUT /api/me/refunds/{id}`
+
+Needs `MY_BOOKINGS_UPDATE`. Only after the teacher marked it as paid back. With `received` false the teacher sees that it did not arrive, and with true it is settled.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `received` | true or false | yes |  |
+
+```http
+PUT /api/me/refunds/01a2c984-b459-7656-8888-ee5683087984
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "received": false
+}
+```
+
+#### Response
+
+Status 200: `data` is [RefundResponse](#refundresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "id": "01a2c984-b459-7656-8888-ee5683087984",
+    "bookingId": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+    "teacher": {
+      "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+      "fullName": "Hala Mostafa"
+    },
+    "parent": {
+      "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+      "fullName": "Hossam Badr"
+    },
+    "student": {
+      "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+      "fullName": "Lina Badr"
+    },
+    "sessions": 5,
+    "amount": 900,
+    "status": "NOT_RECEIVED",
+    "method": "CASH",
+    "createdAt": "2026-12-31T00:34:07.065438Z",
+    "refundedAt": "2026-12-31T00:34:07.098881Z"
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `REFUND_NOT_FOUND` | no such refund of this user | Refund not found |
+| 409 | `REFUND_NOT_DONE` | the teacher has not marked it yet | The teacher has not marked this refund as paid back yet |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "REFUND_NOT_FOUND",
+  "message": "Refund not found",
+  "data": null,
+  "errors": {}
+}
+```
 
 <a id="me-save"></a>
 
@@ -2188,6 +3685,7 @@ Status 200: `data` is null.
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `CHILD_NOT_FOUND` | no such child of this user | Child not found |
+| 409 | `STUDENT_HAS_BOOKING` | a booking is running: cancel it, or ask the teacher to end it | This student has a booking. Use its payments, or end it first |
 
 For example, status 404:
 
@@ -2676,6 +4174,115 @@ Only the [errors any call can give](#any-error).
 | `passwordChangedAt` | time in UTC | yes |  |
 | `createdAt` | time in UTC | yes |  |
 
+### BookingOptionsResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `teacher` | [PersonOption](#personoption) | no |  |
+| `takingNewStudents` | true or false | no | When false, only students who already learn with the teacher can book |
+| `groups` | list of [BookableGroup](#bookablegroup) | no | Those for the grade of the student, also full ones, in seasons that have not ended |
+| `freeSlots` | list of [BookableSlot](#bookableslot) | no | Times without a group |
+| `prices` | list of [PriceResponse](#priceresponse) | no | EGP for one session, for the grade of the student. All grades when it is not known |
+
+### BookingQuoteResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `sessions` | number | no |  |
+| `price` | number | no |  |
+| `total` | number | no |  |
+| `payments` | list of [PlannedPayment](#plannedpayment) | no |  |
+
+### BookingDetailsResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `booking` | [BookingResponse](#bookingresponse) | no |  |
+| `payments` | list of [PaymentResponse](#paymentresponse) | no |  |
+| `refunds` | list of [RefundResponse](#refundresponse) | no |  |
+| `unusedSessions` | number | no | Paid sessions that the student missed and that no payment can be reduced for. They are refunded when the student leaves the group |
+
+### BookingResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `status` | text | no |  |
+| `teacher` | [PersonOption](#personoption) | no |  |
+| `parent` | [PersonOption](#personoption) | no | Who asked and pays. The same person as the student when that is a `USER` |
+| `student` | [BookingStudent](#bookingstudent) | no |  |
+| `group` | [GroupOption](#groupoption) | yes | Null while the teacher has not chosen one |
+| `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
+| `slots` | list of [SlotResponse](#slotresponse) | no | Of the group, or those that were asked for |
+| `length` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | no |  |
+| `sessions` | number | no |  |
+| `price` | number | no | Of one session |
+| `total` | number | no |  |
+| `asked` | [AskedFor](#askedfor) | yes | Only when the teacher offered something else |
+| `address` | text | yes | The teacher's home or another place. Parents get it after the first payment, and it is null until then |
+| `note` | text | yes |  |
+| `createdAt` | time in UTC | no |  |
+| `answerBy` | time in UTC | no | Until when the teacher can answer while it is `WAITING`, or the parent while it is `OFFERED` |
+| `closedAt` | time in UTC | yes |  |
+| `declineReason` | `FULL` \| `TOO_FAR` \| `OTHER_GRADE` \| `NO_NEW_STUDENTS` \| `OTHER` | yes |  |
+| `message` | text | yes |  |
+| `suggestedGroup` | [BookableGroup](#bookablegroup) | yes | What the teacher suggested when declining |
+| `firstDate` | date `2028-09-16` | yes | Of the lessons. Null until it is accepted |
+| `lastDate` | date `2028-09-16` | yes |  |
+| `paid` | number | no |  |
+| `notPaid` | number | no | What is still to be paid, also later |
+| `late` | true or false | no | The next payment is late |
+
+### MoneyResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `received` | number | no | Between `from` and `to`, or ever |
+| `notPaid` | number | no | Due today or before |
+| `upcoming` | number | no | Due later |
+| `toRefund` | number | no | Not refunded yet, or the parent says it did not arrive |
+| `refunded` | number | no | Between `from` and `to`, or ever. It is not taken off `received` |
+
+### PaymentResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `bookingId` | UUID | no |  |
+| `teacher` | [PersonOption](#personoption) | no |  |
+| `parent` | [PersonOption](#personoption) | no |  |
+| `student` | [PersonOption](#personoption) | no |  |
+| `group` | [GroupOption](#groupoption) | yes |  |
+| `number` | number | no | Its place among the payments of the booking, from 1 |
+| `sessions` | number | no |  |
+| `missed` | number | no | Sessions missed before, which are taken off |
+| `price` | number | no |  |
+| `amount` | number | no |  |
+| `firstDate` | date `2028-09-16` | no | Of the lessons it is for |
+| `lastDate` | date `2028-09-16` | no |  |
+| `dueDate` | date `2028-09-16` | no |  |
+| `seatKeptUntil` | date `2028-09-16` | no | After it the teacher can free the seat |
+| `status` | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
+| `method` | `CASH` | no |  |
+| `paidAt` | time in UTC | yes |  |
+| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived |
+
+### RefundResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `bookingId` | UUID | no |  |
+| `teacher` | [PersonOption](#personoption) | no |  |
+| `parent` | [PersonOption](#personoption) | no |  |
+| `student` | [PersonOption](#personoption) | no |  |
+| `sessions` | number | no |  |
+| `amount` | number | no |  |
+| `status` | `TO_REFUND` \| `REFUNDED` \| `NOT_RECEIVED` | no |  |
+| `method` | `CASH` \| `TRANSFER` | yes |  |
+| `createdAt` | time in UTC | no |  |
+| `refundedAt` | time in UTC | yes |  |
+
 ### DeviceResponse
 
 | Field | Type | Can be null | Notes |
@@ -2760,6 +4367,92 @@ Only the [errors any call can give](#any-error).
 | `reviewRequestedAt` | time in UTC | yes | When a teacher sent their photo and ID to be checked. A pending teacher without it is not ready for review |
 | `rejectionReason` | text | yes | What a teacher must fix before sending their photo and ID again. Null unless an admin turned them down |
 
+### PersonOption
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `fullName` | text | no |  |
+
+### BookableGroup
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `name` | text | no |  |
+| `grade` | text | no |  |
+| `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
+| `center` | [GroupCenter](#groupcenter) | yes |  |
+| `slots` | list of [SlotResponse](#slotresponse) | no |  |
+| `seatsLeft` | number | no |  |
+| `endDate` | date `2028-09-16` | no | Of its season |
+
+### BookableSlot
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `slot` | [SlotResponse](#slotresponse) | no |  |
+| `seasonId` | UUID | no |  |
+| `endDate` | date `2028-09-16` | no |  |
+
+### PriceResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `grade` | text | no |  |
+| `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
+| `oneSession` | number | no |  |
+| `severalSessions` | number | no |  |
+| `term` | number | no |  |
+| `fullYear` | number | no |  |
+
+### PlannedPayment
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `number` | number | no |  |
+| `sessions` | number | no |  |
+| `amount` | number | no |  |
+| `firstDate` | date `2028-09-16` | no |  |
+| `lastDate` | date `2028-09-16` | no |  |
+| `dueDate` | date `2028-09-16` | no |  |
+
+### BookingStudent
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `kind` | `USER` \| `CHILD` | no |  |
+| `id` | UUID | no |  |
+| `fullName` | text | no |  |
+| `grade` | text | yes |  |
+
+### GroupOption
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `name` | text | no |  |
+
+### SlotResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no |  |
+| `date` | date `2028-09-16` | yes | null for a weekly time |
+| `startTime` | text | no |  |
+| `minutes` | number | no |  |
+
+### AskedFor
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
+| `slots` | list of [SlotResponse](#slotresponse) | no |  |
+| `sessions` | number | no |  |
+| `price` | number | no |  |
+| `total` | number | no |  |
+
 ### TeacherOption
 
 | Field | Type | Can be null | Notes |
@@ -2815,13 +4508,6 @@ Only the [errors any call can give](#any-error).
 | `active` | true or false | no |  |
 | `media` | list of [CenterMediaResponse](#centermediaresponse) | no |  |
 
-### GroupTeacher
-
-| Field | Type | Can be null | Notes |
-|---|---|---|---|
-| `id` | UUID | no |  |
-| `fullName` | text | no |  |
-
 ### GroupCenter
 
 | Field | Type | Can be null | Notes |
@@ -2829,26 +4515,12 @@ Only the [errors any call can give](#any-error).
 | `id` | UUID | no |  |
 | `name` | text | no |  |
 
-### SlotResponse
+### GroupTeacher
 
 | Field | Type | Can be null | Notes |
 |---|---|---|---|
 | `id` | UUID | no |  |
-| `day` | `MONDAY` \| `TUESDAY` \| `WEDNESDAY` \| `THURSDAY` \| `FRIDAY` \| `SATURDAY` \| `SUNDAY` | no |  |
-| `date` | date `2028-09-16` | yes | null for a weekly time |
-| `startTime` | text | no |  |
-| `minutes` | number | no |  |
-
-### PriceResponse
-
-| Field | Type | Can be null | Notes |
-|---|---|---|---|
-| `grade` | text | no |  |
-| `place` | `CENTER` \| `STUDENT_HOME` \| `TEACHER_HOME` \| `OTHER` | no |  |
-| `oneSession` | number | no |  |
-| `severalSessions` | number | no |  |
-| `term` | number | no |  |
-| `fullYear` | number | no |  |
+| `fullName` | text | no |  |
 
 ### StudentSessionResponse
 
@@ -2882,35 +4554,29 @@ Only the [errors any call can give](#any-error).
 | `sizeBytes` | number | no |  |
 | `uploadedAt` | time in UTC | no |  |
 
-### GroupOption
-
-| Field | Type | Can be null | Notes |
-|---|---|---|---|
-| `id` | UUID | no |  |
-| `name` | text | no |  |
-
 <a id="missing"></a>
 
 ## What is missing
 
-Screens of the design that this backend cannot serve yet, or only in part. No paths are proposed here, because the rules for money and bookings have to be decided first.
+Screens of the design that this backend cannot serve yet, or only in part. No paths are proposed here, because their rules have to be decided first.
 
 | Design | Screens | Backend today |
 |---|---|---|
 | 1.1 to 1.4 | Create an account | Ready: `POST /api/auth/codes`, `POST /api/auth/register/user`. The text of the terms is missing |
 | 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
-| 4.1 to 4.8 | Book and pay | Missing: bookings and payments |
-| 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, payments, comments and messages |
+| 4.1 to 4.15 | Book and pay | Ready for cash: `/api/me/bookings`. Missing: paying online, undoing a cancelled request, and the first day that the parent chooses |
+| 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, comments and messages. The payments (5.3) are ready: `GET /api/me/payments` |
 | 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times, and `GET /api/me/children/{id}/attendance` who came |
 | 6.2, 6.3 | Tell about an absence | Missing |
-| 7.1 to 7.4 | Move and refund | Missing |
+| 7.1, 7.2 | Approve a move | Missing |
 | 8.1, 8.2 | Rate the teacher | Missing |
-| 9.1, 9.2 | Payments and receipts | Missing |
+| 9.1, 9.6, 9.8 | Payments | Ready for cash: `GET /api/me/payments`, `GET /api/me/payments/totals`, `GET /api/me/refunds` |
+| 9.2 to 9.5, 9.7 | Receipts, paying online, a session that did not happen | Missing |
 | 10.1, 10.2 | Account and details | Ready: `GET` and `PATCH /api/me`. A new number needs a code: `PUT /api/me/phone`. Notification choices are missing |
 | 10.6 | Saved teachers | Missing. `GET /api/me/memberships` gives the teachers they learn with |
 | 10.11, 10.12 | Help, report a problem | Missing: sending a problem |
 | 10.13 | Delete account | Missing. The app stores require it |
 | 11.4, 11.5 | Keep the seat | Missing |
-| 11.6 | Past years | Partly: `study-groups` and `attendance` include seasons that have ended. Money is missing |
+| 11.6 | Past years | Partly: `study-groups` and `attendance` include seasons that have ended. The payments are in `GET /api/me/payments` |
 
 Signing in with Google, Apple or Facebook (`POST /api/auth/social`, and `POST /api/me/social-accounts` to link an account) is built but off until an admin of the server configures it.

@@ -4,6 +4,8 @@ package com.elmistr.backend.enums
 class ProviderField(val name: String, val secret: Boolean = false, val required: Boolean = true, val format: Regex? = null)
 
 private val TEMPLATE = Regex("[a-z0-9_]{1,512}")
+/** From 1 to 65535. */
+private val PORT = Regex("0*([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])")
 private val EMAIL = Regex("[^@\\s<>,;]+@[^@\\s<>,;]+\\.[^@\\s<>,;]+")
 
 /**
@@ -45,7 +47,7 @@ enum class OtpProvider(val channel: OtpChannel, val fields: List<ProviderField>)
 		OtpChannel.EMAIL,
 		listOf(
 			ProviderField("host", format = Regex("[A-Za-z0-9.-]{1,253}")),
-			ProviderField("port", format = Regex("[0-9]{1,5}")),
+			ProviderField("port", format = PORT),
 			ProviderField("username"),
 			ProviderField("password", secret = true),
 			ProviderField("fromEmail", format = EMAIL),

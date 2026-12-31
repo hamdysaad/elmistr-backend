@@ -177,12 +177,5 @@ fun GroupSlot.toResponse() = SlotResponse(requireId(), weekday, onlyOn, LocalTim
 
 fun GroupStudent.toResponse(price: TeacherPrice?) = GroupStudentResponse(
 	kind, studentId, fullName, studentGrade, paysFor, paidInCash,
-	price?.let {
-		when (paysFor) {
-			BookingLength.ONE_SESSION -> it.oneSession
-			BookingLength.SEVERAL_SESSIONS -> it.severalSessions
-			BookingLength.TERM -> it.term
-			BookingLength.FULL_YEAR -> it.fullYear
-		}
-	},
+	price?.of(paysFor),
 )

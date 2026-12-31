@@ -42,7 +42,7 @@ class TeachingGroupController(private val groups: TeachingGroupService, private 
 	@Operation(summary = "Get a group with its students")
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority('MY_SEASONS_READ')")
-	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<GroupDetailsResponse> = ok(groups.get(jwt.userId, id))
+	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<GroupDetailsResponse> = ok(groups.get(jwt.userId, id, byTeacher = true))
 
 	@Operation(summary = "Update a group", description = "Fields left out are not changed. When `slotIds` is sent, it replaces all of them, and slots left out are free again.")
 	@PatchMapping("/{id}")

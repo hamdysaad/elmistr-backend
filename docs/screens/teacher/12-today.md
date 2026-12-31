@@ -2,7 +2,7 @@
 
 Teacher app, design screen 9.1. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-The app as built works out the lessons on the phone from the `slots` of the groups in open seasons. `GET /api/me/teacher/sessions/today` now has them, with the ones of centers and whether each was started. The unpaid amount has no endpoint yet.
+The app as built works out the lessons on the phone from the `slots` of the groups in open seasons. `GET /api/me/teacher/sessions/today` now has them, with the ones of centers and whether each was started. The unpaid amount is `notPaid` in the totals of [Earnings](48-earnings.md).
 
 ## Calls
 
@@ -219,6 +219,7 @@ Status 200: `data` is [SeasonDetailsResponse](#seasondetailsresponse).
 | Status | Code | When | Text in English |
 |---|---|---|---|
 | 404 | `SEASON_NOT_FOUND` | no such season of this teacher | Season not found |
+| 409 | `PLAN_NEEDED` | it has ended, and the teacher is on the Free plan | Old seasons are not part of the Free plan. Choose a bigger plan to open them |
 
 For example, status 404:
 

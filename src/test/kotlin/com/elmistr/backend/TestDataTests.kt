@@ -71,6 +71,10 @@ class TestDataTests {
 			val id = get("/api/centers?search=$center").expect(200).body!!["items"][0]["id"].uuid()
 			assertEquals(count, free("/api/centers/$id/seasons/${get("/api/centers/$id/seasons").expect(200).body!![0]["id"].uuid()}/slots"))
 		}
+		assertEquals(listOf(8, 2, 1), listOf("", "?status=WAITING", "?status=DECLINED").map { total("/api/bookings$it") })
+		assertEquals(listOf(3, 1), listOf("PAID", "LATE").map { total("/api/payments?status=$it") })
+		assertEquals(1, total("/api/refunds?status=TO_REFUND"))
+		assertEquals(2, total("/api/subscriptions?state=ACTIVE"))
 		get("/api/children/$UNKNOWN").expect(404, "CHILD_NOT_FOUND")
 		get("/api/children?sort=userId").expect(400, "INVALID_SORT")
 

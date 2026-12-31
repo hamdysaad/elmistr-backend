@@ -60,12 +60,13 @@ class SessionController(private val sessions: GroupSessionService) : BaseControl
 		@RequestParam(required = false) status: SessionStatus?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<SessionResponse>> = ok(sessions.list(jwt.userId, SessionFilter(seasonId, groupId, status), page, size))
+	): BaseResponse<PageResponse<SessionResponse>> = ok(sessions.list(jwt.userId, SessionFilter(seasonId, groupId, status), page, size, byTeacher = true))
 
 	@Operation(summary = "Get a session with its students", description = "Their names and prices are those of the day of the session.")
 	@GetMapping("/sessions/{id}")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_READ')")
-	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<SessionDetailsResponse> = ok(sessions.get(jwt.userId, id))
+	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<SessionDetailsResponse> =
+		ok(sessions.get(jwt.userId, id, byTeacher = true))
 
 	@Operation(
 		summary = "Start a session",

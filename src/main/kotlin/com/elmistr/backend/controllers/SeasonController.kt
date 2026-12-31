@@ -52,7 +52,7 @@ class SeasonController(private val seasons: SeasonService, private val groups: T
 	@Operation(summary = "Get a season with its groups")
 	@GetMapping("/{id}")
 	@PreAuthorize("hasAuthority('MY_SEASONS_READ')")
-	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<SeasonDetailsResponse> = ok(seasons.get(jwt.userId, id))
+	fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<SeasonDetailsResponse> = ok(seasons.get(jwt.userId, id, byTeacher = true))
 
 	@Operation(summary = "Create a season", description = "Its dates cannot overlap another season of my own.")
 	@PostMapping
@@ -92,7 +92,7 @@ class SeasonController(private val seasons: SeasonService, private val groups: T
 	@Operation(summary = "List the slots of a season", description = "From Saturday. `group` is null while a slot is free. Only for a season of my own.")
 	@GetMapping("/{id}/slots")
 	@PreAuthorize("hasAuthority('MY_SEASONS_READ')")
-	fun slots(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<List<SeasonSlotResponse>> = ok(slots.list(jwt.userId, id))
+	fun slots(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<List<SeasonSlotResponse>> = ok(slots.list(jwt.userId, id, byTeacher = true))
 
 	@Operation(
 		summary = "Add slots to a season",

@@ -1,7 +1,6 @@
 package com.elmistr.backend.services
 
 import com.elmistr.backend.entities.GroupSession
-import com.elmistr.backend.entities.GroupSlot
 import com.elmistr.backend.entities.Season
 import com.elmistr.backend.entities.SessionStudent
 import com.elmistr.backend.entities.TeachingGroup
@@ -61,6 +60,8 @@ class GroupSessionService(
 	private val groups: TeachingGroupService,
 	private val users: UserRepository,
 	private val children: ChildRepository,
+	private val plans: PlanService,
+	private val payments: PaymentService,
 ) : BaseService() {
 
 	/** Every slot of today in order of time, and any other session of today or that is still running. */
@@ -68,7 +69,7 @@ class GroupSessionService(
 	fun today(teacherId: UUID): List<TodaySessionResponse> {
 		val today = Season.today()
 		val started = sessions.findOnDayOrRunning(teacherId, today)
-		val planned = groupRepository.findOfTeacherBetween(teacherId, today, today).flatMap { group -> group.slots.filter { it.isToday() }.map { group to it } }
+		val planned = groupRepository.findOfTeacherBetween(teacherId, today, today).flatMap { group -> group.slots.filter { it.isOn(today) }.map { group to it } }
 			.filter { (group, slot) -> started.none { it.isAt(group, slot.startMinute) } }
 			.map { (group, slot) -> today(group, slot.startMinute, slot.minutes, group.students.size, null) }
 		return (planned + started.map { today(it.teachingGroup, it.startMinute, it.minutes, it.students.size, it.toResponse()) }).sortedBy { it.startTime }
@@ -79,9 +80,10 @@ class GroupSessionService(
 		minuteOfDay(startMinute), minutes, students, session,
 	)
 
-	/** The latest first. With [centerId], only those of groups that meet there. */
+	/** The latest first. With [centerId], only those of groups that meet there. With [byTeacher], old seasons need a plan. */
 	@Transactional(readOnly = true)
-	fun list(teacherId: UUID, filter: SessionFilter, page: Int, size: Int, centerId: UUID? = null): PageResponse<SessionResponse> {
+	fun list(teacherId: UUID, filter: SessionFilter, page: Int, size: Int, centerId: UUID? = null, byTeacher: Boolean = false): PageResponse<SessionResponse> {
+		val withOld = !byTeacher || plans.canOpenOldSeasons(teacherId)
 		val wanted = Specification<GroupSession> { session, _, sql ->
 			val group = session.get<TeachingGroup>("teachingGroup")
 			val season = group.get<Season>("season")
@@ -91,6 +93,7 @@ class GroupSessionService(
 				filter.groupId?.let { sql.equal(group.get<UUID>("id"), it) },
 				filter.status?.let { val ended = session.get<Instant>("endedAt"); if (it == SessionStatus.RUNNING) sql.isNull(ended) else sql.isNotNull(ended) },
 				centerId?.let { sql.equal(group.get<Any>("center").get<UUID>("id"), it) },
+				if (withOld) null else sql.or(sql.isNull(season.get<UUID>("teacherId")), sql.greaterThanOrEqualTo(season.get("endDate"), Season.today())),
 			)
 			sql.and(*conditions.toTypedArray())
 		}
@@ -103,11 +106,12 @@ class GroupSessionService(
 		return list(teacherId, filter, page, size)
 	}
 
-	/** With [centerId], one of a group that meets elsewhere is "not found". */
+	/** With [centerId], one of a group that meets elsewhere is "not found". With [byTeacher], one of an old season needs a plan. */
 	@Transactional(readOnly = true)
-	fun get(teacherId: UUID, id: UUID, centerId: UUID? = null): SessionDetailsResponse {
+	fun get(teacherId: UUID, id: UUID, centerId: UUID? = null, byTeacher: Boolean = false): SessionDetailsResponse {
 		val session = find(teacherId, id)
 		if (centerId != null && session.teachingGroup.center?.id != centerId) throw NotFoundException(ErrorCode.SESSION_NOT_FOUND)
+		if (byTeacher) plans.requireMayOpen(session.teachingGroup.season)
 		return session.toDetails()
 	}
 
@@ -118,7 +122,7 @@ class GroupSessionService(
 		if (users.findById(teacherId).orElse(null)?.status != UserStatus.ACTIVE) throw ConflictException(ErrorCode.TEACHER_NOT_ACTIVE)
 		val today = Season.today()
 		val start = request.startTime.hour * 60 + request.startTime.minute
-		val slot = group.slots.find { it.isToday() && it.startMinute == start }?.takeIf { today in group.season.startDate..group.season.endDate }
+		val slot = group.slots.find { it.isOn(today) && it.startMinute == start }?.takeIf { today in group.season.startDate..group.season.endDate }
 			?: throw ConflictException(ErrorCode.SESSION_NOT_TODAY)
 		val started = sessions.findOnDayOrRunning(teacherId, today)
 		started.find { it.endedAt == null }?.let { throw ConflictException(ErrorCode.SESSION_RUNNING, it.teachingGroup.name) }
@@ -161,9 +165,14 @@ class GroupSessionService(
 		seasons.lock(teacherId)
 		val session = find(teacherId, id)
 		// One that is still running can always be finished.
-		if (session.endedAt != null) seasons.requireOpen(session.teachingGroup.season)
+		if (session.endedAt != null) {
+			seasons.requireOpen(session.teachingGroup.season)
+			plans.requireMayTeach(session.teachingGroup)
+		}
 		change(session)
-		return sessions.saveAndFlush(session).toDetails()
+		sessions.saveAndFlush(session)
+		if (session.endedAt != null) payments.sessionChanged(session)
+		return session.toDetails()
 	}
 
 	/** Someone who joined the group after the session started is added to it, but not after it has ended. */
@@ -179,7 +188,9 @@ class GroupSessionService(
 		val session = findRunning(teacherId, id)
 		if (session.students.any { it.attendance == null }) throw ConflictException(ErrorCode.ATTENDANCE_MISSING)
 		session.endedAt = now()
-		return sessions.saveAndFlush(session).toDetails()
+		sessions.saveAndFlush(session)
+		payments.sessionChanged(session)
+		return session.toDetails()
 	}
 
 	/** For one started by mistake. Its slot can then be started again. */
@@ -238,7 +249,6 @@ class GroupSessionService(
 
 	private fun find(teacherId: UUID, id: UUID): GroupSession = sessions.findOwn(id, teacherId).orNotFound(ErrorCode.SESSION_NOT_FOUND)
 
-	private fun GroupSlot.isToday() = Season.today().let { today -> if (onlyOn == null) weekday == today.dayOfWeek else onlyOn == today }
 	private fun GroupSession.isAt(group: TeachingGroup, minute: Int) =
 		teachingGroup.id == group.id && startMinute == minute && sessionDate == Season.today()
 

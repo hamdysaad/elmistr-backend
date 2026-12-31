@@ -9,6 +9,7 @@ import com.elmistr.backend.exceptions.BadRequestException
 import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.exceptions.NotFoundException
+import com.elmistr.backend.repositories.BookingRepository
 import com.elmistr.backend.repositories.CenterRepository
 import com.elmistr.backend.repositories.ChildRepository
 import com.elmistr.backend.repositories.GroupStudentRepository
@@ -39,6 +40,7 @@ class MembershipService(
 	private val children: ChildRepository,
 	private val centers: CenterRepository,
 	private val groupStudents: GroupStudentRepository,
+	private val bookings: BookingRepository,
 	private val userService: UserService,
 	private val jdbc: JdbcClient,
 ) : BaseService() {
@@ -68,7 +70,10 @@ class MembershipService(
 	/** Also takes them out of the groups of that teacher, except in seasons that have ended. The records of the groups stay. */
 	fun removeTeacher(actorId: UUID, kind: StudentKind, studentId: UUID, teacherId: UUID) {
 		val student = lock(actorId, kind, studentId)
-		if (!student.teachers.removeIf { it.id == teacherId }) return
+		if (student.teachers.none { it.id == teacherId }) return
+		// Someone has to look at the money first.
+		if (bookings.existsRunning(studentId, teacherId)) throw ConflictException(ErrorCode.STUDENT_HAS_BOOKING)
+		student.teachers.removeIf { it.id == teacherId }
 		student.touch()
 		val today = Season.today()
 		groupStudents.deleteAll(

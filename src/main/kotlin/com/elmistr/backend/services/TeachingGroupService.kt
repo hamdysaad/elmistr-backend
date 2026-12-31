@@ -44,10 +44,13 @@ class TeachingGroupService(
 	private val sessions: GroupSessionRepository,
 	private val slots: SlotService,
 	private val progress: ProgressService,
+	private val plans: PlanService,
 ) : BaseService() {
 
+	/** With [byTeacher], one in a season that has ended needs a plan. */
 	@Transactional(readOnly = true)
-	fun get(teacherId: UUID, id: UUID): GroupDetailsResponse = details(find(teacherId, id))
+	fun get(teacherId: UUID, id: UUID, byTeacher: Boolean = false): GroupDetailsResponse =
+		details(find(teacherId, id).also { if (byTeacher) plans.requireMayOpen(it.season) })
 
 	/** The groups a student is in, also in seasons that have ended. The latest first. */
 	@Transactional(readOnly = true)
@@ -135,12 +138,18 @@ class TeachingGroupService(
 	}
 
 	/** For changing it. See [SeasonService.findOpen]. */
-	fun findOpen(teacherId: UUID, id: UUID): TeachingGroup = findTaught(teacherId, id).also { seasons.requireOwn(it.season) }
+	fun findOpen(teacherId: UUID, id: UUID): TeachingGroup = findTaught(teacherId, id).also {
+		seasons.requireOwn(it.season)
+		plans.requireUnlocked(it)
+	}
 
-	/** For its lessons, which the teacher also gives in the season of a center. */
+	/** For its lessons, which the teacher also gives in the season of a center, and while they are paid after a plan has ended. */
 	fun findTaught(teacherId: UUID, id: UUID): TeachingGroup {
 		seasons.lock(teacherId)
-		return find(teacherId, id).also { seasons.requireOpen(it.season) }
+		return find(teacherId, id).also {
+			seasons.requireOpen(it.season)
+			plans.requireMayTeach(it)
+		}
 	}
 
 	/** With [centerId], the progress of the students is only that at the center. */
