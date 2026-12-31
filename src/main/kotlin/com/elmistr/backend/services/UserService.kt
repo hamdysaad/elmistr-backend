@@ -3,6 +3,7 @@ package com.elmistr.backend.services
 import com.elmistr.backend.common.Identifiers
 import com.elmistr.backend.entities.Role
 import com.elmistr.backend.entities.User
+import com.elmistr.backend.enums.App
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.UserStatus
 import com.elmistr.backend.exceptions.BadRequestException
@@ -14,6 +15,7 @@ import com.elmistr.backend.repositories.GroupStudentRepository
 import com.elmistr.backend.repositories.RoleRepository
 import com.elmistr.backend.repositories.TeacherFileRepository
 import com.elmistr.backend.repositories.UserRepository
+import com.elmistr.backend.repositories.findByPhone
 import com.elmistr.backend.requests.ChangePasswordRequest
 import com.elmistr.backend.requests.CreateUserRequest
 import com.elmistr.backend.requests.UpdateUserRequest
@@ -54,11 +56,11 @@ class UserService(
 		emailVerified: Boolean = false,
 	): User {
 		val user = User(firstName.trim(), lastName.trim(), status = status)
+		user.giveRoles(loadRoles(roleNames))
 		password?.let { setPassword(user, it) }
 		email?.let { changeEmail(user, it) }
 		phone?.let { changePhone(user, it) }
 		user.emailVerified = emailVerified && user.email != null
-		user.roles = loadRoles(roleNames)
 		return users.saveAndFlush(user)
 	}
 
@@ -67,13 +69,11 @@ class UserService(
 		createAccount("", "", null, phone, null, setOf(RoleName.USER), UserStatus.ACTIVE).also { it.invitedAt = Instant.now() }
 
 	/** For the owner of the number, who has just confirmed it with a code. What teachers added to the account stays. */
-	fun takeOverInvited(user: User, firstName: String, lastName: String, password: String, role: RoleName, status: UserStatus): User {
+	fun takeOverInvited(user: User, firstName: String, lastName: String, password: String): User {
 		user.firstName = firstName.trim()
 		user.lastName = lastName.trim()
-		user.status = status
 		user.invitedAt = null
 		setPassword(user, password)
-		user.roles += loadRoles(setOf(role))
 		user.touch()
 		return users.saveAndFlush(user)
 	}
@@ -153,7 +153,13 @@ class UserService(
 		requireMayManage(actor, target)
 		requireMayGrant(actor, roleNames)
 		if (RoleName.CENTER in roleNames + target.roleNames()) throw BadRequestException(ErrorCode.CENTER_ROLE_FIXED)
-		target.roles = loadRoles(roleNames)
+		val loaded = loadRoles(roleNames)
+		// Read first, because a query after the change would already save it.
+		val sameNumber = target.phone?.let(users::findAllByPhone).orEmpty()
+		val sameEmail = target.email?.let(users::findAllByEmail).orEmpty()
+		target.giveRoles(loaded)
+		requireFree(sameNumber, target, ErrorCode.PHONE_IN_USE)
+		requireFree(sameEmail, target, ErrorCode.EMAIL_IN_USE)
 		target.touch()
 		return target.toResponse()
 	}
@@ -204,7 +210,8 @@ class UserService(
 	/** For a number its owner has just confirmed with a code. */
 	fun setVerifiedPhone(userId: UUID, phone: String): UserResponse {
 		val user = find(userId)
-		users.findByPhone(phone)?.takeIf { it.invitedAt != null }?.let { mergeInvited(it.requireId(), user) }
+		// A teacher's account stays apart from that of the parent with the same number.
+		if (user.inUserApp) users.findByPhone(phone, App.USER)?.takeIf { it.invitedAt != null }?.let { mergeInvited(it.requireId(), user) }
 		changePhone(user, phone)
 		user.phoneVerified = true
 		return users.saveAndFlush(user).toResponse()
@@ -216,12 +223,10 @@ class UserService(
 	 */
 	private fun mergeInvited(invitedId: UUID, user: User) {
 		val invited = users.findLockedById(invitedId) ?: return
-		val names = user.roleNames()
-		val mayHaveChildren = !user.isPrivileged() && (RoleName.USER in names || RoleName.TEACHER in names)
+		val mayHaveChildren = !user.isPrivileged() && RoleName.USER in user.roleNames()
 		val unchanged = invited.invitedAt != null && invited.status == UserStatus.ACTIVE && invited.email == null &&
 			invited.roleNames() == setOf(RoleName.USER) && groupStudents.findOfUser(invitedId).isEmpty()
 		if (!mayHaveChildren || !unchanged) return
-		if (RoleName.USER !in names) user.roles += loadRoles(setOf(RoleName.USER))
 		user.teachers += invited.teachers
 		user.studyCenters += invited.studyCenters
 		children.findByUserIdOrderById(invitedId).forEach { it.userId = user.requireId() }
@@ -251,7 +256,7 @@ class UserService(
 	private fun changeEmail(user: User, raw: String) {
 		val email = Identifiers.email(raw)
 		if (email == user.email) return
-		if (users.findByEmail(email) != null) throw ConflictException(ErrorCode.EMAIL_IN_USE)
+		requireFree(users.findAllByEmail(email), user, ErrorCode.EMAIL_IN_USE)
 		user.email = email
 		user.emailVerified = false
 	}
@@ -259,9 +264,14 @@ class UserService(
 	private fun changePhone(user: User, raw: String) {
 		val phone = Identifiers.phone(raw)
 		if (phone == user.phone) return
-		if (users.findByPhone(phone) != null) throw ConflictException(ErrorCode.PHONE_IN_USE)
+		requireFree(users.findAllByPhone(phone), user, ErrorCode.PHONE_IN_USE)
 		user.phone = phone
 		user.phoneVerified = false
+	}
+
+	/** One number or email can have an account of a teacher and one of a user. */
+	private fun requireFree(accounts: List<User>, user: User, code: ErrorCode) {
+		if (accounts.any { it !== user && it.sharesAppWith(user) }) throw ConflictException(code)
 	}
 
 	private fun find(id: UUID): User = users.findByIdOrNull(id).orNotFound(ErrorCode.USER_NOT_FOUND)

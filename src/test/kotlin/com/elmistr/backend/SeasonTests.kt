@@ -455,12 +455,14 @@ class SeasonTests {
 		groups(signIn("USER")).expect(404, "CHILD_NOT_FOUND")
 		groups(teacher).expect(403)
 
-		// A teacher can be a parent too.
+		// A teacher can have the number of a parent, but the child stays with the parent's own account.
 		val second = Unique.phone()
-		val own = teacher.newStudent(group, second, "Omar").expect(201).body!!["student"]["id"].uuid()
+		teacher.newStudent(group, second, "Omar").expect(201)
 		val colleague = teacher()
-		assertEquals(setOf("TEACHER", "USER"), claim(colleague, second).expect(200).body!!["roles"].values().map { it.asString() }.toSet())
-		assertEquals(own, db.queryForObject("select id from children where user_id = ?", String::class.java, "${colleague.id}")?.let(UUID::fromString))
+		assertEquals(listOf("TEACHER"), claim(colleague, second).expect(200).body!!["roles"].values().map { it.asString() })
+		assertEquals(0, db.queryForObject("select count(*) from children where user_id = ?", Int::class.java, "${colleague.id}"))
+		assertEquals(2, db.queryForObject("select count(*) from users where phone = ?", Int::class.java, second))
+		claim(teacher(), second).expect(409, "PHONE_IN_USE")
 	}
 
 	@Test
@@ -499,16 +501,26 @@ class SeasonTests {
 		teacher.newStudent(teacher.group(teacher.season(), "Prep 3 A", weekly("MONDAY")), phone).expect(201)
 		val registered = register("teacher", phone, "subjects" to listOf("MATH")).expect(201).body!!["user"]
 		assertEquals("PENDING_APPROVAL", registered["status"].asString())
-		assertEquals(setOf("TEACHER", "USER"), registered["roles"].values().map { it.asString() }.toSet())
+		assertEquals(listOf("TEACHER"), registered["roles"].values().map { it.asString() })
 		assertTrue(registered["permissions"].values().all { it.asString().startsWith("MY_") })
+		// The parent still gets the children, in an account of their own.
+		db.update("delete from phone_codes where phone = ?", phone)
+		val parent = register("user", phone).expect(201)
+		assertEquals(1, api.call("GET", "/api/me/children", token = parent.access).expect(200).body!!["items"].size())
+		db.update("delete from phone_codes where phone = ?", phone)
+		register("teacher", phone, "subjects" to listOf("MATH")).expect(409, "PHONE_IN_USE")
 	}
 
 	@Test
 	fun `only an approved teacher invites, and only numbers that can be a parent's`() {
 		val teacher = teacher()
 		val group = teacher.group(teacher.season(), "Prep 3 A", weekly("MONDAY"))
+		val admin = Unique.phone().also { api.createUser("ADMIN", phone = it, token = root).expect(201) }
+		teacher.newStudent(group, admin).expect(409, "PARENT_NOT_ALLOWED")
+		// A teacher can be a parent too, with another account.
 		val otherTeacher = Unique.phone().also { api.createUser("TEACHER", phone = it, token = root).expect(201) }
-		teacher.newStudent(group, otherTeacher).expect(409, "PARENT_NOT_ALLOWED")
+		teacher.newStudent(group, otherTeacher, "Omar").expect(201)
+		sender.nextInvitation()
 
 		sender.canInvite = false
 		assertFalse(teacher.newStudent(group, Unique.phone()).expect(201).body!!["invitationSent"].asBoolean())

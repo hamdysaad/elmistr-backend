@@ -14,6 +14,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -352,6 +353,67 @@ class AccountTests {
 		assertEquals("USER", answer.body!!["user"]["roles"][0].asString())
 		refresh(answer.body!!["tokens"]["refreshToken"].asString()).expect(200)
 		mobileLogin("TEACHER").expect(403, "WRONG_APP")
+	}
+
+	/** The teacher and the user with this phone, with different passwords. */
+	private fun both(): Pair<Reply, Reply> {
+		val teacher = teacher()
+		age()
+		val user = request("POST", "/auth/register/user", form(code("SIGN_UP"), phone, "password" to "parent-pass-1")).expect(201)
+		age()
+		return teacher to user
+	}
+
+	@Test
+	fun `one phone number has a teacher and a user, each with their own password`() {
+		val (teacher, user) = both()
+		assertNotEquals(teacher.userId, user.userId)
+		assertEquals(teacher.userId, mobileLogin("TEACHER").expect(200).userId)
+		assertEquals(user.userId, mobileLogin("USER", "parent-pass-1").expect(200).userId)
+		// The password of one does not open the other.
+		mobileLogin("TEACHER", "parent-pass-1").expect(401, "BAD_CREDENTIALS")
+		mobileLogin("USER").expect(401, "BAD_CREDENTIALS")
+		// Without an app, the password decides.
+		assertEquals(teacher.userId, login().expect(200).userId)
+		assertEquals(user.userId, login(password = "parent-pass-1").expect(200).userId)
+
+		// Neither can be there twice, and nobody can become the other.
+		for (role in listOf("TEACHER", "USER", "ADMIN")) api.createUser(role, phone = phone).expect(409, "PHONE_IN_USE")
+		api.call("PUT", "/api/users/${user.userId}/roles", mapOf("roles" to listOf("TEACHER")), api.root()).expect(409, "PHONE_IN_USE")
+		mobileLogin("USER", "parent-pass-1").expect(200)
+		assertEquals(2, api.call("GET", "/api/users?search=${phone.drop(1)}", token = api.root()).expect(200).body!!["items"].size())
+	}
+
+	@Test
+	fun `a code signs in to the account of the app that asked`() {
+		val (teacher, user) = both()
+		fun ask(role: String?): String {
+			age()
+			request("POST", "/auth/codes", mapOf("phone" to phone, "purpose" to "LOGIN", "role" to role)).expect(202)
+			return sender.next().code
+		}
+		fun enter(code: String, role: String?) = request("POST", "/auth/login-with-code", mapOf("phone" to phone, "code" to code, "role" to role))
+		assertEquals(teacher.userId, enter(ask("TEACHER"), "TEACHER").expect(200).userId)
+		assertEquals(user.userId, enter(ask("USER"), "USER").expect(200).userId)
+		assertEquals(teacher.userId, enter(ask(null), null).expect(200).userId)
+		// It may have gone to the email of one account, so it does not open the other.
+		db.update("delete from phone_codes where phone = ?", phone)
+		val code = ask("USER")
+		enter(code, "TEACHER").expect(400, "INVALID_CODE")
+		enter(code, "USER").expect(200)
+	}
+
+	@Test
+	fun `a forgotten password is changed in one account only`() {
+		both()
+		fun forgot(role: String) = mapOf("identifier" to phone, "role" to role)
+		request("POST", "/auth/forgot-password", forgot("USER")).expect(202)
+		val code = sender.next().code
+		request("POST", "/auth/verify-reset-code", forgot("TEACHER") + ("code" to code)).expect(400, "INVALID_RESET_CODE")
+		val token = request("POST", "/auth/verify-reset-code", forgot("USER") + ("code" to code)).expect(200).body!!["resetToken"].asString()
+		request("POST", "/auth/reset-password", mapOf("resetToken" to token, "newPassword" to "parent-pass-2")).expect(200)
+		mobileLogin("USER", "parent-pass-2").expect(200)
+		mobileLogin("TEACHER").expect(200)
 	}
 
 	@Test

@@ -156,7 +156,7 @@ class TestDataInitializer(
 	override fun run(args: ApplicationArguments) {
 		people()
 		// Separate, so it sees every group that is already there.
-		if (users.findByPhone(BUSY_PHONE) == null) {
+		if (users.findAllByPhone(BUSY_PHONE).isEmpty()) {
 			transaction.executeWithoutResult { manySlots() }
 			log.info("Created the test groups with many slots")
 		}
@@ -208,7 +208,7 @@ class TestDataInitializer(
 		val learning = users.findByEmail(LEARNING_EMAIL) == null
 		val desk = users.findByEmail("center1@example.com") == null
 		val secondDesk = users.findByEmail("center2@example.com") == null
-		val teaching = users.findByPhone(INVITED_PHONE) == null
+		val teaching = users.findAllByPhone(INVITED_PHONE).isEmpty()
 		if (!first && !learning && !desk && !secondDesk && !teaching) return
 		// All or nothing, so a failure can simply be tried again.
 		transaction.executeWithoutResult {
@@ -678,7 +678,7 @@ class TestDataInitializer(
 
 		/** Call after [assign], which leaves only those it added. */
 		fun invite(firstName: String, lastName: String, phone: String, paysFor: BookingLength, paid: Boolean) {
-			if (users.findByPhone(phone) == null) groupStudents.add(teacherId, groupId, NewStudentRequest(firstName, lastName, phone, paysFor, paid), "en")
+			if (users.findAllByPhone(phone).isEmpty()) groupStudents.add(teacherId, groupId, NewStudentRequest(firstName, lastName, phone, paysFor, paid), "en")
 		}
 	}
 
@@ -861,6 +861,9 @@ class TestDataInitializer(
 		color = Color(0xB4BBCB)
 		repeat(count) { fillRoundRect(x, y + it * 50, if (it % 2 == 0) width else width * 2 / 3, 18, 18, 18) }
 	}
+
+	/** The test accounts do not share their emails. */
+	private fun UserRepository.findByEmail(email: String): User? = findAllByEmail(email).firstOrNull()
 
 	private companion object {
 		const val FIRST_EMAIL = "teacher1@example.com"

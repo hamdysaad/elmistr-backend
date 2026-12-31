@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import java.util.UUID
 
 interface SocialAccountRepository : JpaRepository<SocialAccount, UUID> {
-	fun findByProviderAndProviderUserId(provider: SocialProvider, providerUserId: String): SocialAccount?
+	/** At most two: one of a teacher and one of a user. */
+	fun findByProviderAndProviderUserId(provider: SocialProvider, providerUserId: String): List<SocialAccount>
 	fun existsByUserIdAndProvider(userId: UUID, provider: SocialProvider): Boolean
 }

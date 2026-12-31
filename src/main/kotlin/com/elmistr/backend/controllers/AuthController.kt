@@ -59,7 +59,7 @@ class AuthController(
 		description = "The code lasts 5 minutes and allows five guesses. One a minute and five an hour for each number. " +
 			"An admin decides whether it goes by WhatsApp or SMS. A login code may also go to the email of the account. " +
 			"Without a `channel` the first one that works is used. A chosen `channel` is the only one used. " +
-			"For `LOGIN` the answer is the same whether or not the number has an account.",
+			"For `LOGIN` the answer is the same whether or not the number has an account, and `role` says for which app it is.",
 	)
 	@PostMapping("/codes")
 	@ResponseStatus(HttpStatus.ACCEPTED)
@@ -82,11 +82,11 @@ class AuthController(
 	@ResponseStatus(HttpStatus.CREATED)
 	fun registerTeacher(@Valid @RequestBody request: RegisterTeacherRequest): BaseResponse<AuthResponse> = ok(authService.registerTeacher(request))
 
-	@Operation(summary = "Sign in with a code", description = "Needs a `LOGIN` code.")
+	@Operation(summary = "Sign in with a code", description = "Needs a `LOGIN` code that was asked for with the same `role`.")
 	@PostMapping("/login-with-code")
 	fun loginWithCode(@Valid @RequestBody request: CodeLoginRequest): BaseResponse<AuthResponse> = ok(authService.loginWithCode(request))
 
-	@Operation(summary = "Sign in with Google, Apple or Facebook", description = "Off until a provider is configured. The first time, this creates an account and `role` is required.")
+	@Operation(summary = "Sign in with Google, Apple or Facebook", description = "Off until a provider is configured. `role` says for which app it is, like in the other sign-ins. The first time in an app, this creates an account there and `role` is required.")
 	@PostMapping("/social")
 	fun socialLogin(@Valid @RequestBody request: SocialLoginRequest): BaseResponse<AuthResponse> = ok(authService.socialLogin(request))
 
@@ -116,7 +116,8 @@ class AuthController(
 		summary = "Send a password reset code",
 		description = "It goes to the phone number or the email of the account, as an admin decides. The answer is the same whether or not the account exists. The code lasts 10 minutes. " +
 			"Without a `channel` the first one that works is used. A chosen `channel` is the only one used. " +
-			"At most one is sent per minute and five per hour.",
+			"At most one is sent per minute and five per hour. " +
+			"A phone number or email can have an account in each app, so the apps send their `role` here and with the code.",
 	)
 	@PostMapping("/forgot-password")
 	@ResponseStatus(HttpStatus.ACCEPTED)

@@ -1,7 +1,7 @@
 package com.elmistr.backend.requests
 
+import com.elmistr.backend.enums.App
 import com.elmistr.backend.enums.DevicePlatform
-import com.elmistr.backend.enums.RoleName
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -16,9 +16,7 @@ data class MobileLoginRequest(
 	val role: App,
 	@field:Valid
 	val device: DeviceRequest,
-) {
-	enum class App(val roleName: RoleName) { TEACHER(RoleName.TEACHER), USER(RoleName.USER) }
-}
+)
 
 /** Shown to the owner of the account in the list of signed-in devices. */
 data class DeviceRequest(

@@ -1,5 +1,6 @@
 package com.elmistr.backend.services
 
+import com.elmistr.backend.enums.App
 import com.elmistr.backend.entities.Booking
 import com.elmistr.backend.enums.BookingStatus
 import com.elmistr.backend.repositories.BookingRepository
@@ -20,6 +21,7 @@ import com.elmistr.backend.exceptions.NotFoundException
 import com.elmistr.backend.repositories.ChildRepository
 import com.elmistr.backend.repositories.TeachingGroupRepository
 import com.elmistr.backend.repositories.UserRepository
+import com.elmistr.backend.repositories.findByPhone
 import com.elmistr.backend.requests.GroupStudentsRequest
 import com.elmistr.backend.requests.NewStudentRequest
 import com.elmistr.backend.requests.StudentReference
@@ -87,7 +89,7 @@ class GroupStudentService(
 			// Before anyone is invited: a teacher under review may only prepare their groups.
 			if (teacher.status != UserStatus.ACTIVE) throw ConflictException(ErrorCode.TEACHER_NOT_ACTIVE)
 			teacherName = teacher.fullName
-			val parent = users.findByPhone(phone) ?: userService.invite(phone)
+			val parent = users.findByPhone(phone, App.USER) ?: userService.invite(phone)
 			if (parent.status != UserStatus.ACTIVE || RoleName.USER !in parent.roleNames() || parent.isPrivileged()) {
 				throw ConflictException(ErrorCode.PARENT_NOT_ALLOWED)
 			}

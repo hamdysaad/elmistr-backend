@@ -1,5 +1,6 @@
 package com.elmistr.backend.services
 
+import com.elmistr.backend.enums.App
 import com.elmistr.backend.requests.AddOwnStudentRequest
 import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.enums.UserStatus
@@ -18,6 +19,7 @@ import com.elmistr.backend.repositories.TeacherPriceRepository
 import com.elmistr.backend.repositories.TeachingGroupRepository
 import com.elmistr.backend.repositories.SeasonRepository
 import com.elmistr.backend.repositories.UserRepository
+import com.elmistr.backend.repositories.findByIdentifier
 import com.elmistr.backend.responses.AttendanceResponse
 import com.elmistr.backend.responses.CenterStudentResponse
 import com.elmistr.backend.responses.CenterTeacherResponse
@@ -76,7 +78,7 @@ class CenterPeopleService(
 	@Transactional
 	fun addStudent(userId: UUID, request: AddOwnStudentRequest): CenterStudentResponse {
 		val centerId = centerOf(userId)
-		val user = findByIdentifier(request.identifier)
+		val user = users.findByIdentifier(request.identifier, App.USER)
 			?.takeIf { it.status == UserStatus.ACTIVE && RoleName.USER in it.roleNames() && !it.isPrivileged() }
 			.orNotFound(ErrorCode.STUDENT_NOT_FOUND)
 		val name = Identifiers.name(request.name)
@@ -97,10 +99,6 @@ class CenterPeopleService(
 	}
 
 	private class Candidate(val kind: StudentKind, val id: UUID, val firstName: String, val fullName: String)
-
-	private fun findByIdentifier(identifier: String): User? =
-		if ('@' in identifier) users.findByEmail(Identifiers.email(identifier))
-		else Identifiers.phoneOrNull(identifier)?.let(users::findByPhone)
 
 	fun teacher(userId: UUID, id: UUID): CenterTeacherResponse {
 		val teacher = findTeacher(centerOf(userId), id)

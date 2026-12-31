@@ -1,6 +1,5 @@
 package com.elmistr.backend.services
 
-import com.elmistr.backend.common.Identifiers
 import com.elmistr.backend.entities.PasswordReset
 import com.elmistr.backend.entities.User
 import com.elmistr.backend.enums.UserStatus
@@ -9,6 +8,7 @@ import com.elmistr.backend.exceptions.BadRequestException
 import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.repositories.PasswordResetRepository
 import com.elmistr.backend.repositories.UserRepository
+import com.elmistr.backend.repositories.findByIdentifier
 import com.elmistr.backend.requests.ForgotPasswordRequest
 import com.elmistr.backend.requests.ResetPasswordRequest
 import com.elmistr.backend.requests.VerifyResetCodeRequest
@@ -48,7 +48,7 @@ class PasswordResetService(
 	 */
 	fun requestCode(request: ForgotPasswordRequest, language: String) {
 		sender.requireChannel(emailToo = true, request.channel)
-		val userId = findByIdentifier(request.identifier)?.id ?: return
+		val userId = users.findByIdentifier(request.identifier, request.role)?.id ?: return
 		val code = oneTime.new()
 		val reset = inTransaction { saveCode(userId, code) } ?: return
 		executor.execute { sender.send(CodeRecipient(reset.phone, reset.email), code, language, request.channel) { resets.markEmailed(reset.requireId()) } }
@@ -57,7 +57,7 @@ class PasswordResetService(
 	/** A failed guess must be counted even though the request fails. */
 	@Transactional(noRollbackFor = [ApiException::class])
 	fun verifyCode(request: VerifyResetCodeRequest): ResetTokenResponse {
-		val user = findByIdentifier(request.identifier) ?: throw invalidCode()
+		val user = users.findByIdentifier(request.identifier, request.role) ?: throw invalidCode()
 		val reset = resets.findFirstByUserIdOrderByIdDesc(user.requireId()) ?: throw invalidCode()
 		val id = reset.requireId()
 		val now = Instant.now()
@@ -99,10 +99,6 @@ class PasswordResetService(
 	/** A code stops working if the account is suspended or its phone number or email changes. */
 	private fun isStillAllowed(user: User, reset: PasswordReset) =
 		user.status != UserStatus.SUSPENDED && user.phone == reset.phone && user.email == reset.email
-
-	private fun findByIdentifier(identifier: String): User? =
-		if ('@' in identifier) users.findByEmail(Identifiers.email(identifier))
-		else Identifiers.phoneOrNull(identifier)?.let(users::findByPhone)
 
 	private fun codeKey(userId: UUID, code: String) = "$userId:$code"
 

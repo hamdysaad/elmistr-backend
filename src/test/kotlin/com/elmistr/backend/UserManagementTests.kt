@@ -74,6 +74,46 @@ class UserManagementTests {
 	}
 
 	@Test
+	fun `a teacher and a user can have the same phone and email`() {
+		val api = ApiClient(mvc, json)
+		val (email, phone) = email() to Unique.phone()
+		val teacher = expect(201, api.createUser("TEACHER", email, phone, "teacher-pass-1")).userId
+		val user = expect(201, api.createUser("USER", email, phone, "parent-pass-1")).userId
+		fun mobile(identifier: String, password: String, role: String) = call(
+			"POST", "/api/auth/login/mobile",
+			mapOf("identifier" to identifier, "password" to password, "role" to role, "device" to mapOf("name" to "Phone", "platform" to "ANDROID")),
+		)
+		for (identifier in listOf(email, phone)) {
+			assertEquals(teacher, expect(200, mobile(identifier, "teacher-pass-1", "TEACHER")).userId)
+			assertEquals(user, expect(200, mobile(identifier, "parent-pass-1", "USER")).userId)
+			expect(401, mobile(identifier, "parent-pass-1", "TEACHER"), "BAD_CREDENTIALS")
+			expect(401, mobile(identifier, "teacher-pass-1", "USER"), "BAD_CREDENTIALS")
+		}
+		// Each role only once, and an admin or center never shares them.
+		for (role in listOf("TEACHER", "USER", "ADMIN")) {
+			expect(409, api.createUser(role, email), "EMAIL_IN_USE")
+			expect(409, api.createUser(role, phone = phone), "PHONE_IN_USE")
+		}
+		val onlyEmail = email()
+		expect(201, api.createUser("TEACHER", onlyEmail))
+		val second = expect(201, api.createUser("USER", onlyEmail)).userId
+		expect(409, call("PUT", "/api/users/$second/roles", mapOf("roles" to listOf("TEACHER")), api.root()), "EMAIL_IN_USE")
+	}
+
+	@Test
+	fun `a social account signs in to an account for each app`() {
+		val email = email()
+		google("both", "g-both", email, verified = true)
+		val teacher = expect(200, socialLogin("both", "TEACHER")).userId
+		val user = expect(200, socialLogin("both", "USER")).userId
+		assertNotEquals(teacher, user)
+		assertEquals(teacher, expect(200, socialLogin("both", "TEACHER")).userId)
+		assertEquals(user, expect(200, socialLogin("both", "USER")).userId)
+		assertEquals(teacher, expect(200, socialLogin("both")).userId)
+		expect(409, call("POST", "/api/me/social-accounts", mapOf("provider" to "GOOGLE", "token" to "both"), member().access), "SOCIAL_ACCOUNT_IN_USE")
+	}
+
+	@Test
 	fun `rejects invalid new users`() {
 		val api = ApiClient(mvc, json)
 		val email = email()

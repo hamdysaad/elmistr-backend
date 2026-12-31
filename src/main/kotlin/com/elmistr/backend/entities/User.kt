@@ -1,5 +1,6 @@
 package com.elmistr.backend.entities
 
+import com.elmistr.backend.enums.App
 import com.elmistr.backend.enums.Permission
 import com.elmistr.backend.enums.Relation
 import com.elmistr.backend.enums.RoleName
@@ -110,6 +111,23 @@ class User(
 	var termsAcceptedAt: Instant? = null
 	var passwordChangedAt: Instant? = null
 
+	/**
+	 * Whether the [phone] and [email] are taken for the teacher app and for the parent app. A teacher and a user can have the
+	 * same ones, and anyone else has theirs alone. [giveRoles] sets both.
+	 */
+	@Column(nullable = false)
+	var inTeacherApp: Boolean = true
+		protected set
+
+	@Column(nullable = false)
+	var inUserApp: Boolean = true
+		protected set
+
+	fun isIn(app: App) = if (app == App.TEACHER) inTeacherApp else inUserApp
+
+	/** Whether they are in the same app, so they cannot share a phone number or email. */
+	fun sharesAppWith(other: User) = App.entries.any { isIn(it) && other.isIn(it) }
+
 	val fullName: String get() = "$firstName $lastName".trim()
 
 	@ManyToMany
@@ -119,6 +137,14 @@ class User(
 		inverseJoinColumns = [JoinColumn(name = "role_id")],
 	)
 	var roles: MutableSet<Role> = mutableSetOf()
+		protected set
+
+	fun giveRoles(roles: Set<Role>) {
+		this.roles = roles.toMutableSet()
+		val names = roleNames()
+		inTeacherApp = names.isEmpty() || names.any { it != RoleName.USER }
+		inUserApp = names.isEmpty() || names.any { it != RoleName.TEACHER }
+	}
 
 	fun roleNames(): Set<RoleName> = roles.mapTo(sortedSetOf()) { it.name }
 

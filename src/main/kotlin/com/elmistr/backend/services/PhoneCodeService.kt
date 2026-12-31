@@ -34,9 +34,10 @@ class PhoneCodeService(
 
 	/**
 	 * It goes to the [email] too when WhatsApp and SMS cannot send it or come later in the order. A chosen [channel] is the only one used. With [deliver] false nothing is sent, but the limits and the answer are the same,
-	 * so a caller cannot find out whether the number has an account.
+	 * so a caller cannot find out whether the number has an account. A code for an [account] opens only that one, because it can
+	 * go to its email, and the number can have another account.
 	 */
-	fun send(phone: String, purpose: CodePurpose, language: String, channel: OtpChannel? = null, email: String? = null, deliver: Boolean = true) {
+	fun send(phone: String, purpose: CodePurpose, language: String, channel: OtpChannel? = null, email: String? = null, deliver: Boolean = true, account: UUID? = null) {
 		sender.requireChannel(emailToo = purpose == CodePurpose.LOGIN, channel)
 		val code = oneTime.new()
 		// One request at a time, so requests at the same moment cannot get around the limits.
@@ -47,7 +48,7 @@ class PhoneCodeService(
 				if (codes.countByPhoneAndCreatedAtAfter(phone, now - RESEND_DELAY) > 0 ||
 					codes.countByPhoneAndCreatedAtAfter(phone, now - Duration.ofHours(1)) >= MAX_PER_HOUR
 				) throw TooManyRequestsException(ErrorCode.TOO_MANY_CODES)
-				codes.save(PhoneCode(phone, purpose, hash(phone, purpose, code), createdAt = now, expiresAt = now + TTL)).requireId()
+				codes.save(PhoneCode(phone, purpose, hash(phone, purpose, account, code), createdAt = now, expiresAt = now + TTL)).requireId()
 			}
 		}
 		if (deliver) executor.execute { sender.send(CodeRecipient(phone, email), code, language, channel) { codes.markEmailed(id) } }
@@ -57,13 +58,13 @@ class PhoneCodeService(
 	 * Checks a code and returns its id for [use]. Call it outside a transaction: a wrong guess
 	 * must stay counted even though the request fails.
 	 */
-	fun check(phone: String, purpose: CodePurpose, code: String): UUID {
+	fun check(phone: String, purpose: CodePurpose, code: String, account: UUID? = null): UUID {
 		val id = inTransaction {
 			val sent = codes.findFirstByPhoneAndPurposeOrderByIdDesc(phone, purpose)
 			if (sent == null || sent.expiresAt <= Instant.now()) return@inTransaction null
 			val id = sent.requireId()
 			if (codes.countAttempt(id, MAX_ATTEMPTS) == 0) return@inTransaction null
-			if (oneTime.sameHash(sent.codeHash, hash(phone, purpose, oneTime.latinDigits(code)))) id else null
+			if (oneTime.sameHash(sent.codeHash, hash(phone, purpose, account, oneTime.latinDigits(code)))) id else null
 		}
 		return id ?: throw invalid()
 	}
@@ -77,7 +78,7 @@ class PhoneCodeService(
 	/** Whether the code surely went to the phone. */
 	fun provesPhone(id: UUID): Boolean = codes.findByIdOrNull(id)?.emailed == false
 
-	private fun hash(phone: String, purpose: CodePurpose, code: String) = oneTime.hash("phone-code:$purpose:$phone:$code")
+	private fun hash(phone: String, purpose: CodePurpose, account: UUID?, code: String) = oneTime.hash("phone-code:$purpose:$phone:${account ?: ""}:$code")
 
 	private fun invalid() = BadRequestException(ErrorCode.INVALID_CODE)
 
