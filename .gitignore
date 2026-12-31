@@ -38,3 +38,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Import from the old app
+/tools/import-old-app/.venv/
+/tools/import-old-app/*.sql
+/tools/import-old-app/import-report.csv
+__pycache__/
