@@ -3,12 +3,14 @@ package com.elmistr.backend.services
 import com.elmistr.backend.entities.Booking
 import com.elmistr.backend.entities.GroupSession
 import com.elmistr.backend.entities.GroupStudent
+import com.elmistr.backend.entities.OnlinePayment
 import com.elmistr.backend.entities.Payment
 import com.elmistr.backend.entities.Refund
 import com.elmistr.backend.entities.Season
 import com.elmistr.backend.entities.TeachingGroup
 import com.elmistr.backend.enums.Attendance
 import com.elmistr.backend.enums.BookingStatus
+import com.elmistr.backend.enums.PaidWith
 import com.elmistr.backend.enums.PaymentStatus
 import com.elmistr.backend.enums.RefundMethod
 import com.elmistr.backend.enums.RefundStatus
@@ -56,17 +58,38 @@ class PaymentService(
 	fun markPaid(teacherId: UUID, id: UUID): Booking = change(teacherId, id) { payment ->
 		if (payment.status != PaymentStatus.DUE) throw ConflictException(ErrorCode.PAYMENT_NOT_DUE)
 		payment.status = PaymentStatus.PAID
+		payment.method = PaidWith.CASH
 		payment.paidAt = now()
 		payment.markedBy = teacherId
+	}
+
+	/** False when the money of [online] is not needed any more: it was paid already, or the student has left. The teacher must be locked. */
+	fun paidOnline(online: OnlinePayment): Boolean {
+		val payment = online.payment
+		val runs = payment.booking.status.isRunning
+		// A session can be missed while the parent is paying. It is then taken off the payment after this one.
+		if (!payment.isOpen || (!runs && payment.amount != online.amount)) return false
+		payment.change(online.sessions, online.missed)
+		payment.status = PaymentStatus.PAID
+		payment.method = PaidWith.ONLINE
+		payment.paidAt = online.paidAt
+		payment.markedBy = null
+		payments.flush()
+		if (runs) update(payment.booking)
+		return true
 	}
 
 	/** For one marked by mistake. Not after the student has left, because the refund counts on it. */
 	fun undoPaid(teacherId: UUID, id: UUID): Booking = change(teacherId, id) { payment ->
 		if (payment.status != PaymentStatus.PAID) throw ConflictException(ErrorCode.PAYMENT_NOT_PAID)
+		if (payment.method == PaidWith.ONLINE) throw ConflictException(ErrorCode.PAYMENT_ONLINE)
 		if (!payment.booking.status.isRunning && payment.booking.status != BookingStatus.FINISHED) throw ConflictException(ErrorCode.BOOKING_CLOSED)
 		payment.status = PaymentStatus.DUE
+		payment.method = payment.booking.payWith
 		payment.paidAt = null
 		payment.markedBy = null
+		// The teacher took cash before, so the seat does not depend on paying online any more.
+		payment.booking.payBy = null
 	}
 
 	fun giveMoreTime(teacherId: UUID, id: UUID): Booking = change(teacherId, id) { payment ->

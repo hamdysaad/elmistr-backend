@@ -59,6 +59,11 @@ enum class Permission {
 	PAYMENT_GATEWAY_UPDATE,
 	/** What parents booked with any teacher, and their payments and refunds. */
 	BOOKING_READ,
+	/** Settling online money that could not be used. */
+	BOOKING_UPDATE,
+	/** Where teachers get their online money. Whoever has the second decides where it goes. Only a super admin has it at first. */
+	PAYOUT_ACCOUNT_READ,
+	PAYOUT_ACCOUNT_UPDATE,
 
 	// For a person's own data. Teachers and centers share MY_STUDENTS_READ.
 	MY_CHILDREN_READ,
@@ -93,5 +98,5 @@ enum class Permission {
 	val isOwn get() = name.startsWith("MY_")
 
 	/** No other role can be given these. */
-	val isForAdmins get() = this in setOf(CODE_PROVIDER_READ, CODE_PROVIDER_UPDATE, PAYMENT_GATEWAY_READ, PAYMENT_GATEWAY_UPDATE)
+	val isForAdmins get() = this in setOf(CODE_PROVIDER_READ, CODE_PROVIDER_UPDATE, PAYMENT_GATEWAY_READ, PAYMENT_GATEWAY_UPDATE, PAYOUT_ACCOUNT_READ, PAYOUT_ACCOUNT_UPDATE)
 }

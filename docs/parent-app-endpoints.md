@@ -6,7 +6,7 @@ What this backend already offers to the parent app, and what each call sends and
 
 - **Screens** below lists the calls of each screen, with the screen numbers of `Elmistr-app-screens.pdf`.
 - **[Endpoints](#endpoints)** has the full request, the full response and the errors of each call.
-- **[What is missing](#missing)** lists the screens of the design that have no endpoint yet, such as finding a teacher and paying online.
+- **[What is missing](#missing)** lists the screens of the design that have no endpoint yet, such as finding a teacher.
 
 The parent app does not use this backend yet, so when a screen calls what is a suggestion.
 
@@ -21,7 +21,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 
 > **Changed on 30 December 2026.** In `study-groups`, `session` and `sessionId` are now `season` and `seasonId`.
 >
-> **Added on 31 December 2026.** [Bookings](#bk-options), [payments](#payments) in cash and [refunds](#refunds).
+> **Added on 31 December 2026.** [Bookings](#bk-options), [payments](#payments) in cash or [online](#pay-online), and [refunds](#refunds).
 
 ## Rules for every call
 
@@ -206,7 +206,7 @@ Seasons with `status` `SAVED` have ended. Money is in Payments and refunds.
 | After each choice: the price and the payments | [`POST /api/me/bookings/quote`](#bk-quote) |
 | Send request | [`POST /api/me/bookings`](#bk-new) |
 
-There is no search for teachers yet. The id of a teacher comes from the teachers that the family already has (`GET /api/me/memberships`, or that of a child). Send `groupId` for a group, or one or two `slotIds` with a `place` for free times. `length` is `ONE_SESSION`, `SEVERAL_SESSIONS` (2 to 15), `TERM` (16 weeks) or `FULL_YEAR` (32 weeks). Everything is paid in cash for now, so there is nothing to choose for that. The dates in the price are as if the teacher accepts today.
+There is no search for teachers yet. The id of a teacher comes from the teachers that the family already has (`GET /api/me/memberships`, or that of a child). Send `groupId` for a group, or one or two `slotIds` with a `place` for free times. `length` is `ONE_SESSION`, `SEVERAL_SESSIONS` (2 to 15), `TERM` (16 weeks) or `FULL_YEAR` (32 weeks). `payWith` is one of those in the options (4.2). The dates in the price are as if the teacher accepts today.
 
 #### My bookings (4.5, 4.6, 4.11 to 4.13)
 
@@ -217,7 +217,7 @@ There is no search for teachers yet. The id of a teacher comes from the teachers
 | Agree to the offered group (4.11) | [`POST /api/me/bookings/{id}/accept-offer`](#bk-accept-offer) |
 | No, thank you, or cancel (4.6) | [`POST /api/me/bookings/{id}/cancel`](#bk-cancel) |
 
-`WAITING`: the teacher has until `answerBy`. `OFFERED`: compare `asked` with the rest, and answer before `answerBy`. `ACCEPTED`: the student is in the group, so bring the first payment in cash (4.13). `CONFIRMED`: the first payment has been marked, and the `address` is there. Closed: `DECLINED` with its reason, `NOT_ANSWERED`, `NOT_PAID`, `CANCELLED`, `ENDED` and `FINISHED`. Cancelling cannot be undone, but the parent can ask again.
+`WAITING`: the teacher has until `answerBy`. `OFFERED`: compare `asked` with the rest, and answer before `answerBy`. `ACCEPTED`: the student is in the group, so bring the first payment in cash (4.13), or pay it online before `payBy` (see Pay online), or the seat is free again. `CONFIRMED`: the first payment has been marked, and the `address` is there. Closed: `DECLINED` with its reason, `NOT_ANSWERED`, `NOT_PAID`, `CANCELLED`, `ENDED` and `FINISHED`. Cancelling cannot be undone, but the parent can ask again.
 
 #### Payments and refunds (5.3, 7.3, 7.4, 9.1, 9.6, 9.8)
 
@@ -228,7 +228,18 @@ There is no search for teachers yet. The id of a teacher comes from the teachers
 | Payment 2 of 4 (9.6) | [`GET /api/me/bookings/{id}`](#bk) |
 | The refund arrived, or not (7.3, 7.4) | [`PUT /api/me/refunds/{id}`](#refund-answer) |
 
-Only the teacher can mark a payment. `LATE` payments show until when the seat is kept in `seatKeptUntil` (9.8). `missed` sessions are already taken off `amount`. Paying online and receipts have no endpoint yet.
+Only the teacher can mark a payment. `LATE` payments show until when the seat is kept in `seatKeptUntil` (9.8). `missed` sessions are already taken off `amount`. A receipt (9.2) is a payment with `status` `PAID`; `online` has the card and the receipt number. Cash has no receipt number.
+
+#### Pay online (4.7, 4.8, 4.14, 4.15, 9.7)
+
+| When | Calls |
+|---|---|
+| Opens: the ways to choose from | [`GET /api/me/payments/ways`](#pay-ways)<br>[`GET /api/me/bookings/{id}`](#bk) |
+| Pay | [`POST /api/me/payments/{id}/online`](#pay-online) |
+| The browser reached `/payment-done`, or was closed: ask until it is not `PENDING` | [`GET /api/me/online-payments/{id}`](#pay-status) |
+| Payment done | [`GET /api/me/bookings/{id}`](#bk) |
+
+Open `checkoutUrl` in a browser. The page that it ends on proves nothing: only `PAID` does. A refused card leaves it `PENDING`, because the page can be used again. `STORE` gives a code on that page to pay in a store within 2 days, and never after `payBy`. With `needsReview`, the money came too late or twice, and goes back to the parent.
 
 ### A user who studies
 
@@ -1137,7 +1148,7 @@ Needs `MY_BOOKINGS_READ`. The groups for the grade of the student, the free time
 | `childId` | query | UUID | no |  |
 
 ```http
-GET /api/me/bookings/options/01a2c982-9825-7b16-9af1-61ed26afb690?childId=01a2c982-9d10-7737-bd6c-4d7da05a777a
+GET /api/me/bookings/options/01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b?childId=01a2c9a2-aff8-7558-9f19-8cc9987bf3e0
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -1153,30 +1164,30 @@ Status 200: `data` is [BookingOptionsResponse](#bookingoptionsresponse).
   "message": null,
   "data": {
     "teacher": {
-      "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+      "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
       "fullName": "Hala Mostafa"
     },
     "takingNewStudents": true,
     "groups": [
       {
-        "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+        "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
         "name": "Prep 2 B",
         "grade": "PREP_2",
         "place": "CENTER",
         "center": {
-          "id": "01a2c982-9d51-71eb-a11f-8bb62dcc7af3",
+          "id": "01a2c9a2-b03a-74fd-a768-f5298ecb3c47",
           "name": "سنتر النور"
         },
         "slots": [
           {
-            "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+            "id": "01a2c9a2-b210-7fce-8a78-8133e522ccec",
             "day": "SUNDAY",
             "date": null,
             "startTime": "16:00",
             "minutes": 90
           },
           {
-            "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+            "id": "01a2c9a2-b211-70d9-a87d-c850b58dc400",
             "day": "MONDAY",
             "date": "2027-01-04",
             "startTime": "16:00",
@@ -1187,24 +1198,24 @@ Status 200: `data` is [BookingOptionsResponse](#bookingoptionsresponse).
         "endDate": "2027-05-31"
       },
       {
-        "id": "01a2c982-a05d-731e-928a-c732d5a38f1e",
+        "id": "01a2c9a2-b2e0-7add-a580-b10581810a9b",
         "name": "Prep 2 Exam revision",
         "grade": "PREP_2",
         "place": "CENTER",
         "center": {
-          "id": "01a2c982-974c-7e7a-a32a-aabbf429475a",
+          "id": "01a2c9a2-aa23-7991-a822-193f91d8cbe0",
           "name": "Nile Learning Center"
         },
         "slots": [
           {
-            "id": "01a2c982-a057-7ed0-b163-8577825e0cf4",
+            "id": "01a2c9a2-b2dd-7c8f-84d6-6ab41d4983a5",
             "day": "FRIDAY",
             "date": "2027-01-01",
             "startTime": "18:00",
             "minutes": 90
           },
           {
-            "id": "01a2c982-a057-7fe7-8cd2-094f16af97c0",
+            "id": "01a2c9a2-b2dd-7d64-96c6-a7e50cc3d481",
             "day": "FRIDAY",
             "date": "2027-01-08",
             "startTime": "18:00",
@@ -1218,24 +1229,24 @@ Status 200: `data` is [BookingOptionsResponse](#bookingoptionsresponse).
     "freeSlots": [
       {
         "slot": {
-          "id": "01a2c982-a0e8-788f-9129-8d6aa42fc742",
+          "id": "01a2c9a2-b358-747e-8d34-07346462ab5d",
           "day": "SUNDAY",
           "date": null,
           "startTime": "08:00",
           "minutes": 90
         },
-        "seasonId": "01a2c982-9ee2-78c4-ae9a-c48354f6d955",
+        "seasonId": "01a2c9a2-b1c3-7f22-8a97-5a557bf60584",
         "endDate": "2027-05-31"
       },
       {
         "slot": {
-          "id": "01a2c982-a0e8-799d-b6ba-e0d9727f645d",
+          "id": "01a2c9a2-b358-7595-80df-b8d4d177b2f9",
           "day": "THURSDAY",
           "date": null,
           "startTime": "08:00",
           "minutes": 90
         },
-        "seasonId": "01a2c982-9ee2-78c4-ae9a-c48354f6d955",
+        "seasonId": "01a2c9a2-b1c3-7f22-8a97-5a557bf60584",
         "endDate": "2027-05-31"
       }
     ],
@@ -1256,6 +1267,10 @@ Status 200: `data` is [BookingOptionsResponse](#bookingoptionsresponse).
         "term": 230,
         "fullYear": 220
       }
+    ],
+    "payWith": [
+      "CASH",
+      "ONLINE"
     ]
   },
   "errors": {}
@@ -1303,6 +1318,7 @@ Body:
 | `length` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | yes |  |
 | `sessions` | number | no | Only for `SEVERAL_SESSIONS`, and needed then |
 | `note` | text | no | up to 500 characters |
+| `payWith` | `CASH` \| `ONLINE` | no | One of `payWith` in the options. Left out means `CASH` |
 
 ```http
 POST /api/me/bookings/quote
@@ -1370,6 +1386,7 @@ Status 200: `data` is [BookingQuoteResponse](#bookingquoteresponse).
 | 409 | `BOOKING_TIME_TAKEN` | a slot is not free any more, or the two are at the same time | This time is no longer free, please choose another |
 | 409 | `BOOKING_EXISTS` | the student has an open booking with this teacher in this season | This student already has a booking or a request with this teacher |
 | 400 | `PLACE_NOT_TAUGHT` | the teacher does not teach there | Add this place to your places and prices before creating a group there |
+| 409 | `PAYMENT_WAY_OFF` | `payWith` is not one of those in the options | This teacher cannot be paid in this way now. Please choose another |
 | 409 | `BOOKING_NO_PRICE` | no price for this grade and place | The teacher has not set a price for this grade at this place |
 | 409 | `BOOKING_TOO_LONG` | not enough lessons left in the season | There are not enough lessons left in the season for this booking |
 
@@ -1407,6 +1424,7 @@ Body:
 | `length` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | yes |  |
 | `sessions` | number | no | Only for `SEVERAL_SESSIONS`, and needed then |
 | `note` | text | no | up to 500 characters |
+| `payWith` | `CASH` \| `ONLINE` | no | One of `payWith` in the options. Left out means `CASH` |
 
 ```http
 POST /api/me/bookings
@@ -1415,11 +1433,12 @@ Accept-Language: en
 Content-Type: application/json
 
 {
-  "teacherId": "01a2c982-9825-7b16-9af1-61ed26afb690",
-  "childId": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
-  "groupId": "01a2c982-9f38-72f5-8461-b62c89982832",
+  "teacherId": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
+  "childId": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
+  "groupId": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
   "length": "TERM",
-  "note": "She is shy at first."
+  "note": "She is shy at first.",
+  "payWith": "ONLINE"
 }
 ```
 
@@ -1434,37 +1453,37 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
   "message": null,
   "data": {
     "booking": {
-      "id": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+      "id": "01a2c9a3-c157-7c31-a5ea-5a6f4cb72f14",
       "status": "WAITING",
       "teacher": {
-        "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+        "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
         "fullName": "Hala Mostafa"
       },
       "parent": {
-        "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+        "id": "01a2c9a2-aff6-7435-89e0-442a43819d0a",
         "fullName": "Hossam Badr"
       },
       "student": {
         "kind": "CHILD",
-        "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+        "id": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
         "fullName": "Lina Badr",
         "grade": "PREP_2"
       },
       "group": {
-        "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+        "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
         "name": "Prep 2 B"
       },
       "place": "CENTER",
       "slots": [
         {
-          "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+          "id": "01a2c9a2-b210-7fce-8a78-8133e522ccec",
           "day": "SUNDAY",
           "date": null,
           "startTime": "16:00",
           "minutes": 90
         },
         {
-          "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+          "id": "01a2c9a2-b211-70d9-a87d-c850b58dc400",
           "day": "MONDAY",
           "date": "2027-01-04",
           "startTime": "16:00",
@@ -1478,8 +1497,8 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "asked": null,
       "address": null,
       "note": "She is shy at first.",
-      "createdAt": "2026-12-31T00:34:06.903264Z",
-      "answerBy": "2027-01-01T00:34:06.903114Z",
+      "createdAt": "2026-12-31T01:08:02.007782Z",
+      "answerBy": "2027-01-01T01:08:02.007676Z",
       "closedAt": null,
       "declineReason": null,
       "message": null,
@@ -1488,7 +1507,9 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": null,
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "ONLINE",
+      "payBy": null
     },
     "payments": [],
     "refunds": [],
@@ -1513,6 +1534,7 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
 | 409 | `BOOKING_TIME_TAKEN` | a slot is not free any more, or the two are at the same time | This time is no longer free, please choose another |
 | 409 | `BOOKING_EXISTS` | the student has an open booking with this teacher in this season | This student already has a booking or a request with this teacher |
 | 400 | `PLACE_NOT_TAUGHT` | the teacher does not teach there | Add this place to your places and prices before creating a group there |
+| 409 | `PAYMENT_WAY_OFF` | `payWith` is not one of those in the options | This teacher cannot be paid in this way now. Please choose another |
 | 409 | `BOOKING_NO_PRICE` | no price for this grade and place | The teacher has not set a price for this grade at this place |
 | 409 | `BOOKING_TOO_LONG` | not enough lessons left in the season | There are not enough lessons left in the season for this booking |
 
@@ -1617,7 +1639,9 @@ Status 200: `data` is a [page](#page) of [BookingResponse](#bookingresponse).
         "lastDate": "2027-04-18",
         "paid": 900,
         "notPaid": 2160,
-        "late": false
+        "late": false,
+        "payWith": "CASH",
+        "payBy": null
       },
       {
         "id": "01a2c982-d527-7dce-80fe-44fb8ed29329",
@@ -1674,7 +1698,9 @@ Status 200: `data` is a [page](#page) of [BookingResponse](#bookingresponse).
         "lastDate": null,
         "paid": 0,
         "notPaid": 0,
-        "late": false
+        "late": false,
+        "payWith": "CASH",
+        "payBy": null
       }
     ],
     "page": 0,
@@ -1719,7 +1745,7 @@ Needs `MY_BOOKINGS_READ`.
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/bookings/01a2c984-b3b7-73be-b64a-4b79c8ae2860
+GET /api/me/bookings/01a2c9a3-bec8-7218-82d8-f5f91da0eaf8
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -1735,37 +1761,37 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
   "message": null,
   "data": {
     "booking": {
-      "id": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+      "id": "01a2c9a3-bec8-7218-82d8-f5f91da0eaf8",
       "status": "CONFIRMED",
       "teacher": {
-        "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+        "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
         "fullName": "Hala Mostafa"
       },
       "parent": {
-        "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+        "id": "01a2c9a2-aff6-7435-89e0-442a43819d0a",
         "fullName": "Hossam Badr"
       },
       "student": {
         "kind": "CHILD",
-        "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+        "id": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
         "fullName": "Lina Badr",
         "grade": "PREP_2"
       },
       "group": {
-        "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+        "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
         "name": "Prep 2 B"
       },
       "place": "CENTER",
       "slots": [
         {
-          "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+          "id": "01a2c9a2-b210-7fce-8a78-8133e522ccec",
           "day": "SUNDAY",
           "date": null,
           "startTime": "16:00",
           "minutes": 90
         },
         {
-          "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+          "id": "01a2c9a2-b211-70d9-a87d-c850b58dc400",
           "day": "MONDAY",
           "date": "2027-01-04",
           "startTime": "16:00",
@@ -1779,8 +1805,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "asked": null,
       "address": null,
       "note": "She is shy at first.",
-      "createdAt": "2026-12-31T00:34:06.903264Z",
-      "answerBy": "2027-01-01T00:34:06.903114Z",
+      "createdAt": "2026-12-31T01:08:01.352182Z",
+      "answerBy": "2027-01-01T01:08:01.351869Z",
       "closedAt": null,
       "declineReason": null,
       "message": null,
@@ -1789,26 +1815,28 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 900,
       "notPaid": 2160,
-      "late": false
+      "late": false,
+      "payWith": "ONLINE",
+      "payBy": null
     },
     "payments": [
       {
-        "id": "01a2c984-b3ed-76ac-b445-d64e1e37f4d5",
-        "bookingId": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+        "id": "01a2c9a3-bf08-7f22-8bc3-15f89cc00ec8",
+        "bookingId": "01a2c9a3-bec8-7218-82d8-f5f91da0eaf8",
         "teacher": {
-          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
           "fullName": "Hala Mostafa"
         },
         "parent": {
-          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "id": "01a2c9a2-aff6-7435-89e0-442a43819d0a",
           "fullName": "Hossam Badr"
         },
         "student": {
-          "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+          "id": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
           "fullName": "Lina Badr"
         },
         "group": {
-          "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+          "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
           "name": "Prep 2 B"
         },
         "number": 1,
@@ -1821,30 +1849,32 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "dueDate": "2027-01-03",
         "seatKeptUntil": "2027-01-10",
         "status": "PAID",
-        "method": "CASH",
-        "paidAt": "2026-12-31T00:34:07.017855Z",
-        "markedBy": {
-          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
-          "fullName": "Hala Mostafa"
+        "method": "ONLINE",
+        "paidAt": "2026-12-31T01:08:01.733985Z",
+        "markedBy": null,
+        "online": {
+          "way": "CARD",
+          "cardEnding": "2346",
+          "receiptNumber": "901501512"
         }
       },
       {
-        "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
-        "bookingId": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+        "id": "01a2c9a3-bf09-727e-a62c-379c18ca78c9",
+        "bookingId": "01a2c9a3-bec8-7218-82d8-f5f91da0eaf8",
         "teacher": {
-          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
           "fullName": "Hala Mostafa"
         },
         "parent": {
-          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "id": "01a2c9a2-aff6-7435-89e0-442a43819d0a",
           "fullName": "Hossam Badr"
         },
         "student": {
-          "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+          "id": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
           "fullName": "Lina Badr"
         },
         "group": {
-          "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+          "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
           "name": "Prep 2 B"
         },
         "number": 2,
@@ -1857,9 +1887,10 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "dueDate": "2027-01-30",
         "seatKeptUntil": "2027-02-06",
         "status": "DUE",
-        "method": "CASH",
+        "method": "ONLINE",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -1986,7 +2017,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-01-06",
       "paid": 0,
       "notPaid": 230,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -2020,7 +2053,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -2153,7 +2187,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-01-06",
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -2187,7 +2223,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "CANCELLED",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -2329,7 +2366,8 @@ Status 200: `data` is a [page](#page) of [PaymentResponse](#paymentresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       },
       {
         "id": "01a2c982-d452-7f81-945f-8ee83cba38f1",
@@ -2362,7 +2400,8 @@ Status 200: `data` is a [page](#page) of [PaymentResponse](#paymentresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "page": 0,
@@ -2577,6 +2616,189 @@ For example, status 404:
   "success": false,
   "code": "REFUND_NOT_FOUND",
   "message": "Refund not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="pay-ways"></a>
+
+### List the ways to pay online
+
+`GET /api/me/payments/ways`
+
+Needs `MY_BOOKINGS_READ`. Empty when nobody can pay online now.
+
+#### Request
+
+```http
+GET /api/me/payments/ways
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a list of `CARD`, `WALLET` and `STORE`.
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": [
+    "CARD",
+    "WALLET"
+  ],
+  "errors": {}
+}
+```
+
+#### Errors
+
+Only the [errors any call can give](#any-error).
+
+<a id="pay-online"></a>
+
+### Pay a payment online
+
+`POST /api/me/payments/{id}/online`
+
+Needs `MY_BOOKINGS_UPDATE`. Open `checkoutUrl` in a browser. When it reaches `/payment-done`, close the browser and ask for this online payment again until it is not `PENDING`. Also for a booking that began in cash, when the teacher takes online payments. Asking again gives the same page while it still works.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `way` | `CARD` \| `WALLET` \| `STORE` | yes |  |
+
+```http
+POST /api/me/payments/01a2c9a3-bf08-7f22-8bc3-15f89cc00ec8/online
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "way": "CARD"
+}
+```
+
+#### Response
+
+Status 201: `data` is [OnlinePaymentResponse](#onlinepaymentresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "id": "395bd701-6d96-49f0-8474-7682542ea66c",
+    "paymentId": "01a2c9a3-bf08-7f22-8bc3-15f89cc00ec8",
+    "bookingId": "01a2c9a3-bec8-7218-82d8-f5f91da0eaf8",
+    "way": "CARD",
+    "amount": 900,
+    "status": "PENDING",
+    "checkoutUrl": "https://accept.paymob.com/unifiedcheckout/?publicKey=egy_pk_test_x&clientSecret=egy_csk_test_x",
+    "expiresAt": "2026-12-31T02:08:01.660355Z",
+    "paidAt": null,
+    "cardEnding": null,
+    "receiptNumber": null,
+    "needsReview": false
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `PAYMENT_NOT_FOUND` | no such payment of this user | Payment not found |
+| 409 | `PAYMENT_NOT_DUE` | it is paid, or not needed any more | This payment is already paid or is not needed any more |
+| 409 | `BOOKING_CLOSED` | `payBy` has passed | This booking is closed |
+| 409 | `PAYMENT_WAY_OFF` | the teacher cannot be paid online now | This teacher cannot be paid in this way now. Please choose another |
+| 409 | `PAYMENT_NEEDS_PHONE` | the account has no phone number | Add a mobile number to your account first, the payment company asks for it |
+| 503 | `PAYMENT_UNAVAILABLE` | this way is off, or the payment company does not answer | Paying online does not work right now. Try again later, or pay in cash |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "PAYMENT_NOT_FOUND",
+  "message": "Payment not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="pay-status"></a>
+
+### Get an online payment
+
+`GET /api/me/online-payments/{id}`
+
+Needs `MY_BOOKINGS_READ`. A card that was refused leaves it `PENDING`, because the page can be used again.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `id` | path | UUID | yes |  |
+
+```http
+GET /api/me/online-payments/395bd701-6d96-49f0-8474-7682542ea66c
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [OnlinePaymentResponse](#onlinepaymentresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "id": "395bd701-6d96-49f0-8474-7682542ea66c",
+    "paymentId": "01a2c9a3-bf08-7f22-8bc3-15f89cc00ec8",
+    "bookingId": "01a2c9a3-bec8-7218-82d8-f5f91da0eaf8",
+    "way": "CARD",
+    "amount": 900,
+    "status": "PAID",
+    "checkoutUrl": null,
+    "expiresAt": "2026-12-31T02:08:01.660355Z",
+    "paidAt": "2026-12-31T01:08:01.733985Z",
+    "cardEnding": "2346",
+    "receiptNumber": "901501512",
+    "needsReview": false
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 404 | `PAYMENT_NOT_FOUND` | no such online payment of this user | Payment not found |
+
+For example, status 404:
+
+```json
+{
+  "success": false,
+  "code": "PAYMENT_NOT_FOUND",
+  "message": "Payment not found",
   "data": null,
   "errors": {}
 }
@@ -4183,6 +4405,7 @@ Only the [errors any call can give](#any-error).
 | `groups` | list of [BookableGroup](#bookablegroup) | no | Those for the grade of the student, also full ones, in seasons that have not ended |
 | `freeSlots` | list of [BookableSlot](#bookableslot) | no | Times without a group |
 | `prices` | list of [PriceResponse](#priceresponse) | no | EGP for one session, for the grade of the student. All grades when it is not known |
+| `payWith` | list of `CASH` \| `ONLINE` | no | How this teacher can be paid now |
 
 ### BookingQuoteResponse
 
@@ -4232,6 +4455,8 @@ Only the [errors any call can give](#any-error).
 | `paid` | number | no |  |
 | `notPaid` | number | no | What is still to be paid, also later |
 | `late` | true or false | no | The next payment is late |
+| `payWith` | `CASH` \| `ONLINE` | no |  |
+| `payBy` | time in UTC | yes | Until when the first payment must be made, or the seat is free again. Only for `ONLINE` while it is `ACCEPTED` |
 
 ### MoneyResponse
 
@@ -4263,9 +4488,10 @@ Only the [errors any call can give](#any-error).
 | `dueDate` | date `2028-09-16` | no |  |
 | `seatKeptUntil` | date `2028-09-16` | no | After it the teacher can free the seat |
 | `status` | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
-| `method` | `CASH` | no |  |
+| `method` | `CASH` \| `ONLINE` | no |  |
 | `paidAt` | time in UTC | yes |  |
-| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived |
+| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived. Null when it was paid online |
+| `online` | [PaidOnline](#paidonline) | yes | Only when it was paid online |
 
 ### RefundResponse
 
@@ -4282,6 +4508,23 @@ Only the [errors any call can give](#any-error).
 | `method` | `CASH` \| `TRANSFER` | yes |  |
 | `createdAt` | time in UTC | no |  |
 | `refundedAt` | time in UTC | yes |  |
+
+### OnlinePaymentResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `paymentId` | UUID | no |  |
+| `bookingId` | UUID | no |  |
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `amount` | number | no |  |
+| `status` | `PENDING` \| `PAID` \| `FAILED` \| `EXPIRED` | no | Only `PAID` when the payment company has said so. The page it sends the browser to at the end proves nothing |
+| `checkoutUrl` | text | yes | The page to pay on, while it is `PENDING` |
+| `expiresAt` | time in UTC | no |  |
+| `paidAt` | time in UTC | yes |  |
+| `cardEnding` | text | yes | The last four digits of the card |
+| `receiptNumber` | text | yes | The number of the payment company, to show as the receipt number |
+| `needsReview` | true or false | no | It was paid too late or twice. The money goes back to the parent |
 
 ### DeviceResponse
 
@@ -4453,6 +4696,14 @@ Only the [errors any call can give](#any-error).
 | `price` | number | no |  |
 | `total` | number | no |  |
 
+### PaidOnline
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `cardEnding` | text | yes |  |
+| `receiptNumber` | text | yes |  |
+
 ### TeacherOption
 
 | Field | Type | Can be null | Notes |
@@ -4564,14 +4815,14 @@ Screens of the design that this backend cannot serve yet, or only in part. No pa
 |---|---|---|
 | 1.1 to 1.4 | Create an account | Ready: `POST /api/auth/codes`, `POST /api/auth/register/user`. The text of the terms is missing |
 | 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
-| 4.1 to 4.15 | Book and pay | Ready for cash: `/api/me/bookings`. Missing: paying online, undoing a cancelled request, and the first day that the parent chooses |
+| 4.1 to 4.15 | Book and pay | Ready: `/api/me/bookings`, `POST /api/me/payments/{id}/online`. Missing: undoing a cancelled request, and the first day that the parent chooses |
 | 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, comments and messages. The payments (5.3) are ready: `GET /api/me/payments` |
 | 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times, and `GET /api/me/children/{id}/attendance` who came |
 | 6.2, 6.3 | Tell about an absence | Missing |
 | 7.1, 7.2 | Approve a move | Missing |
 | 8.1, 8.2 | Rate the teacher | Missing |
-| 9.1, 9.6, 9.8 | Payments | Ready for cash: `GET /api/me/payments`, `GET /api/me/payments/totals`, `GET /api/me/refunds` |
-| 9.2 to 9.5, 9.7 | Receipts, paying online, a session that did not happen | Missing |
+| 9.3 | Can’t take new payments | Partly: starting an online payment is refused with `PAYMENT_WAY_OFF` |
+| 9.4, 9.5 | A session that did not happen | Missing |
 | 10.1, 10.2 | Account and details | Ready: `GET` and `PATCH /api/me`. A new number needs a code: `PUT /api/me/phone`. Notification choices are missing |
 | 10.6 | Saved teachers | Missing. `GET /api/me/memberships` gives the teachers they learn with |
 | 10.11, 10.12 | Help, report a problem | Missing: sending a problem |

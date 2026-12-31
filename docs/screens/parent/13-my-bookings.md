@@ -2,7 +2,7 @@
 
 Parent app, design screen 4.5, 4.6, 4.11 to 4.13. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-`WAITING`: the teacher has until `answerBy`. `OFFERED`: compare `asked` with the rest, and answer before `answerBy`. `ACCEPTED`: the student is in the group, so bring the first payment in cash (4.13). `CONFIRMED`: the first payment has been marked, and the `address` is there. Closed: `DECLINED` with its reason, `NOT_ANSWERED`, `NOT_PAID`, `CANCELLED`, `ENDED` and `FINISHED`. Cancelling cannot be undone, but the parent can ask again.
+`WAITING`: the teacher has until `answerBy`. `OFFERED`: compare `asked` with the rest, and answer before `answerBy`. `ACCEPTED`: the student is in the group, so bring the first payment in cash (4.13), or pay it online before `payBy` (see Pay online), or the seat is free again. `CONFIRMED`: the first payment has been marked, and the `address` is there. Closed: `DECLINED` with its reason, `NOT_ANSWERED`, `NOT_PAID`, `CANCELLED`, `ENDED` and `FINISHED`. Cancelling cannot be undone, but the parent can ask again.
 
 ## Calls
 
@@ -104,7 +104,9 @@ Status 200: `data` is a [page](#page) of [BookingResponse](#bookingresponse).
         "lastDate": "2027-04-18",
         "paid": 900,
         "notPaid": 2160,
-        "late": false
+        "late": false,
+        "payWith": "CASH",
+        "payBy": null
       },
       {
         "id": "01a2c982-d527-7dce-80fe-44fb8ed29329",
@@ -161,7 +163,9 @@ Status 200: `data` is a [page](#page) of [BookingResponse](#bookingresponse).
         "lastDate": null,
         "paid": 0,
         "notPaid": 0,
-        "late": false
+        "late": false,
+        "payWith": "CASH",
+        "payBy": null
       }
     ],
     "page": 0,
@@ -206,7 +210,7 @@ Needs `MY_BOOKINGS_READ`.
 | `id` | path | UUID | yes |  |
 
 ```http
-GET /api/me/bookings/01a2c984-b3b7-73be-b64a-4b79c8ae2860
+GET /api/me/bookings/01a2c9a3-bec8-7218-82d8-f5f91da0eaf8
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -222,37 +226,37 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
   "message": null,
   "data": {
     "booking": {
-      "id": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+      "id": "01a2c9a3-bec8-7218-82d8-f5f91da0eaf8",
       "status": "CONFIRMED",
       "teacher": {
-        "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+        "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
         "fullName": "Hala Mostafa"
       },
       "parent": {
-        "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+        "id": "01a2c9a2-aff6-7435-89e0-442a43819d0a",
         "fullName": "Hossam Badr"
       },
       "student": {
         "kind": "CHILD",
-        "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+        "id": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
         "fullName": "Lina Badr",
         "grade": "PREP_2"
       },
       "group": {
-        "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+        "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
         "name": "Prep 2 B"
       },
       "place": "CENTER",
       "slots": [
         {
-          "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+          "id": "01a2c9a2-b210-7fce-8a78-8133e522ccec",
           "day": "SUNDAY",
           "date": null,
           "startTime": "16:00",
           "minutes": 90
         },
         {
-          "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+          "id": "01a2c9a2-b211-70d9-a87d-c850b58dc400",
           "day": "MONDAY",
           "date": "2027-01-04",
           "startTime": "16:00",
@@ -266,8 +270,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "asked": null,
       "address": null,
       "note": "She is shy at first.",
-      "createdAt": "2026-12-31T00:34:06.903264Z",
-      "answerBy": "2027-01-01T00:34:06.903114Z",
+      "createdAt": "2026-12-31T01:08:01.352182Z",
+      "answerBy": "2027-01-01T01:08:01.351869Z",
       "closedAt": null,
       "declineReason": null,
       "message": null,
@@ -276,26 +280,28 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 900,
       "notPaid": 2160,
-      "late": false
+      "late": false,
+      "payWith": "ONLINE",
+      "payBy": null
     },
     "payments": [
       {
-        "id": "01a2c984-b3ed-76ac-b445-d64e1e37f4d5",
-        "bookingId": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+        "id": "01a2c9a3-bf08-7f22-8bc3-15f89cc00ec8",
+        "bookingId": "01a2c9a3-bec8-7218-82d8-f5f91da0eaf8",
         "teacher": {
-          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
           "fullName": "Hala Mostafa"
         },
         "parent": {
-          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "id": "01a2c9a2-aff6-7435-89e0-442a43819d0a",
           "fullName": "Hossam Badr"
         },
         "student": {
-          "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+          "id": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
           "fullName": "Lina Badr"
         },
         "group": {
-          "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+          "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
           "name": "Prep 2 B"
         },
         "number": 1,
@@ -308,30 +314,32 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "dueDate": "2027-01-03",
         "seatKeptUntil": "2027-01-10",
         "status": "PAID",
-        "method": "CASH",
-        "paidAt": "2026-12-31T00:34:07.017855Z",
-        "markedBy": {
-          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
-          "fullName": "Hala Mostafa"
+        "method": "ONLINE",
+        "paidAt": "2026-12-31T01:08:01.733985Z",
+        "markedBy": null,
+        "online": {
+          "way": "CARD",
+          "cardEnding": "2346",
+          "receiptNumber": "901501512"
         }
       },
       {
-        "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
-        "bookingId": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+        "id": "01a2c9a3-bf09-727e-a62c-379c18ca78c9",
+        "bookingId": "01a2c9a3-bec8-7218-82d8-f5f91da0eaf8",
         "teacher": {
-          "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+          "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
           "fullName": "Hala Mostafa"
         },
         "parent": {
-          "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+          "id": "01a2c9a2-aff6-7435-89e0-442a43819d0a",
           "fullName": "Hossam Badr"
         },
         "student": {
-          "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+          "id": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
           "fullName": "Lina Badr"
         },
         "group": {
-          "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+          "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
           "name": "Prep 2 B"
         },
         "number": 2,
@@ -344,9 +352,10 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "dueDate": "2027-01-30",
         "seatKeptUntil": "2027-02-06",
         "status": "DUE",
-        "method": "CASH",
+        "method": "ONLINE",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -473,7 +482,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-01-06",
       "paid": 0,
       "notPaid": 230,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -507,7 +518,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -640,7 +652,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-01-06",
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -674,7 +688,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "CANCELLED",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -746,6 +761,8 @@ For example, status 404:
 | `paid` | number | no |  |
 | `notPaid` | number | no | What is still to be paid, also later |
 | `late` | true or false | no | The next payment is late |
+| `payWith` | `CASH` \| `ONLINE` | no |  |
+| `payBy` | time in UTC | yes | Until when the first payment must be made, or the seat is free again. Only for `ONLINE` while it is `ACCEPTED` |
 
 ### BookingDetailsResponse
 
@@ -832,9 +849,10 @@ For example, status 404:
 | `dueDate` | date `2028-09-16` | no |  |
 | `seatKeptUntil` | date `2028-09-16` | no | After it the teacher can free the seat |
 | `status` | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
-| `method` | `CASH` | no |  |
+| `method` | `CASH` \| `ONLINE` | no |  |
 | `paidAt` | time in UTC | yes |  |
-| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived |
+| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived. Null when it was paid online |
+| `online` | [PaidOnline](#paidonline) | yes | Only when it was paid online |
 
 ### RefundResponse
 
@@ -858,3 +876,11 @@ For example, status 404:
 |---|---|---|---|
 | `id` | UUID | no |  |
 | `name` | text | no |  |
+
+### PaidOnline
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `cardEnding` | text | yes |  |
+| `receiptNumber` | text | yes |  |

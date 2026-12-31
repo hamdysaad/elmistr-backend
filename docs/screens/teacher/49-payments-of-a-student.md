@@ -10,7 +10,7 @@ Not built in the app yet. A term or full year has a payment for every 4 weeks. W
 |---|---|
 | Opens | [`GET /api/me/teacher/bookings/{id}`](#t-booking) |
 | The cash arrived | [`POST /api/me/teacher/payments/{id}/paid`](#t-paid) |
-| Undo | [`DELETE /api/me/teacher/payments/{id}/paid`](#t-undo) |
+| Undo, only for cash | [`DELETE /api/me/teacher/payments/{id}/paid`](#t-undo) |
 | Late: give 7 more days | [`POST /api/me/teacher/payments/{id}/more-time`](#t-more-time) |
 | Late: free the seat, after `seatKeptUntil` | [`POST /api/me/teacher/payments/{id}/free-seat`](#t-free-seat) |
 | End the booking, with a refund | [`POST /api/me/teacher/bookings/{id}/end`](#t-end) |
@@ -102,7 +102,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": null,
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [],
     "refunds": [],
@@ -215,7 +217,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 900,
       "notPaid": 2160,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -252,7 +256,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       },
       {
         "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
@@ -285,7 +290,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -399,7 +405,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 0,
       "notPaid": 3060,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -433,7 +441,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       },
       {
         "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
@@ -466,7 +475,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -482,6 +492,7 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
 |---|---|---|---|
 | 404 | `PAYMENT_NOT_FOUND` | no such payment of this teacher | Payment not found |
 | 409 | `PAYMENT_NOT_PAID` | it is not marked as paid | This payment is not marked as paid |
+| 409 | `PAYMENT_ONLINE` | it was paid online | This was paid online, so it cannot be undone here |
 | 409 | `BOOKING_CLOSED` | it has ended | This booking is closed |
 
 For example, status 404:
@@ -574,7 +585,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-07-30",
       "paid": 0,
       "notPaid": 8060,
-      "late": true
+      "late": true,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -608,7 +621,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "LATE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       },
       {
         "id": "01a2c982-d4c4-7676-9089-9df6f71bae24",
@@ -641,7 +655,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -748,7 +763,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-07-30",
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -782,7 +799,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "CANCELLED",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       },
       {
         "id": "01a2c982-d4c4-7676-9089-9df6f71bae24",
@@ -815,7 +833,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "CANCELLED",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -931,7 +950,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 900,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -968,7 +989,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       },
       {
         "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
@@ -1001,7 +1023,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "CANCELLED",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [
@@ -1094,6 +1117,8 @@ For example, status 404:
 | `paid` | number | no |  |
 | `notPaid` | number | no | What is still to be paid, also later |
 | `late` | true or false | no | The next payment is late |
+| `payWith` | `CASH` \| `ONLINE` | no |  |
+| `payBy` | time in UTC | yes | Until when the first payment must be made, or the seat is free again. Only for `ONLINE` while it is `ACCEPTED` |
 
 ### PaymentResponse
 
@@ -1115,9 +1140,10 @@ For example, status 404:
 | `dueDate` | date `2028-09-16` | no |  |
 | `seatKeptUntil` | date `2028-09-16` | no | After it the teacher can free the seat |
 | `status` | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
-| `method` | `CASH` | no |  |
+| `method` | `CASH` \| `ONLINE` | no |  |
 | `paidAt` | time in UTC | yes |  |
-| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived |
+| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived. Null when it was paid online |
+| `online` | [PaidOnline](#paidonline) | yes | Only when it was paid online |
 
 ### RefundResponse
 
@@ -1190,6 +1216,14 @@ For example, status 404:
 | `slots` | list of [SlotResponse](#slotresponse) | no |  |
 | `seatsLeft` | number | no |  |
 | `endDate` | date `2028-09-16` | no | Of its season |
+
+### PaidOnline
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `cardEnding` | text | yes |  |
+| `receiptNumber` | text | yes |  |
 
 ### GroupCenter
 

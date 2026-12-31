@@ -8,11 +8,13 @@ import com.elmistr.backend.entities.Season
 import com.elmistr.backend.entities.TeachingGroup
 import com.elmistr.backend.entities.User
 import com.elmistr.backend.enums.BookingStatus
+import com.elmistr.backend.enums.PaidWith
 import com.elmistr.backend.enums.PaymentStatus
 import com.elmistr.backend.enums.RefundStatus
 import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.repositories.BookingRepository
 import com.elmistr.backend.repositories.GroupSlotRepository
+import com.elmistr.backend.repositories.OnlinePaymentRepository
 import com.elmistr.backend.repositories.PaymentRepository
 import com.elmistr.backend.repositories.RefundRepository
 import com.elmistr.backend.repositories.TeachingGroupRepository
@@ -25,6 +27,7 @@ import com.elmistr.backend.responses.BookingStudent
 import com.elmistr.backend.responses.GroupOption
 import com.elmistr.backend.responses.MoneyResponse
 import com.elmistr.backend.responses.PageResponse
+import com.elmistr.backend.responses.PaidOnline
 import com.elmistr.backend.responses.PaymentResponse
 import com.elmistr.backend.responses.PersonOption
 import com.elmistr.backend.responses.RefundResponse
@@ -35,14 +38,14 @@ import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.Path
 import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.Instant
-import java.time.LocalDate
-import java.util.UUID
 
 /** Whose bookings, payments or refunds to list. What is null is not looked at. [search] is part of the name of the student, parent or teacher. */
 data class MoneyFilter(val teacherId: UUID? = null, val userId: UUID? = null, val studentId: UUID? = null, val search: String? = null)
@@ -58,6 +61,7 @@ class BookingListService(
 	private val slots: GroupSlotRepository,
 	private val users: UserRepository,
 	private val paymentService: PaymentService,
+	private val onlinePayments: OnlinePaymentRepository,
 ) : BaseService() {
 
 	/** The latest first. */
@@ -158,18 +162,22 @@ class BookingListService(
 			booking.note, checkNotNull(booking.createdAt), booking.answerBy, if (status == BookingStatus.NOT_ANSWERED) booking.answerBy else booking.closedAt,
 			booking.declineReason, booking.message, booking.suggestedGroupId?.let { groups.findByIdOrNull(it) }?.let(::bookable), booking.firstDate, booking.lastDate,
 			all.filter { it.status == PaymentStatus.PAID }.sumOf { it.amount }, open.sumOf { it.amount }, open.any { it.dueDate < today },
+			booking.payWith, booking.payBy.takeIf { status == BookingStatus.ACCEPTED },
 		)
 	}
 
 	private fun respond(all: List<Payment>): List<PaymentResponse> {
 		val names = users.findAllById(all.mapNotNull { it.markedBy }.toSet()).associateBy { it.requireId() }
 		val found = groups.findAllById(all.map { it.groupId }.toSet()).associateBy { it.requireId() }
+		val online = all.filter { it.status == PaymentStatus.PAID && it.method == PaidWith.ONLINE }.map { it.requireId() }
+			.let { if (it.isEmpty()) emptyMap() else onlinePayments.findPaid(it).associateBy { paid -> paid.payment.requireId() } }
 		val today = Season.today()
 		return all.map {
 			PaymentResponse(
 				it.requireId(), it.booking.requireId(), it.teacher.toOption(), it.user.toOption(), PersonOption(it.childId ?: it.user.requireId(), it.studentName),
 				found[it.groupId]?.toOption(), it.number, it.sessions, it.missed, it.price, it.amount, it.firstDate, it.lastDate, it.dueDate, it.seatKeptUntil,
 				it.shownStatus(today), it.method, it.paidAt, it.markedBy?.let(names::get)?.toOption(),
+				online[it.requireId()]?.let { paid -> PaidOnline(paid.way, paid.cardEnding, paid.transactionId) },
 			)
 		}
 	}

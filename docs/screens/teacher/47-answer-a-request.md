@@ -101,7 +101,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": null,
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [],
     "refunds": [],
@@ -223,7 +225,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 0,
       "notPaid": 3060,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -257,7 +261,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       },
       {
         "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
@@ -290,7 +295,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -552,7 +558,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": null,
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [],
     "refunds": [],
@@ -685,7 +693,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": null,
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [],
     "refunds": [],
@@ -772,6 +782,8 @@ For example, status 404:
 | `paid` | number | no |  |
 | `notPaid` | number | no | What is still to be paid, also later |
 | `late` | true or false | no | The next payment is late |
+| `payWith` | `CASH` \| `ONLINE` | no |  |
+| `payBy` | time in UTC | yes | Until when the first payment must be made, or the seat is free again. Only for `ONLINE` while it is `ACCEPTED` |
 
 ### PaymentResponse
 
@@ -793,9 +805,10 @@ For example, status 404:
 | `dueDate` | date `2028-09-16` | no |  |
 | `seatKeptUntil` | date `2028-09-16` | no | After it the teacher can free the seat |
 | `status` | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
-| `method` | `CASH` | no |  |
+| `method` | `CASH` \| `ONLINE` | no |  |
 | `paidAt` | time in UTC | yes |  |
-| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived |
+| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived. Null when it was paid online |
+| `online` | [PaidOnline](#paidonline) | yes | Only when it was paid online |
 
 ### RefundResponse
 
@@ -893,3 +906,11 @@ For example, status 404:
 | `slots` | list of [SlotResponse](#slotresponse) | no |  |
 | `seatsLeft` | number | no |  |
 | `endDate` | date `2028-09-16` | no | Of its season |
+
+### PaidOnline
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `cardEnding` | text | yes |  |
+| `receiptNumber` | text | yes |  |

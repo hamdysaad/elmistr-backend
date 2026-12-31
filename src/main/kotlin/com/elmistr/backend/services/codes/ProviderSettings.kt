@@ -67,12 +67,12 @@ class ProviderSettings(jwt: JwtProperties, private val json: JsonMapper) {
 
 	private fun read(text: String): Map<String, String> = json.readTree(text).properties().associate { it.key to it.value.asString() }
 
-	private fun encrypt(text: String): String {
+	fun encrypt(text: String): String {
 		val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
 		return Base64.getEncoder().encodeToString(nonce + cipher(Cipher.ENCRYPT_MODE, nonce).doFinal(text.toByteArray()))
 	}
 
-	private fun decrypt(text: String): String {
+	fun decrypt(text: String): String {
 		val bytes = Base64.getDecoder().decode(text)
 		val nonce = bytes.copyOf(NONCE_BYTES)
 		return String(cipher(Cipher.DECRYPT_MODE, nonce).doFinal(bytes, NONCE_BYTES, bytes.size - NONCE_BYTES))

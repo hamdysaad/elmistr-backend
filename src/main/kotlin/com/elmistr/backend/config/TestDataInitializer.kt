@@ -4,28 +4,49 @@ import com.elmistr.backend.entities.Center
 import com.elmistr.backend.entities.GroupSession
 import com.elmistr.backend.entities.GroupSlot
 import com.elmistr.backend.entities.GroupStudent
+import com.elmistr.backend.entities.Season
 import com.elmistr.backend.entities.Student
 import com.elmistr.backend.entities.TeachingGroup
-import com.elmistr.backend.entities.Season
 import com.elmistr.backend.entities.User
 import com.elmistr.backend.enums.Attendance
 import com.elmistr.backend.enums.Behavior
 import com.elmistr.backend.enums.BookingLength
+import com.elmistr.backend.enums.CenterMediaKind
+import com.elmistr.backend.enums.DeclineReason
+import com.elmistr.backend.enums.PayoutKind
+import com.elmistr.backend.enums.PlanCode
+import com.elmistr.backend.enums.PlanPeriod
 import com.elmistr.backend.enums.Relation
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.SchoolType
+import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeacherFileKind
 import com.elmistr.backend.enums.TeachingPlace
 import com.elmistr.backend.enums.UserStatus
+import com.elmistr.backend.exceptions.ApiException
+import com.elmistr.backend.repositories.BookingRepository
+import com.elmistr.backend.repositories.CenterMediaRepository
 import com.elmistr.backend.repositories.CenterRepository
-import com.elmistr.backend.repositories.TeachingGroupRepository
+import com.elmistr.backend.repositories.ChildRepository
+import com.elmistr.backend.repositories.GroupSessionRepository
+import com.elmistr.backend.repositories.PaymentRepository
+import com.elmistr.backend.repositories.PayoutAccountRepository
 import com.elmistr.backend.repositories.SeasonRepository
+import com.elmistr.backend.repositories.TeachingGroupRepository
 import com.elmistr.backend.repositories.UserRepository
+import com.elmistr.backend.requests.AssignBookingRequest
+import com.elmistr.backend.requests.BookingRequest
+import com.elmistr.backend.requests.CheckPayoutAccountRequest
+import com.elmistr.backend.requests.CreateCenterGroupRequest
 import com.elmistr.backend.requests.CreateChildRequest
 import com.elmistr.backend.requests.CreateGroupRequest
 import com.elmistr.backend.requests.CreateSeasonRequest
+import com.elmistr.backend.requests.CreateSlotsRequest
+import com.elmistr.backend.requests.DeclineBookingRequest
+import com.elmistr.backend.requests.GivePlanRequest
 import com.elmistr.backend.requests.GroupStudentsRequest
 import com.elmistr.backend.requests.NewStudentRequest
+import com.elmistr.backend.requests.PayoutAccountRequest
 import com.elmistr.backend.requests.PlaceRequest
 import com.elmistr.backend.requests.PlacesAndPricesRequest
 import com.elmistr.backend.requests.PriceRequest
@@ -34,21 +55,24 @@ import com.elmistr.backend.requests.StudentReference
 import com.elmistr.backend.requests.TeacherReviewRequest
 import com.elmistr.backend.requests.UpdateGroupStudentRequest
 import com.elmistr.backend.requests.UpdateTeacherProfileRequest
+import com.elmistr.backend.responses.BookingDetailsResponse
+import com.elmistr.backend.responses.toResponse
+import com.elmistr.backend.services.BookingService
+import com.elmistr.backend.services.CenterMediaService
+import com.elmistr.backend.services.CenterSeasonService
+import com.elmistr.backend.services.CenterService
 import com.elmistr.backend.services.ChildService
 import com.elmistr.backend.services.GroupStudentService
+import com.elmistr.backend.services.MembershipService
+import com.elmistr.backend.services.PayoutService
 import com.elmistr.backend.services.PlacesAndPricesService
+import com.elmistr.backend.services.PlanService
+import com.elmistr.backend.services.SeasonService
+import com.elmistr.backend.services.SlotService
 import com.elmistr.backend.services.TeacherProfileService
 import com.elmistr.backend.services.TeacherReviewService
 import com.elmistr.backend.services.TeachingGroupService
-import com.elmistr.backend.services.SeasonService
 import com.elmistr.backend.services.UserService
-import org.slf4j.LoggerFactory
-import org.springframework.boot.ApplicationArguments
-import org.springframework.boot.ApplicationRunner
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
-import org.springframework.boot.context.properties.ConfigurationProperties
-import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionTemplate
 import java.awt.Color
 import java.awt.Graphics2D
 import java.awt.RenderingHints
@@ -60,35 +84,16 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
-import javax.imageio.ImageIO
-import com.elmistr.backend.enums.DeclineReason
-import com.elmistr.backend.enums.PlanCode
-import com.elmistr.backend.enums.PlanPeriod
-import com.elmistr.backend.repositories.BookingRepository
-import com.elmistr.backend.repositories.PaymentRepository
-import com.elmistr.backend.requests.AssignBookingRequest
-import com.elmistr.backend.requests.BookingRequest
-import com.elmistr.backend.requests.DeclineBookingRequest
-import com.elmistr.backend.requests.GivePlanRequest
-import com.elmistr.backend.responses.BookingDetailsResponse
-import com.elmistr.backend.services.BookingService
-import com.elmistr.backend.services.PlanService
-import com.elmistr.backend.enums.CenterMediaKind
-import com.elmistr.backend.enums.StudentKind
-import com.elmistr.backend.exceptions.ApiException
-import com.elmistr.backend.repositories.CenterMediaRepository
-import com.elmistr.backend.repositories.ChildRepository
-import com.elmistr.backend.repositories.GroupSessionRepository
-import com.elmistr.backend.requests.CreateCenterGroupRequest
-import com.elmistr.backend.requests.CreateSlotsRequest
-import com.elmistr.backend.responses.toResponse
-import com.elmistr.backend.services.CenterService
-import com.elmistr.backend.services.CenterMediaService
-import com.elmistr.backend.services.CenterSeasonService
-import com.elmistr.backend.services.MembershipService
-import com.elmistr.backend.services.SlotService
-import org.springframework.core.io.ByteArrayResource
 import java.util.UUID
+import javax.imageio.ImageIO
+import org.slf4j.LoggerFactory
+import org.springframework.boot.ApplicationArguments
+import org.springframework.boot.ApplicationRunner
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
+import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.core.io.ByteArrayResource
+import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionTemplate
 
 @ConfigurationProperties("app.test-data")
 data class TestDataProperties(val password: String = "")
@@ -127,6 +132,8 @@ class TestDataInitializer(
 	private val bookingRepository: BookingRepository,
 	private val paymentRepository: PaymentRepository,
 	private val plans: PlanService,
+	private val payouts: PayoutService,
+	private val payoutAccounts: PayoutAccountRepository,
 	private val transaction: TransactionTemplate,
 ) : ApplicationRunner {
 	private val log = LoggerFactory.getLogger(javaClass)
@@ -157,6 +164,10 @@ class TestDataInitializer(
 		if (bookingRepository.count() == 0L) {
 			bookings()
 			log.info("Created the test bookings, payments and plans")
+		}
+		if (payoutAccounts.count() == 0L) {
+			payoutAccounts()
+			log.info("Created the test payout accounts")
 		}
 	}
 
@@ -421,6 +432,18 @@ class TestDataInitializer(
 			val id = teacherId(teacher) ?: continue
 			if (plans.details(id).history.isEmpty()) attempt("the plan of teacher $teacher") { plans.give(id, plan) }
 		}
+	}
+
+	/** Made up. None is approved, because the payment company does not know them. */
+	private fun payoutAccounts() {
+		fun send(teacher: Int, kind: PayoutKind, number: String, name: String, after: (UUID) -> Unit = {}) = attempt("the payout account of teacher $teacher") {
+			val id = transaction.execute { activeTeacher(teacher) } ?: return@attempt
+			payouts.send(id, PayoutAccountRequest(kind, number, name))
+			after(id)
+		}
+		send(1, PayoutKind.WALLET, "01000000001", "Hala Mostafa")
+		send(2, PayoutKind.BANK, "EG380019000500000000263180002", "طارق فؤاد")
+		send(3, PayoutKind.WALLET, "01000000003", "D. Rashad") { payouts.check(it, CheckPayoutAccountRequest(false, null, "Please write the full name, as it is on your national ID.")) }
 	}
 
 	private fun centerSeason(desk: User) {

@@ -2,7 +2,7 @@
 
 Teacher app, design screen 7.6, 7.7, 10.1 to 10.3. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-Not built in the app yet. Money only comes from bookings: a student that the teacher added without one is not counted. In the list, `from` and `to` are the days that payments are due, but in the totals the days that they were paid. A refund is `NOT_RECEIVED` when the parent says that it did not arrive; mark it again after paying. Online money on the way needs online payments.
+Not built in the app yet. Money only comes from bookings: a student that the teacher added without one is not counted. In the list, `from` and `to` are the days that payments are due, but in the totals the days that they were paid. A refund is `NOT_RECEIVED` when the parent says that it did not arrive; mark it again after paying. Payments with `method` `ONLINE` are marked by themselves.
 
 ## Calls
 
@@ -132,7 +132,8 @@ Status 200: `data` is a [page](#page) of [PaymentResponse](#paymentresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       },
       {
         "id": "01a2c982-d401-7ef9-a8cb-043d87dbf4cf",
@@ -168,7 +169,8 @@ Status 200: `data` is a [page](#page) of [PaymentResponse](#paymentresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       }
     ],
     "page": 0,
@@ -409,9 +411,10 @@ For example, status 404:
 | `dueDate` | date `2028-09-16` | no |  |
 | `seatKeptUntil` | date `2028-09-16` | no | After it the teacher can free the seat |
 | `status` | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
-| `method` | `CASH` | no |  |
+| `method` | `CASH` \| `ONLINE` | no |  |
 | `paidAt` | time in UTC | yes |  |
-| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived |
+| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived. Null when it was paid online |
+| `online` | [PaidOnline](#paidonline) | yes | Only when it was paid online |
 
 ### RefundResponse
 
@@ -442,3 +445,11 @@ For example, status 404:
 |---|---|---|---|
 | `id` | UUID | no |  |
 | `name` | text | no |  |
+
+### PaidOnline
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `cardEnding` | text | yes |  |
+| `receiptNumber` | text | yes |  |

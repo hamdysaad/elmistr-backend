@@ -35,11 +35,13 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | 9 | Ends the session | `POST /api/me/teacher/sessions/{id}/end` |
 | 10 | Sends the report to the parents | `PUT /api/me/teacher/sessions/{id}/report` |
 
-Steps 6 to 8 can be in any order. Ending needs the attendance of every student. After the end, attendance, marks, behavior and the report can still be corrected until the season ends. Parents pay for bookings in cash, and the teacher marks it. Paying online has no endpoint yet.
+Steps 6 to 8 can be in any order. Ending needs the attendance of every student. After the end, attendance, marks, behavior and the report can still be corrected until the season ends. Parents pay for bookings in cash, which the teacher marks, or online, which is marked by itself.
 
 > **Added on 31 December 2026.** [My plan](#my-plan): how many students a teacher can have in their own groups, and what happens after a plan has ended. Groups of centers are never counted. The limits are switched off until an admin turns them on, and the new `PLAN_...` errors do not come before that.
 >
-> **Also added on 31 December 2026.** [Requests](#t-bookings) of parents, with [answers](#t-accept), [payments](#t-payments) in cash and [refunds](#t-refunds).
+> **Also added on 31 December 2026.** [Requests](#t-bookings) of parents, with [answers](#t-accept), [payments](#t-payments) and [refunds](#t-refunds).
+>
+> **Also added on 31 December 2026.** [How parents pay](#t-ways): in cash, online or both. Bookings have `payWith` and `payBy`, and payments have `online`. A student whose parent chose online is in the group after accepting, but leaves it by itself (`NOT_PAID`) when nothing is paid by `payBy`: 48 hours, and never after the first lesson starts.
 
 > **Changed on 30 December 2026.** What was called a session is now a season: `/api/me/teacher/sessions` became `/api/me/teacher/seasons`, `session` and `sessionId` in answers became `season` and `seasonId`, and the error codes changed the same way. The old paths now mean lessons. A group is now created with `slotIds` instead of `slots`. The teacher app as built still uses the old names and does not work with this version until it is changed.
 
@@ -516,7 +518,7 @@ Not built in the app yet. `group` is null when the parent asked for free times. 
 | Refunds | [`GET /api/me/teacher/refunds`](#t-refunds) |
 | Paid back, in cash or by transfer | [`POST /api/me/teacher/refunds/{id}/refunded`](#t-refunded) |
 
-Not built in the app yet. Money only comes from bookings: a student that the teacher added without one is not counted. In the list, `from` and `to` are the days that payments are due, but in the totals the days that they were paid. A refund is `NOT_RECEIVED` when the parent says that it did not arrive; mark it again after paying. Online money on the way needs online payments.
+Not built in the app yet. Money only comes from bookings: a student that the teacher added without one is not counted. In the list, `from` and `to` are the days that payments are due, but in the totals the days that they were paid. A refund is `NOT_RECEIVED` when the parent says that it did not arrive; mark it again after paying. Payments with `method` `ONLINE` are marked by themselves.
 
 #### Payments of a student (7.8, 7.9, 8.6, 10.4 to 10.6)
 
@@ -524,12 +526,30 @@ Not built in the app yet. Money only comes from bookings: a student that the tea
 |---|---|
 | Opens | [`GET /api/me/teacher/bookings/{id}`](#t-booking) |
 | The cash arrived | [`POST /api/me/teacher/payments/{id}/paid`](#t-paid) |
-| Undo | [`DELETE /api/me/teacher/payments/{id}/paid`](#t-undo) |
+| Undo, only for cash | [`DELETE /api/me/teacher/payments/{id}/paid`](#t-undo) |
 | Late: give 7 more days | [`POST /api/me/teacher/payments/{id}/more-time`](#t-more-time) |
 | Late: free the seat, after `seatKeptUntil` | [`POST /api/me/teacher/payments/{id}/free-seat`](#t-free-seat) |
 | End the booking, with a refund | [`POST /api/me/teacher/bookings/{id}/end`](#t-end) |
 
 Not built in the app yet. A term or full year has a payment for every 4 weeks. When the student misses a session of it, `missed` of the next unpaid payment goes up and its `amount` goes down, to `NO_CHARGE` when nothing is left. A session missed in one session or several sessions stays, to be used later. Reminders to parents have no endpoint yet.
+
+#### How parents pay me (16.1 to 16.3)
+
+| When | Calls |
+|---|---|
+| Opens | [`GET /api/me/teacher/ways-to-pay`](#t-ways) |
+| Turns cash or online on or off | [`PUT /api/me/teacher/ways-to-pay`](#t-ways-save) |
+| Send for checking (16.2) | [`PUT /api/me/teacher/payout-account`](#t-payout) |
+
+Not built in the app yet. `account` is null until one was sent. `CHECKING` is 16.3, and `REJECTED` has a `rejectReason`: send it again. Parents can pay online when `online` is true. After a new account is sent they can only pay in cash until it is checked. The fee of the payment company in the example (16.1) has no endpoint.
+
+#### Online money (16.4)
+
+| When | Calls |
+|---|---|
+| Opens, or scrolls | [`GET /api/me/teacher/ways-to-pay`](#t-ways)<br>[`GET /api/me/teacher/online-payments`](#t-online) |
+
+Not built in the app yet. It shows what parents paid. The payment company does not tell this backend its fee, or when it sends the money, so "on the way" and "received" cannot be shown yet.
 
 ## Endpoints
 
@@ -6059,7 +6079,9 @@ Status 200: `data` is a [page](#page) of [BookingResponse](#bookingresponse).
         "lastDate": null,
         "paid": 0,
         "notPaid": 0,
-        "late": false
+        "late": false,
+        "payWith": "CASH",
+        "payBy": null
       },
       {
         "id": "01a2c982-d50e-78bc-ab12-8aa5c85ca6c3",
@@ -6116,7 +6138,9 @@ Status 200: `data` is a [page](#page) of [BookingResponse](#bookingresponse).
         "lastDate": null,
         "paid": 0,
         "notPaid": 0,
-        "late": false
+        "late": false,
+        "payWith": "CASH",
+        "payBy": null
       }
     ],
     "page": 0,
@@ -6231,7 +6255,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": null,
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [],
     "refunds": [],
@@ -6353,7 +6379,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 0,
       "notPaid": 3060,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -6387,7 +6415,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       },
       {
         "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
@@ -6420,7 +6449,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -6567,7 +6597,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": null,
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [],
     "refunds": [],
@@ -6700,7 +6732,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": null,
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [],
     "refunds": [],
@@ -6815,7 +6849,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 900,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -6852,7 +6888,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       },
       {
         "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
@@ -6885,7 +6922,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "CANCELLED",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [
@@ -7037,7 +7075,9 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-01-12",
       "paid": 0,
       "notPaid": 840,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -7071,7 +7111,8 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -7175,7 +7216,8 @@ Status 200: `data` is a [page](#page) of [PaymentResponse](#paymentresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       },
       {
         "id": "01a2c982-d401-7ef9-a8cb-043d87dbf4cf",
@@ -7211,7 +7253,8 @@ Status 200: `data` is a [page](#page) of [PaymentResponse](#paymentresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       }
     ],
     "page": 0,
@@ -7371,7 +7414,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 900,
       "notPaid": 2160,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -7408,7 +7453,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       },
       {
         "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
@@ -7441,7 +7487,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -7555,7 +7602,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-04-18",
       "paid": 0,
       "notPaid": 3060,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -7589,7 +7638,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       },
       {
         "id": "01a2c984-b3ed-7800-8e39-888178894ef8",
@@ -7622,7 +7672,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -7638,6 +7689,7 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
 |---|---|---|---|
 | 404 | `PAYMENT_NOT_FOUND` | no such payment of this teacher | Payment not found |
 | 409 | `PAYMENT_NOT_PAID` | it is not marked as paid | This payment is not marked as paid |
+| 409 | `PAYMENT_ONLINE` | it was paid online | This was paid online, so it cannot be undone here |
 | 409 | `BOOKING_CLOSED` | it has ended | This booking is closed |
 
 For example, status 404:
@@ -7647,6 +7699,294 @@ For example, status 404:
   "success": false,
   "code": "PAYMENT_NOT_FOUND",
   "message": "Payment not found",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="t-ways"></a>
+
+### See how parents can pay me
+
+`GET /api/me/teacher/ways-to-pay`
+
+Needs `MY_EARNINGS_READ`.
+
+#### Request
+
+```http
+GET /api/me/teacher/ways-to-pay
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [WaysToPayResponse](#waystopayresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "cash": true,
+    "online": true,
+    "wantsOnline": true,
+    "account": {
+      "kind": "WALLET",
+      "ending": "0001",
+      "holderName": "Hala Mostafa",
+      "status": "CHECKED",
+      "rejectReason": null,
+      "sentAt": "2026-12-31T01:08:01.204071Z",
+      "checkedAt": "2026-12-31T01:08:01.227987Z"
+    }
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+Only the [errors any call can give](#any-error).
+
+<a id="t-ways-save"></a>
+
+### Choose how parents can pay me
+
+`PUT /api/me/teacher/ways-to-pay`
+
+Needs `MY_EARNINGS_UPDATE`. At least one must stay on, and `online` needs a checked account. Bookings that were made already stay as they are.
+
+#### Request
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `cash` | true or false | yes |  |
+| `online` | true or false | yes |  |
+
+```http
+PUT /api/me/teacher/ways-to-pay
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "cash": true,
+  "online": true
+}
+```
+
+#### Response
+
+Status 200: `data` is [WaysToPayResponse](#waystopayresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "cash": true,
+    "online": true,
+    "wantsOnline": true,
+    "account": {
+      "kind": "WALLET",
+      "ending": "0001",
+      "holderName": "Hala Mostafa",
+      "status": "CHECKED",
+      "rejectReason": null,
+      "sentAt": "2026-12-31T01:08:01.204071Z",
+      "checkedAt": "2026-12-31T01:08:01.227987Z"
+    }
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | both are off | Some fields are not valid |
+| 409 | `PAYOUT_ACCOUNT_NOT_CHECKED` | `online` is true before the account is `CHECKED` | Parents can only pay online after your account is checked |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "VALIDATION_FAILED",
+  "message": "Some fields are not valid",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="t-payout"></a>
+
+### Send the account that gets my online money
+
+`PUT /api/me/teacher/payout-account`
+
+Needs `MY_EARNINGS_UPDATE`. An admin registers it with the payment company first. After a change it is checked again, and parents can only pay in cash until then. The whole number never comes back, only its last four digits.
+
+#### Request
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | `WALLET` \| `BANK` | yes |  |
+| `number` | text | yes | up to 60 characters; The mobile number of a wallet, or the IBAN of a bank account in Egypt |
+| `holderName` | text | yes | up to 160 characters; As it is on the national ID of the teacher |
+
+```http
+PUT /api/me/teacher/payout-account
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "kind": "WALLET",
+  "number": "01000000001",
+  "holderName": "Hala Mostafa"
+}
+```
+
+#### Response
+
+Status 200: `data` is [WaysToPayResponse](#waystopayresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "cash": true,
+    "online": false,
+    "wantsOnline": true,
+    "account": {
+      "kind": "WALLET",
+      "ending": "0001",
+      "holderName": "Hala Mostafa",
+      "status": "CHECKING",
+      "rejectReason": null,
+      "sentAt": "2026-12-31T01:08:01.204071Z",
+      "checkedAt": null
+    }
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `INVALID_WALLET` | not an Egyptian mobile number | Enter the Egyptian mobile number of the wallet |
+| 400 | `INVALID_IBAN` | not an Egyptian IBAN, or a digit is wrong | Enter the IBAN of an Egyptian bank account: EG and 27 digits |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_WALLET",
+  "message": "Enter the Egyptian mobile number of the wallet",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="t-online"></a>
+
+### List what parents paid me online
+
+`GET /api/me/teacher/online-payments`
+
+Needs `MY_EARNINGS_READ`. The latest first. `amount` is what the parent paid: the payment company takes its fee from it and sends the rest. `page` starts at 0 and `size` is at most 100.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `page` | query | number | no | 0 |
+| `size` | query | number | no | 20 |
+
+```http
+GET /api/me/teacher/online-payments
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a [page](#page) of [OnlinePaymentRow](#onlinepaymentrow).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "items": [
+      {
+        "payment": {
+          "id": "395bd701-6d96-49f0-8474-7682542ea66c",
+          "paymentId": "01a2c9a3-bf08-7f22-8bc3-15f89cc00ec8",
+          "bookingId": "01a2c9a3-bec8-7218-82d8-f5f91da0eaf8",
+          "way": "CARD",
+          "amount": 900,
+          "status": "PAID",
+          "checkoutUrl": null,
+          "expiresAt": "2026-12-31T02:08:01.660355Z",
+          "paidAt": "2026-12-31T01:08:01.733985Z",
+          "cardEnding": "2346",
+          "receiptNumber": "901501512",
+          "needsReview": false
+        },
+        "teacher": {
+          "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
+          "fullName": "Hala Mostafa"
+        },
+        "parent": {
+          "id": "01a2c9a2-aff6-7435-89e0-442a43819d0a",
+          "fullName": "Hossam Badr"
+        },
+        "student": {
+          "id": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
+          "fullName": "Lina Badr"
+        },
+        "gateway": "PAYMOB"
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 1,
+    "totalPages": 1
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_PAGE",
+  "message": "The page must be 0 or more, and the page size between 1 and 100",
   "data": null,
   "errors": {}
 }
@@ -7730,7 +8070,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-07-30",
       "paid": 0,
       "notPaid": 8060,
-      "late": true
+      "late": true,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -7764,7 +8106,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "LATE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       },
       {
         "id": "01a2c982-d4c4-7676-9089-9df6f71bae24",
@@ -7797,7 +8140,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -7904,7 +8248,9 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-07-30",
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -7938,7 +8284,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "CANCELLED",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       },
       {
         "id": "01a2c982-d4c4-7676-9089-9df6f71bae24",
@@ -7971,7 +8318,8 @@ Status 200: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "CANCELLED",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -8503,6 +8851,8 @@ For example, status 404:
 | `paid` | number | no |  |
 | `notPaid` | number | no | What is still to be paid, also later |
 | `late` | true or false | no | The next payment is late |
+| `payWith` | `CASH` \| `ONLINE` | no |  |
+| `payBy` | time in UTC | yes | Until when the first payment must be made, or the seat is free again. Only for `ONLINE` while it is `ACCEPTED` |
 
 ### BookingDetailsResponse
 
@@ -8533,9 +8883,10 @@ For example, status 404:
 | `dueDate` | date `2028-09-16` | no |  |
 | `seatKeptUntil` | date `2028-09-16` | no | After it the teacher can free the seat |
 | `status` | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
-| `method` | `CASH` | no |  |
+| `method` | `CASH` \| `ONLINE` | no |  |
 | `paidAt` | time in UTC | yes |  |
-| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived |
+| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived. Null when it was paid online |
+| `online` | [PaidOnline](#paidonline) | yes | Only when it was paid online |
 
 ### MoneyResponse
 
@@ -8546,6 +8897,25 @@ For example, status 404:
 | `upcoming` | number | no | Due later |
 | `toRefund` | number | no | Not refunded yet, or the parent says it did not arrive |
 | `refunded` | number | no | Between `from` and `to`, or ever. It is not taken off `received` |
+
+### WaysToPayResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `cash` | true or false | no | At least one of these two is true |
+| `online` | true or false | no | Whether parents can pay online now. It needs a checked account, and a payment company that is switched on |
+| `wantsOnline` | true or false | no | Whether the teacher wants online payments |
+| `account` | [PayoutAccountResponse](#payoutaccountresponse) | yes | Null until one was sent |
+
+### OnlinePaymentRow
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `payment` | [OnlinePaymentResponse](#onlinepaymentresponse) | no |  |
+| `teacher` | [PersonOption](#personoption) | no |  |
+| `parent` | [PersonOption](#personoption) | no |  |
+| `student` | [PersonOption](#personoption) | no |  |
+| `gateway` | `PAYMOB` | yes |  |
 
 ### RefundResponse
 
@@ -8770,6 +9140,43 @@ For example, status 404:
 | `seatsLeft` | number | no |  |
 | `endDate` | date `2028-09-16` | no | Of its season |
 
+### PaidOnline
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `cardEnding` | text | yes |  |
+| `receiptNumber` | text | yes |  |
+
+### PayoutAccountResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `kind` | `WALLET` \| `BANK` | no |  |
+| `ending` | text | no | The last four digits. The whole number is never sent back to the app |
+| `holderName` | text | no |  |
+| `status` | `CHECKING` \| `CHECKED` \| `REJECTED` | no |  |
+| `rejectReason` | text | yes |  |
+| `sentAt` | time in UTC | no |  |
+| `checkedAt` | time in UTC | yes |  |
+
+### OnlinePaymentResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `paymentId` | UUID | no |  |
+| `bookingId` | UUID | no |  |
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `amount` | number | no |  |
+| `status` | `PENDING` \| `PAID` \| `FAILED` \| `EXPIRED` | no | Only `PAID` when the payment company has said so. The page it sends the browser to at the end proves nothing |
+| `checkoutUrl` | text | yes | The page to pay on, while it is `PENDING` |
+| `expiresAt` | time in UTC | no |  |
+| `paidAt` | time in UTC | yes |  |
+| `cardEnding` | text | yes | The last four digits of the card |
+| `receiptNumber` | text | yes | The number of the payment company, to show as the receipt number |
+| `needsReview` | true or false | no | It was paid too late or twice. The money goes back to the parent |
+
 ### StudentSessionResponse
 
 | Field | Type | Can be null | Notes |
@@ -8822,7 +9229,7 @@ Screens of the design that this backend cannot serve yet. No paths are proposed 
 | 6.3, 8.1, 8.6 | Payment for each session | Who paid, inside the session itself. A booking has payments for one or more sessions |
 | 9.3 to 9.6 | Move or cancel a session | A change to one planned session of a weekly slot |
 | 10.4, 10.5 | Reminders | Reminding parents to pay |
-| 16.1 to 16.4 | Get paid online | Choosing cash or online, the wallet or bank account, and the money on the way |
+| 16.1, 16.4 | Online money | The fee of the payment company, and which money is on the way. The rest works |
 | 15.5 to 15.10, 15.12 to 15.14, 15.20 | Paying for a plan | Payments in Google Play and the App Store, with renewing and receipts, and a message 7 days before the end. An admin gives plans until then |
 | 11.1 | Delete my account | Deleting one's own account. The app stores require it |
 | 11.7 | Report a problem | Sending a problem to support. The app opens phone and WhatsApp instead |
@@ -8840,7 +9247,7 @@ The parent app has not been moved to this backend, so this compares only the des
 | 1.5 to 1.7 | Add your child | Ready: `POST /api/me/children`, `GET /api/grades/options` |
 | 2.1 to 2.6 | Log in and reset password | Ready: the same calls as the teacher app |
 | 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
-| 4.1 to 4.15 | Book and pay | Ready for cash: `/api/me/bookings`. Missing: paying online, undoing a cancelled request, and the first day that the parent chooses |
+| 4.1 to 4.15 | Book and pay | Ready: `/api/me/bookings`, `POST /api/me/payments/{id}/online`. Missing: undoing a cancelled request, and the first day that the parent chooses |
 | 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, comments and messages. The payments (5.3) are ready: `GET /api/me/payments` |
 | 5.2, 5.4, 5.5 | Child progress, session report | Ready: `GET /api/me/children/{id}/attendance`, except whether it is paid |
 | 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times, and `GET /api/me/children/{id}/attendance` who came |
@@ -8848,8 +9255,9 @@ The parent app has not been moved to this backend, so this compares only the des
 | 7.1, 7.2 | Approve a move | Missing |
 | 7.3, 7.4 | Refund from the teacher | Ready: `GET /api/me/refunds`, `PUT /api/me/refunds/{id}` |
 | 8.1, 8.2 | Rate the teacher | Missing |
-| 9.1, 9.6, 9.8 | Payments | Ready for cash: `GET /api/me/payments`, `GET /api/me/payments/totals`, `GET /api/me/refunds` |
-| 9.2 to 9.5, 9.7 | Receipts, paying online, a session that did not happen | Missing |
+| 9.1, 9.2, 9.6 to 9.8 | Payments and receipts | Ready: `GET /api/me/payments`, `GET /api/me/payments/totals`, `GET /api/me/refunds` |
+| 9.3 | Can’t take new payments | Partly: starting an online payment is refused with `PAYMENT_WAY_OFF` |
+| 9.4, 9.5 | A session that did not happen | Missing |
 | 10.1, 10.2 | Account and details | Ready: `GET` and `PATCH /api/me`. The number changes as in the teacher app. Notification choices are missing |
 | 10.3 to 10.5 | Edit or remove a child | Ready: `PATCH` and `DELETE /api/me/children/{id}` |
 | 10.6 | Saved teachers | Missing. `GET /api/me/memberships` gives the teachers they learn with |

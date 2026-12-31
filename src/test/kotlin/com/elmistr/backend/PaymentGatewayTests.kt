@@ -77,7 +77,7 @@ class PaymentGatewayTests {
 	}
 
 	private fun checkout(method: PaymentMethod = PaymentMethod.CARD) = gateways.checkout({ callbackUrl, returnUrl ->
-		PaymentOrder(UUID.randomUUID(), 1200, method, "Elmistr", "Mona", "Hassan", "+201012345678", null, 3600, callbackUrl, returnUrl)
+		PaymentOrder(UUID.randomUUID(), 1200, "5501", method, "Elmistr", "Mona", "Hassan", "+201012345678", null, 3600, callbackUrl, returnUrl)
 	}, method)
 
 	@Test

@@ -65,6 +65,8 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [Answer a request](teacher/47-answer-a-request.md) | 3.3, 3.4, 3.6 to 3.12 | `GET /api/me/teacher/bookings/{id}`<br>`POST /api/me/teacher/bookings/{id}/accept`<br>`POST /api/me/teacher/seasons/{id}/groups`<br>`POST /api/me/teacher/bookings/{id}/offer`<br>`POST /api/me/teacher/bookings/{id}/decline` |
 | [Earnings](teacher/48-earnings.md) | 7.6, 7.7, 10.1 to 10.3 | `GET /api/me/teacher/payments/totals`<br>`GET /api/me/teacher/payments`<br>`GET /api/me/teacher/refunds`<br>`POST /api/me/teacher/refunds/{id}/refunded` |
 | [Payments of a student](teacher/49-payments-of-a-student.md) | 7.8, 7.9, 8.6, 10.4 to 10.6 | `GET /api/me/teacher/bookings/{id}`<br>`POST /api/me/teacher/payments/{id}/paid`<br>`DELETE /api/me/teacher/payments/{id}/paid`<br>`POST /api/me/teacher/payments/{id}/more-time`<br>`POST /api/me/teacher/payments/{id}/free-seat`<br>`POST /api/me/teacher/bookings/{id}/end` |
+| [How parents pay me](teacher/50-how-parents-pay-me.md) | 16.1 to 16.3 | `GET /api/me/teacher/ways-to-pay`<br>`PUT /api/me/teacher/ways-to-pay`<br>`PUT /api/me/teacher/payout-account` |
+| [Online money](teacher/51-online-money.md) | 16.4 | `GET /api/me/teacher/ways-to-pay`<br>`GET /api/me/teacher/online-payments` |
 
 ## Parent app
 
@@ -84,6 +86,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [Book a teacher](parent/12-book-a-teacher.md) | 4.1 to 4.4, 4.9, 4.10 | `GET /api/me/bookings/options/{teacherId}`<br>`POST /api/me/bookings/quote`<br>`POST /api/me/bookings` |
 | [My bookings](parent/13-my-bookings.md) | 4.5, 4.6, 4.11 to 4.13 | `GET /api/me/bookings`<br>`GET /api/me/bookings/{id}`<br>`POST /api/me/bookings/{id}/accept-offer`<br>`POST /api/me/bookings/{id}/cancel` |
 | [Payments and refunds](parent/14-payments-and-refunds.md) | 5.3, 7.3, 7.4, 9.1, 9.6, 9.8 | `GET /api/me/payments/totals`<br>`GET /api/me/payments`<br>`GET /api/me/refunds`<br>`GET /api/me/bookings/{id}`<br>`PUT /api/me/refunds/{id}` |
+| [Pay online](parent/15-pay-online.md) | 4.7, 4.8, 4.14, 4.15, 9.7 | `GET /api/me/payments/ways`<br>`GET /api/me/bookings/{id}`<br>`POST /api/me/payments/{id}/online`<br>`GET /api/me/online-payments/{id}` |
 
 <a id="rules"></a>
 
@@ -110,11 +113,13 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | 9 | Ends the session | `POST /api/me/teacher/sessions/{id}/end` |
 | 10 | Sends the report to the parents | `PUT /api/me/teacher/sessions/{id}/report` |
 
-Steps 6 to 8 can be in any order. Ending needs the attendance of every student. After the end, attendance, marks, behavior and the report can still be corrected until the season ends. Parents pay for bookings in cash, and the teacher marks it. Paying online has no endpoint yet.
+Steps 6 to 8 can be in any order. Ending needs the attendance of every student. After the end, attendance, marks, behavior and the report can still be corrected until the season ends. Parents pay for bookings in cash, which the teacher marks, or online, which is marked by itself.
 
 > **Added on 31 December 2026.** [My plan](teacher/44-my-plan.md): how many students a teacher can have in their own groups, and what happens after a plan has ended. Groups of centers are never counted. The limits are switched off until an admin turns them on, and the new `PLAN_...` errors do not come before that.
 >
-> **Also added on 31 December 2026.** [Requests](teacher/14-requests.md) of parents, with [answers](teacher/47-answer-a-request.md), [payments](teacher/49-payments-of-a-student.md) in cash and [refunds](teacher/48-earnings.md).
+> **Also added on 31 December 2026.** [Requests](teacher/14-requests.md) of parents, with [answers](teacher/47-answer-a-request.md), [payments](teacher/49-payments-of-a-student.md) and [refunds](teacher/48-earnings.md).
+>
+> **Also added on 31 December 2026.** [How parents pay](teacher/50-how-parents-pay-me.md): in cash, online or both. Bookings have `payWith` and `payBy`, and payments have `online`. A student whose parent chose online is in the group after accepting, but leaves it by itself (`NOT_PAID`) when nothing is paid by `payBy`: 48 hours, and never after the first lesson starts.
 
 > **Changed on 30 December 2026.** What was called a session is now a season: `/api/me/teacher/sessions` became `/api/me/teacher/seasons`, `session` and `sessionId` in answers became `season` and `seasonId`, and the error codes changed the same way. The old paths now mean lessons. A group is now created with `slotIds` instead of `slots`. The teacher app as built still uses the old names and does not work with this version until it is changed.
 
@@ -308,7 +313,7 @@ Screens of the design that this backend cannot serve yet. No paths are proposed 
 | 6.3, 8.1, 8.6 | Payment for each session | Who paid, inside the session itself. A booking has payments for one or more sessions |
 | 9.3 to 9.6 | Move or cancel a session | A change to one planned session of a weekly slot |
 | 10.4, 10.5 | Reminders | Reminding parents to pay |
-| 16.1 to 16.4 | Get paid online | Choosing cash or online, the wallet or bank account, and the money on the way |
+| 16.1, 16.4 | Online money | The fee of the payment company, and which money is on the way. The rest works |
 | 15.5 to 15.10, 15.12 to 15.14, 15.20 | Paying for a plan | Payments in Google Play and the App Store, with renewing and receipts, and a message 7 days before the end. An admin gives plans until then |
 | 11.1 | Delete my account | Deleting one's own account. The app stores require it |
 | 11.7 | Report a problem | Sending a problem to support. The app opens phone and WhatsApp instead |
@@ -326,7 +331,7 @@ The parent app has not been moved to this backend, so this compares only the des
 | 1.5 to 1.7 | Add your child | Ready: `POST /api/me/children`, `GET /api/grades/options` |
 | 2.1 to 2.6 | Log in and reset password | Ready: the same calls as the teacher app |
 | 3.1 to 3.6 | Find a teacher | Missing: search by place, subject and price, the public profile, and ratings |
-| 4.1 to 4.15 | Book and pay | Ready for cash: `/api/me/bookings`. Missing: paying online, undoing a cancelled request, and the first day that the parent chooses |
+| 4.1 to 4.15 | Book and pay | Ready: `/api/me/bookings`, `POST /api/me/payments/{id}/online`. Missing: undoing a cancelled request, and the first day that the parent chooses |
 | 5.1, 5.3, 5.6, 5.7 | Follow the child | Missing: notifications, comments and messages. The payments (5.3) are ready: `GET /api/me/payments` |
 | 5.2, 5.4, 5.5 | Child progress, session report | Ready: `GET /api/me/children/{id}/attendance`, except whether it is paid |
 | 6.1 | Children's timetable | Can be built: `GET /api/me/children/{id}/study-groups` has the lesson times, and `GET /api/me/children/{id}/attendance` who came |
@@ -334,8 +339,9 @@ The parent app has not been moved to this backend, so this compares only the des
 | 7.1, 7.2 | Approve a move | Missing |
 | 7.3, 7.4 | Refund from the teacher | Ready: `GET /api/me/refunds`, `PUT /api/me/refunds/{id}` |
 | 8.1, 8.2 | Rate the teacher | Missing |
-| 9.1, 9.6, 9.8 | Payments | Ready for cash: `GET /api/me/payments`, `GET /api/me/payments/totals`, `GET /api/me/refunds` |
-| 9.2 to 9.5, 9.7 | Receipts, paying online, a session that did not happen | Missing |
+| 9.1, 9.2, 9.6 to 9.8 | Payments and receipts | Ready: `GET /api/me/payments`, `GET /api/me/payments/totals`, `GET /api/me/refunds` |
+| 9.3 | Can’t take new payments | Partly: starting an online payment is refused with `PAYMENT_WAY_OFF` |
+| 9.4, 9.5 | A session that did not happen | Missing |
 | 10.1, 10.2 | Account and details | Ready: `GET` and `PATCH /api/me`. The number changes as in the teacher app. Notification choices are missing |
 | 10.3 to 10.5 | Edit or remove a child | Ready: `PATCH` and `DELETE /api/me/children/{id}` |
 | 10.6 | Saved teachers | Missing. `GET /api/me/memberships` gives the teachers they learn with |

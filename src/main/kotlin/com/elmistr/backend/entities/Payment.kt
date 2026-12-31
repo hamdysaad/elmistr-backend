@@ -64,11 +64,11 @@ class Payment(
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(nullable = false)
-	var method: PaidWith = PaidWith.CASH
+	var method: PaidWith = booking.payWith
 
 	var paidAt: Instant? = null
 
-	/** Who said that the money arrived. */
+	/** Who said that the money arrived. Null when it was paid online. */
 	var markedBy: UUID? = null
 
 	/** Until then the seat is kept, even when it is late. */

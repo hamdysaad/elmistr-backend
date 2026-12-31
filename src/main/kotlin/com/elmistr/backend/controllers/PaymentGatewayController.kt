@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
-@Tag(name = "Payment gateways", description = "The companies that will take the online payments of parents. Nothing is paid through them yet.")
+@Tag(name = "Payment gateways", description = "The companies that take the online payments of parents.")
 @RestController
 @RequestMapping("/api/payment-gateways")
 class PaymentGatewayController(private val gateways: PaymentGatewayService) : BaseController() {

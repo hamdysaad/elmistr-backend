@@ -1,6 +1,7 @@
 package com.elmistr.backend.controllers
 
 import com.elmistr.backend.enums.BookingStatus
+import com.elmistr.backend.enums.OnlinePaymentStatus
 import com.elmistr.backend.enums.PaymentStatus
 import com.elmistr.backend.enums.RefundStatus
 import com.elmistr.backend.enums.StudentKind
@@ -8,33 +9,45 @@ import com.elmistr.backend.requests.AcceptBookingRequest
 import com.elmistr.backend.requests.AssignBookingRequest
 import com.elmistr.backend.requests.DeclineBookingRequest
 import com.elmistr.backend.requests.OfferGroupRequest
+import com.elmistr.backend.requests.PayoutAccountRequest
 import com.elmistr.backend.requests.RefundedRequest
+import com.elmistr.backend.requests.WaysToPayRequest
 import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.BookingDetailsResponse
 import com.elmistr.backend.responses.BookingResponse
 import com.elmistr.backend.responses.MoneyResponse
+import com.elmistr.backend.responses.OnlinePaymentRow
 import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.responses.PaymentResponse
 import com.elmistr.backend.responses.RefundResponse
+import com.elmistr.backend.responses.WaysToPayResponse
 import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.BookingListService
 import com.elmistr.backend.services.BookingService
 import com.elmistr.backend.services.MoneyFilter
+import com.elmistr.backend.services.OnlinePaymentService
+import com.elmistr.backend.services.PayoutService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import java.time.LocalDate
+import java.util.UUID
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.*
-import java.time.LocalDate
-import java.util.UUID
+import org.springframework.web.bind.annotation.PutMapping
 
-@Tag(name = "Requests and earnings", description = "For teachers: the requests of parents, which payments arrived and what to give back. For now everything is paid in cash.")
+@Tag(name = "Requests and earnings", description = "For teachers: the requests of parents, which payments arrived and what to give back.")
 @RestController
 @RequestMapping("/api/me/teacher")
-class EarningsController(private val bookings: BookingService, private val lists: BookingListService) : BaseController() {
+class EarningsController(
+	private val bookings: BookingService,
+	private val lists: BookingListService,
+	private val payouts: PayoutService,
+	private val online: OnlinePaymentService,
+) : BaseController() {
 
 	@Operation(summary = "List the requests and bookings of parents", description = "The latest first. `search` matches part of the name of the student or parent. `page` starts at 0 and `size` is at most 100.")
 	@GetMapping("/bookings")
@@ -124,6 +137,30 @@ class EarningsController(private val bookings: BookingService, private val lists
 	@PostMapping("/payments/{id}/free-seat")
 	@PreAuthorize("hasAuthority('MY_EARNINGS_UPDATE')")
 	fun freeSeat(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<BookingDetailsResponse> = ok(bookings.freeSeat(jwt.userId, id))
+
+	@Operation(summary = "See how parents can pay me")
+	@GetMapping("/ways-to-pay")
+	@PreAuthorize("hasAuthority('MY_EARNINGS_READ')")
+	fun waysToPay(@AuthenticationPrincipal jwt: Jwt): BaseResponse<WaysToPayResponse> = ok(payouts.get(jwt.userId))
+
+	@Operation(summary = "Choose how parents can pay me", description = "At least one must stay on, and `online` needs a checked account. Bookings that were made already stay as they are.")
+	@PutMapping("/ways-to-pay")
+	@PreAuthorize("hasAuthority('MY_EARNINGS_UPDATE')")
+	fun chooseWays(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: WaysToPayRequest): BaseResponse<WaysToPayResponse> = ok(payouts.choose(jwt.userId, request))
+
+	@Operation(summary = "Send the account that gets my online money", description = "An admin registers it with the payment company first. After a change it is checked again, and parents can only pay in cash until then.")
+	@PutMapping("/payout-account")
+	@PreAuthorize("hasAuthority('MY_EARNINGS_UPDATE')")
+	fun sendAccount(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: PayoutAccountRequest): BaseResponse<WaysToPayResponse> = ok(payouts.send(jwt.userId, request))
+
+	@Operation(summary = "List what parents paid me online", description = "The latest first. `amount` is what the parent paid: the payment company takes its fee from it and sends the rest. `page` starts at 0 and `size` is at most 100.")
+	@GetMapping("/online-payments")
+	@PreAuthorize("hasAuthority('MY_EARNINGS_READ')")
+	fun onlinePayments(
+		@AuthenticationPrincipal jwt: Jwt,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+	): BaseResponse<PageResponse<OnlinePaymentRow>> = ok(online.list(MoneyFilter(teacherId = jwt.userId), OnlinePaymentStatus.PAID, false, page, size))
 
 	@Operation(summary = "List what I have to give back", description = "Also what I gave back. The latest first. `page` starts at 0 and `size` is at most 100.")
 	@GetMapping("/refunds")

@@ -10,6 +10,7 @@ import com.elmistr.backend.entities.TeachingGroup
 import com.elmistr.backend.entities.User
 import com.elmistr.backend.enums.BookingLength
 import com.elmistr.backend.enums.BookingStatus
+import com.elmistr.backend.enums.PaidWith
 import com.elmistr.backend.enums.RefundMethod
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.StudentKind
@@ -37,14 +38,14 @@ import com.elmistr.backend.responses.PersonOption
 import com.elmistr.backend.responses.RefundResponse
 import com.elmistr.backend.responses.SLOT_ORDER
 import com.elmistr.backend.responses.toResponse
-import org.springframework.data.repository.findByIdOrNull
-import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import org.springframework.data.repository.findByIdOrNull
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 /**
  * Parents ask a teacher for a place in a group or for free times, and the teacher answers. Only in the teacher's own seasons.
@@ -65,6 +66,7 @@ class BookingService(
 	private val groupStudents: GroupStudentService,
 	private val payments: PaymentService,
 	private val lists: BookingListService,
+	private val payouts: PayoutService,
 ) : BaseService() {
 
 	@Transactional(readOnly = true)
@@ -76,7 +78,7 @@ class BookingService(
 			PersonOption(teacherId, teacher.fullName), teacher.takingNewStudents,
 			open.flatMap { season -> season.groups.filter { groupService.fits(grade, it.grade) }.sortedBy { it.name }.map(lists::bookable) },
 			open.flatMap { season -> slots.free(season).filter { it.isAhead() }.sortedWith(SLOT_ORDER).map { BookableSlot(it.toResponse(), season.requireId(), season.endDate) } },
-			prices.findByUserId(teacherId).filter { grade == null || it.grade == grade }.map { it.toResponse() },
+			prices.findByUserId(teacherId).filter { grade == null || it.grade == grade }.map { it.toResponse() }, payouts.waysToPay(teacherId),
 		)
 	}
 
@@ -93,7 +95,7 @@ class BookingService(
 		val wanted = read(userId, request)
 		val booking = Booking(
 			wanted.teacher, wanted.user, request.childId, wanted.studentName, wanted.grade, wanted.season, wanted.group?.requireId(), wanted.place, request.length,
-			wanted.schedule.lessons.size, wanted.price, request.note?.trim()?.ifEmpty { null }, answerBy(wanted.slots, wanted.schedule), wanted.slots.map { it.requireId() }.toMutableSet(),
+			wanted.schedule.lessons.size, wanted.price, request.note?.trim()?.ifEmpty { null }, answerBy(wanted.slots, wanted.schedule), wanted.slots.map { it.requireId() }.toMutableSet(), request.payWith ?: PaidWith.CASH,
 		)
 		return lists.details(bookings.saveAndFlush(booking))
 	}
@@ -186,6 +188,16 @@ class BookingService(
 		return saved(booking)
 	}
 
+	/** Frees the seats of bookings that were not paid online in time. */
+	fun findUnpaid(): List<UUID> = bookings.findUnpaid(Instant.now().minus(LATE_NEWS))
+
+	fun closeUnpaid(id: UUID) {
+		lock(bookings.findTeacherId(id) ?: return)
+		val booking = bookings.findByIdOrNull(id) ?: return
+		val payBy = booking.payBy ?: return
+		if (booking.status == BookingStatus.ACCEPTED && payBy < Instant.now().minus(LATE_NEWS)) leave(booking, BookingStatus.NOT_PAID)
+	}
+
 	fun markPaid(teacherId: UUID, paymentId: UUID) = saved(payments.markPaid(teacherId, paymentId))
 	fun undoPaid(teacherId: UUID, paymentId: UUID) = saved(payments.undoPaid(teacherId, paymentId))
 	fun giveMoreTime(teacherId: UUID, paymentId: UUID) = saved(payments.giveMoreTime(teacherId, paymentId))
@@ -203,13 +215,14 @@ class BookingService(
 		if (group.season.endDate < Season.today()) throw ConflictException(ErrorCode.SEASON_ENDED)
 		val now = now()
 		val laterToday = group.slots.any { it.isOn(Season.today()) && Season.momentOf(Season.today(), it.startMinute) > now }
-		val schedule = schedule(group.slots, group.season, booking.length, booking.sessions, if (laterToday) Season.today() else tomorrow())
+		val schedule = schedule(group.slots, group.season, booking.length, booking.sessions, if (laterToday && booking.payWith == PaidWith.CASH) Season.today() else tomorrow())
 		booking.groupId = group.requireId()
 		booking.sessions = schedule.lessons.size
 		booking.total = booking.sessions * booking.price
 		booking.firstDate = schedule.lessons.first()
 		booking.lastDate = schedule.lessons.last()
 		booking.answeredAt = booking.answeredAt ?: now
+		if (booking.payWith == PaidWith.ONLINE) booking.payBy = beforeFirst(group.slots, schedule, TIME_TO_PAY)
 		booking.status = BookingStatus.ACCEPTED
 		bookings.saveAndFlush(booking)
 		groupStudents.join(group, booking)
@@ -233,6 +246,7 @@ class BookingService(
 		if (!teacher.takingNewStudents && student.teachers.none { it.id == teacher.id }) throw ConflictException(ErrorCode.TEACHER_NOT_BOOKABLE)
 		if ((request.groupId == null) == (request.slotIds == null) || (request.place == null) != (request.slotIds == null)) throw BadRequestException(ErrorCode.BOOKING_NEEDS_TIMES)
 		requireCount(request.length, request.sessions)
+		if ((request.payWith ?: PaidWith.CASH) !in payouts.waysToPay(teacher.requireId())) throw ConflictException(ErrorCode.PAYMENT_WAY_OFF)
 		val user = users.findByIdOrNull(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
 		val name = if (student is User) student.fullName else (student as Child).fullName
 		val open = seasons.findByTeacherIdOrderByStartDateDesc(teacher.requireId()).filter { it.endDate > Season.today() }
@@ -279,10 +293,12 @@ class BookingService(
 		return price?.of(length) ?: throw ConflictException(ErrorCode.BOOKING_NO_PRICE)
 	}
 
-	/** A day from now, but never after the first lesson starts. */
-	private fun answerBy(slots: Collection<GroupSlot>, schedule: LessonSchedule): Instant {
+	private fun answerBy(slots: Collection<GroupSlot>, schedule: LessonSchedule): Instant = beforeFirst(slots, schedule, TIME_TO_ANSWER)
+
+	/** That [time] from now, but never after the first lesson starts. */
+	private fun beforeFirst(slots: Collection<GroupSlot>, schedule: LessonSchedule, time: Duration): Instant {
 		val first = schedule.lessons.first()
-		return minOf(now().plus(TIME_TO_ANSWER), Season.momentOf(first, slots.filter { it.isOn(first) }.minOf { it.startMinute }))
+		return minOf(now().plus(time), Season.momentOf(first, slots.filter { it.isOn(first) }.minOf { it.startMinute }))
 	}
 
 	private fun GroupSlot.isAhead() = onlyOn?.let { it > Season.today() } != false
@@ -318,5 +334,8 @@ class BookingService(
 
 	private companion object {
 		val TIME_TO_ANSWER: Duration = Duration.ofHours(24)
+		val TIME_TO_PAY: Duration = Duration.ofHours(48)
+		/** The payment company can need a while to tell us about a payment of the last minute. */
+		val LATE_NEWS: Duration = Duration.ofMinutes(10)
 	}
 }

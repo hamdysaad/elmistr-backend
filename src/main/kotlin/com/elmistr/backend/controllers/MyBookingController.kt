@@ -1,9 +1,11 @@
 package com.elmistr.backend.controllers
 
 import com.elmistr.backend.enums.BookingStatus
+import com.elmistr.backend.enums.PaymentMethod
 import com.elmistr.backend.enums.PaymentStatus
 import com.elmistr.backend.enums.RefundStatus
 import com.elmistr.backend.requests.BookingRequest
+import com.elmistr.backend.requests.PayOnlineRequest
 import com.elmistr.backend.requests.RefundReceivedRequest
 import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.BookingDetailsResponse
@@ -11,6 +13,7 @@ import com.elmistr.backend.responses.BookingOptionsResponse
 import com.elmistr.backend.responses.BookingQuoteResponse
 import com.elmistr.backend.responses.BookingResponse
 import com.elmistr.backend.responses.MoneyResponse
+import com.elmistr.backend.responses.OnlinePaymentResponse
 import com.elmistr.backend.responses.PageResponse
 import com.elmistr.backend.responses.PaymentResponse
 import com.elmistr.backend.responses.RefundResponse
@@ -18,21 +21,22 @@ import com.elmistr.backend.security.userId
 import com.elmistr.backend.services.BookingListService
 import com.elmistr.backend.services.BookingService
 import com.elmistr.backend.services.MoneyFilter
+import com.elmistr.backend.services.OnlinePaymentService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import java.time.LocalDate
+import java.util.UUID
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.*
-import java.time.LocalDate
-import java.util.UUID
 
-@Tag(name = "My bookings", description = "For parents: asking a teacher for a place, and what is paid and refunded. For now everything is paid to the teacher in cash.")
+@Tag(name = "My bookings", description = "For parents: asking a teacher for a place, and what is paid and refunded, in cash or online.")
 @RestController
 @RequestMapping("/api/me")
-class MyBookingController(private val bookings: BookingService, private val lists: BookingListService) : BaseController() {
+class MyBookingController(private val bookings: BookingService, private val lists: BookingListService, private val online: OnlinePaymentService) : BaseController() {
 
 	@Operation(summary = "See what a teacher offers", description = "The groups for the grade of the student, the free times and the prices. Without `childId` I am the student.")
 	@GetMapping("/bookings/options/{teacherId}")
@@ -93,6 +97,27 @@ class MyBookingController(private val bookings: BookingService, private val list
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
 	): BaseResponse<PageResponse<PaymentResponse>> = ok(lists.payments(MoneyFilter(userId = jwt.userId, studentId = studentId), status, from, to, page, size))
+
+	@Operation(summary = "List the ways to pay online", description = "Empty when nobody can pay online now.")
+	@GetMapping("/payments/ways")
+	@PreAuthorize("hasAuthority('MY_BOOKINGS_READ')")
+	fun waysToPay(): BaseResponse<List<PaymentMethod>> = ok(online.methods())
+
+	@Operation(
+		summary = "Pay a payment online",
+		description = "Open `checkoutUrl` in a browser. When it reaches `/payment-done`, close the browser and ask for this online payment again until it is not `PENDING`. " +
+			"Also for a booking that began in cash, when the teacher takes online payments. Asking again gives the same page while it still works.",
+	)
+	@PostMapping("/payments/{id}/online")
+	@ResponseStatus(HttpStatus.CREATED)
+	@PreAuthorize("hasAuthority('MY_BOOKINGS_UPDATE')")
+	fun payOnline(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @Valid @RequestBody request: PayOnlineRequest): BaseResponse<OnlinePaymentResponse> =
+		ok(online.start(jwt.userId, id, request.way))
+
+	@Operation(summary = "Get an online payment", description = "A card that was refused leaves it `PENDING`, because the page can be used again.")
+	@GetMapping("/online-payments/{id}")
+	@PreAuthorize("hasAuthority('MY_BOOKINGS_READ')")
+	fun onlinePayment(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID): BaseResponse<OnlinePaymentResponse> = ok(online.get(jwt.userId, id))
 
 	@Operation(summary = "Get my totals", description = "`received` is what I paid. `from` and `to` only limit what was paid and refunded.")
 	@GetMapping("/payments/totals")

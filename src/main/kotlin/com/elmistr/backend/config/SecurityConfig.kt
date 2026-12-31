@@ -36,6 +36,8 @@ class SecurityConfig {
 			it.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
 			it.requestMatchers(HttpMethod.GET, "/api/auth/codes/channels").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/subjects/options").permitAll()
+				// Signed by the gateway instead.
+				.requestMatchers(HttpMethod.POST, "/api/payments/callbacks/*").permitAll()
 				.requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
 				.requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 				.requestMatchers("/error").permitAll()

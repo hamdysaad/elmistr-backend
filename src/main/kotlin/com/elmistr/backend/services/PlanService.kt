@@ -201,6 +201,12 @@ class PlanService(
 		throw ConflictException(if (usage.mustChoose) ErrorCode.PLAN_CHOOSE_GROUPS else ErrorCode.PLAN_GROUP_LOCKED)
 	}
 
+	/** The teacher's plan ended, and they did not keep this group. */
+	fun isLocked(group: TeachingGroup): Boolean {
+		val teacherId = group.season.teacherId?.takeIf { limitsOn() } ?: return false
+		return usage(teacherId).statusOf(group) != GroupPlanStatus.OPEN
+	}
+
 	/** Before starting or correcting a session. Those that a student has paid for always take place. */
 	fun requireMayTeach(group: TeachingGroup) {
 		if (group.paidUntil?.let { it >= Season.today() } != true) requireUnlocked(group)

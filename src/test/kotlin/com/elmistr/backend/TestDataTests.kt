@@ -75,6 +75,7 @@ class TestDataTests {
 		assertEquals(listOf(3, 1), listOf("PAID", "LATE").map { total("/api/payments?status=$it") })
 		assertEquals(1, total("/api/refunds?status=TO_REFUND"))
 		assertEquals(2, total("/api/subscriptions?state=ACTIVE"))
+		assertEquals(listOf(2, 1), listOf("CHECKING", "REJECTED").map { total("/api/payout-accounts?status=$it") })
 		get("/api/children/$UNKNOWN").expect(404, "CHILD_NOT_FOUND")
 		get("/api/children?sort=userId").expect(400, "INVALID_SORT")
 

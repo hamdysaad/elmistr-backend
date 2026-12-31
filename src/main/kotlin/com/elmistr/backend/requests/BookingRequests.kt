@@ -2,6 +2,7 @@ package com.elmistr.backend.requests
 
 import com.elmistr.backend.enums.BookingLength
 import com.elmistr.backend.enums.DeclineReason
+import com.elmistr.backend.enums.PaidWith
 import com.elmistr.backend.enums.RefundMethod
 import com.elmistr.backend.enums.TeachingPlace
 import io.swagger.v3.oas.annotations.media.Schema
@@ -27,6 +28,8 @@ data class BookingRequest(
 	val sessions: Int?,
 	@field:Size(max = 500, message = "{validation.max}")
 	val note: String?,
+	@field:Schema(description = "One of `payWith` in the options. Left out means `CASH`")
+	val payWith: PaidWith? = null,
 )
 
 data class AssignBookingRequest(

@@ -581,7 +581,8 @@ Status 200: `data` is a [page](#page) of [PaymentResponse](#paymentresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       },
       {
         "id": "01a2c982-d401-7ef9-a8cb-043d87dbf4cf",
@@ -617,7 +618,8 @@ Status 200: `data` is a [page](#page) of [PaymentResponse](#paymentresponse).
         "markedBy": {
           "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
           "fullName": "Hala Mostafa"
-        }
+        },
+        "online": null
       }
     ],
     "page": 0,
@@ -747,7 +749,9 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": "2027-01-12",
       "paid": 0,
       "notPaid": 840,
-      "late": false
+      "late": false,
+      "payWith": "CASH",
+      "payBy": null
     },
     "payments": [
       {
@@ -781,7 +785,8 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
         "status": "DUE",
         "method": "CASH",
         "paidAt": null,
-        "markedBy": null
+        "markedBy": null,
+        "online": null
       }
     ],
     "refunds": [],
@@ -1016,9 +1021,10 @@ For example, status 400:
 | `dueDate` | date `2028-09-16` | no |  |
 | `seatKeptUntil` | date `2028-09-16` | no | After it the teacher can free the seat |
 | `status` | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
-| `method` | `CASH` | no |  |
+| `method` | `CASH` \| `ONLINE` | no |  |
 | `paidAt` | time in UTC | yes |  |
-| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived |
+| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived. Null when it was paid online |
+| `online` | [PaidOnline](#paidonline) | yes | Only when it was paid online |
 
 ### BookingDetailsResponse
 
@@ -1103,6 +1109,14 @@ For example, status 400:
 | `id` | UUID | no |  |
 | `name` | text | no |  |
 
+### PaidOnline
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `cardEnding` | text | yes |  |
+| `receiptNumber` | text | yes |  |
+
 ### BookingResponse
 
 | Field | Type | Can be null | Notes |
@@ -1133,6 +1147,8 @@ For example, status 400:
 | `paid` | number | no |  |
 | `notPaid` | number | no | What is still to be paid, also later |
 | `late` | true or false | no | The next payment is late |
+| `payWith` | `CASH` \| `ONLINE` | no |  |
+| `payBy` | time in UTC | yes | Until when the first payment must be made, or the seat is free again. Only for `ONLINE` while it is `ACCEPTED` |
 
 ### RefundResponse
 

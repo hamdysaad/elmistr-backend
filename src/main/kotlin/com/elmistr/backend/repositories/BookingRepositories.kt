@@ -32,6 +32,10 @@ interface BookingRepository : JpaRepository<Booking, UUID>, JpaSpecificationExec
 	)
 	fun existsRunning(studentId: UUID, teacherId: UUID?): Boolean
 
+	/** Those that had to be paid online before [moment]. */
+	@Query("select b.id from Booking b where b.status = ACCEPTED and b.payBy < :moment order by b.payBy")
+	fun findUnpaid(moment: Instant): List<UUID>
+
 	/** Seats that are held until parents answer an offer. */
 	@Query("select count(b) from Booking b where b.groupId = :groupId and b.status = OFFERED and b.answerBy > :now")
 	fun countOffers(groupId: UUID, now: Instant): Long

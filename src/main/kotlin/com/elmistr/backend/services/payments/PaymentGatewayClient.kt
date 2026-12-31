@@ -22,6 +22,8 @@ class PaymentOrder(
 	val reference: UUID,
 	/** In EGP. */
 	val amount: Int,
+	/** The number of the gateway for the teacher, who gets the whole [amount] less its fee. */
+	val merchantId: String,
 	val method: PaymentMethod,
 	val title: String,
 	val firstName: String,

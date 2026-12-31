@@ -3,6 +3,7 @@ package com.elmistr.backend.entities
 import com.elmistr.backend.enums.BookingLength
 import com.elmistr.backend.enums.BookingStatus
 import com.elmistr.backend.enums.DeclineReason
+import com.elmistr.backend.enums.PaidWith
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeachingPlace
 import jakarta.persistence.*
@@ -58,6 +59,11 @@ class Booking(
 	@CollectionTable(name = "booking_slots", joinColumns = [JoinColumn(name = "booking_id")])
 	@Column(name = "slot_id", nullable = false)
 	var slotIds: MutableSet<UUID>,
+	/** What the parent chose. Later payments can also be made in the other way. */
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(nullable = false, updatable = false)
+	var payWith: PaidWith = PaidWith.CASH,
 ) : AuditedEntity() {
 	@Column(nullable = false)
 	var total: Int = sessions * price
@@ -98,6 +104,9 @@ class Booking(
 	/** Of the lessons, once the student is in the group. */
 	var firstDate: LocalDate? = null
 	var lastDate: LocalDate? = null
+
+	/** Until when the first payment must be made online. The seat is free after that. */
+	var payBy: Instant? = null
 
 	val kind: StudentKind get() = if (childId == null) StudentKind.USER else StudentKind.CHILD
 	val studentId: UUID get() = childId ?: user.requireId()

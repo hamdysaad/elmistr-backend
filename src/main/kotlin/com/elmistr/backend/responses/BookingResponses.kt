@@ -31,6 +31,8 @@ data class BookingOptionsResponse(
 	val freeSlots: List<BookableSlot>,
 	@field:Schema(description = "EGP for one session, for the grade of the student. All grades when it is not known")
 	val prices: List<PriceResponse>,
+	@field:Schema(description = "How this teacher can be paid now")
+	val payWith: List<PaidWith>,
 )
 
 data class BookableGroup(
@@ -91,6 +93,9 @@ data class BookingResponse(
 	val notPaid: Int,
 	@field:Schema(description = "The next payment is late")
 	val late: Boolean,
+	val payWith: PaidWith,
+	@field:Schema(description = "Until when the first payment must be made, or the seat is free again. Only for `ONLINE` while it is `ACCEPTED`")
+	val payBy: Instant?,
 )
 
 data class AskedFor(val place: TeachingPlace, val slots: List<SlotResponse>, val sessions: Int, val price: Int, val total: Int)
@@ -127,8 +132,10 @@ data class PaymentResponse(
 	val status: PaymentStatus,
 	val method: PaidWith,
 	val paidAt: Instant?,
-	@field:Schema(description = "Who said that the money arrived")
+	@field:Schema(description = "Who said that the money arrived. Null when it was paid online")
 	val markedBy: PersonOption?,
+	@field:Schema(description = "Only when it was paid online")
+	val online: PaidOnline?,
 )
 
 data class RefundResponse(

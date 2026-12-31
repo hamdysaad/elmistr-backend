@@ -35,6 +35,8 @@ class PaymobClient(private val http: RestClient, private val json: JsonMapper) :
 						"first_name" to order.firstName, "last_name" to order.lastName, "phone_number" to order.phone,
 						"email" to (order.email ?: NOT_KNOWN), "country" to "EGY",
 					) + listOf("city", "state", "street", "building", "floor", "apartment").associateWith { NOT_KNOWN },
+					// Paymob sends it to the account of the teacher ("Split Amount"), which it has to switch on for our account.
+					"split_amounts" to listOf(mapOf("mid" to order.merchantId.toLong(), "amount_cents" to cents, "description" to order.title)),
 					"special_reference" to "${order.reference}",
 					"expiration" to order.seconds,
 					"notification_url" to order.callbackUrl,

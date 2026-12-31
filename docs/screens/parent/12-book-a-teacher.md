@@ -2,7 +2,7 @@
 
 Parent app, design screen 4.1 to 4.4, 4.9, 4.10. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-There is no search for teachers yet. The id of a teacher comes from the teachers that the family already has (`GET /api/me/memberships`, or that of a child). Send `groupId` for a group, or one or two `slotIds` with a `place` for free times. `length` is `ONE_SESSION`, `SEVERAL_SESSIONS` (2 to 15), `TERM` (16 weeks) or `FULL_YEAR` (32 weeks). Everything is paid in cash for now, so there is nothing to choose for that. The dates in the price are as if the teacher accepts today.
+There is no search for teachers yet. The id of a teacher comes from the teachers that the family already has (`GET /api/me/memberships`, or that of a child). Send `groupId` for a group, or one or two `slotIds` with a `place` for free times. `length` is `ONE_SESSION`, `SEVERAL_SESSIONS` (2 to 15), `TERM` (16 weeks) or `FULL_YEAR` (32 weeks). `payWith` is one of those in the options (4.2). The dates in the price are as if the teacher accepts today.
 
 ## Calls
 
@@ -30,7 +30,7 @@ Needs `MY_BOOKINGS_READ`. The groups for the grade of the student, the free time
 | `childId` | query | UUID | no |  |
 
 ```http
-GET /api/me/bookings/options/01a2c982-9825-7b16-9af1-61ed26afb690?childId=01a2c982-9d10-7737-bd6c-4d7da05a777a
+GET /api/me/bookings/options/01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b?childId=01a2c9a2-aff8-7558-9f19-8cc9987bf3e0
 Authorization: Bearer <accessToken>
 Accept-Language: en
 ```
@@ -46,30 +46,30 @@ Status 200: `data` is [BookingOptionsResponse](#bookingoptionsresponse).
   "message": null,
   "data": {
     "teacher": {
-      "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+      "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
       "fullName": "Hala Mostafa"
     },
     "takingNewStudents": true,
     "groups": [
       {
-        "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+        "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
         "name": "Prep 2 B",
         "grade": "PREP_2",
         "place": "CENTER",
         "center": {
-          "id": "01a2c982-9d51-71eb-a11f-8bb62dcc7af3",
+          "id": "01a2c9a2-b03a-74fd-a768-f5298ecb3c47",
           "name": "سنتر النور"
         },
         "slots": [
           {
-            "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+            "id": "01a2c9a2-b210-7fce-8a78-8133e522ccec",
             "day": "SUNDAY",
             "date": null,
             "startTime": "16:00",
             "minutes": 90
           },
           {
-            "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+            "id": "01a2c9a2-b211-70d9-a87d-c850b58dc400",
             "day": "MONDAY",
             "date": "2027-01-04",
             "startTime": "16:00",
@@ -80,24 +80,24 @@ Status 200: `data` is [BookingOptionsResponse](#bookingoptionsresponse).
         "endDate": "2027-05-31"
       },
       {
-        "id": "01a2c982-a05d-731e-928a-c732d5a38f1e",
+        "id": "01a2c9a2-b2e0-7add-a580-b10581810a9b",
         "name": "Prep 2 Exam revision",
         "grade": "PREP_2",
         "place": "CENTER",
         "center": {
-          "id": "01a2c982-974c-7e7a-a32a-aabbf429475a",
+          "id": "01a2c9a2-aa23-7991-a822-193f91d8cbe0",
           "name": "Nile Learning Center"
         },
         "slots": [
           {
-            "id": "01a2c982-a057-7ed0-b163-8577825e0cf4",
+            "id": "01a2c9a2-b2dd-7c8f-84d6-6ab41d4983a5",
             "day": "FRIDAY",
             "date": "2027-01-01",
             "startTime": "18:00",
             "minutes": 90
           },
           {
-            "id": "01a2c982-a057-7fe7-8cd2-094f16af97c0",
+            "id": "01a2c9a2-b2dd-7d64-96c6-a7e50cc3d481",
             "day": "FRIDAY",
             "date": "2027-01-08",
             "startTime": "18:00",
@@ -111,24 +111,24 @@ Status 200: `data` is [BookingOptionsResponse](#bookingoptionsresponse).
     "freeSlots": [
       {
         "slot": {
-          "id": "01a2c982-a0e8-788f-9129-8d6aa42fc742",
+          "id": "01a2c9a2-b358-747e-8d34-07346462ab5d",
           "day": "SUNDAY",
           "date": null,
           "startTime": "08:00",
           "minutes": 90
         },
-        "seasonId": "01a2c982-9ee2-78c4-ae9a-c48354f6d955",
+        "seasonId": "01a2c9a2-b1c3-7f22-8a97-5a557bf60584",
         "endDate": "2027-05-31"
       },
       {
         "slot": {
-          "id": "01a2c982-a0e8-799d-b6ba-e0d9727f645d",
+          "id": "01a2c9a2-b358-7595-80df-b8d4d177b2f9",
           "day": "THURSDAY",
           "date": null,
           "startTime": "08:00",
           "minutes": 90
         },
-        "seasonId": "01a2c982-9ee2-78c4-ae9a-c48354f6d955",
+        "seasonId": "01a2c9a2-b1c3-7f22-8a97-5a557bf60584",
         "endDate": "2027-05-31"
       }
     ],
@@ -149,6 +149,10 @@ Status 200: `data` is [BookingOptionsResponse](#bookingoptionsresponse).
         "term": 230,
         "fullYear": 220
       }
+    ],
+    "payWith": [
+      "CASH",
+      "ONLINE"
     ]
   },
   "errors": {}
@@ -196,6 +200,7 @@ Body:
 | `length` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | yes |  |
 | `sessions` | number | no | Only for `SEVERAL_SESSIONS`, and needed then |
 | `note` | text | no | up to 500 characters |
+| `payWith` | `CASH` \| `ONLINE` | no | One of `payWith` in the options. Left out means `CASH` |
 
 ```http
 POST /api/me/bookings/quote
@@ -263,6 +268,7 @@ Status 200: `data` is [BookingQuoteResponse](#bookingquoteresponse).
 | 409 | `BOOKING_TIME_TAKEN` | a slot is not free any more, or the two are at the same time | This time is no longer free, please choose another |
 | 409 | `BOOKING_EXISTS` | the student has an open booking with this teacher in this season | This student already has a booking or a request with this teacher |
 | 400 | `PLACE_NOT_TAUGHT` | the teacher does not teach there | Add this place to your places and prices before creating a group there |
+| 409 | `PAYMENT_WAY_OFF` | `payWith` is not one of those in the options | This teacher cannot be paid in this way now. Please choose another |
 | 409 | `BOOKING_NO_PRICE` | no price for this grade and place | The teacher has not set a price for this grade at this place |
 | 409 | `BOOKING_TOO_LONG` | not enough lessons left in the season | There are not enough lessons left in the season for this booking |
 
@@ -300,6 +306,7 @@ Body:
 | `length` | `ONE_SESSION` \| `SEVERAL_SESSIONS` \| `TERM` \| `FULL_YEAR` | yes |  |
 | `sessions` | number | no | Only for `SEVERAL_SESSIONS`, and needed then |
 | `note` | text | no | up to 500 characters |
+| `payWith` | `CASH` \| `ONLINE` | no | One of `payWith` in the options. Left out means `CASH` |
 
 ```http
 POST /api/me/bookings
@@ -308,11 +315,12 @@ Accept-Language: en
 Content-Type: application/json
 
 {
-  "teacherId": "01a2c982-9825-7b16-9af1-61ed26afb690",
-  "childId": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
-  "groupId": "01a2c982-9f38-72f5-8461-b62c89982832",
+  "teacherId": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
+  "childId": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
+  "groupId": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
   "length": "TERM",
-  "note": "She is shy at first."
+  "note": "She is shy at first.",
+  "payWith": "ONLINE"
 }
 ```
 
@@ -327,37 +335,37 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
   "message": null,
   "data": {
     "booking": {
-      "id": "01a2c984-b3b7-73be-b64a-4b79c8ae2860",
+      "id": "01a2c9a3-c157-7c31-a5ea-5a6f4cb72f14",
       "status": "WAITING",
       "teacher": {
-        "id": "01a2c982-9825-7b16-9af1-61ed26afb690",
+        "id": "01a2c9a2-aaeb-754b-96d0-fbf9ddc9ae8b",
         "fullName": "Hala Mostafa"
       },
       "parent": {
-        "id": "01a2c982-9d0e-7bca-890d-03304ed52d8b",
+        "id": "01a2c9a2-aff6-7435-89e0-442a43819d0a",
         "fullName": "Hossam Badr"
       },
       "student": {
         "kind": "CHILD",
-        "id": "01a2c982-9d10-7737-bd6c-4d7da05a777a",
+        "id": "01a2c9a2-aff8-7558-9f19-8cc9987bf3e0",
         "fullName": "Lina Badr",
         "grade": "PREP_2"
       },
       "group": {
-        "id": "01a2c982-9f38-72f5-8461-b62c89982832",
+        "id": "01a2c9a2-b215-772f-b99b-a04de7a9a1fa",
         "name": "Prep 2 B"
       },
       "place": "CENTER",
       "slots": [
         {
-          "id": "01a2c982-9f2e-7451-ba50-aacc0d54fe42",
+          "id": "01a2c9a2-b210-7fce-8a78-8133e522ccec",
           "day": "SUNDAY",
           "date": null,
           "startTime": "16:00",
           "minutes": 90
         },
         {
-          "id": "01a2c982-9f2e-757c-8bea-8c093a0ffa4d",
+          "id": "01a2c9a2-b211-70d9-a87d-c850b58dc400",
           "day": "MONDAY",
           "date": "2027-01-04",
           "startTime": "16:00",
@@ -371,8 +379,8 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "asked": null,
       "address": null,
       "note": "She is shy at first.",
-      "createdAt": "2026-12-31T00:34:06.903264Z",
-      "answerBy": "2027-01-01T00:34:06.903114Z",
+      "createdAt": "2026-12-31T01:08:02.007782Z",
+      "answerBy": "2027-01-01T01:08:02.007676Z",
       "closedAt": null,
       "declineReason": null,
       "message": null,
@@ -381,7 +389,9 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
       "lastDate": null,
       "paid": 0,
       "notPaid": 0,
-      "late": false
+      "late": false,
+      "payWith": "ONLINE",
+      "payBy": null
     },
     "payments": [],
     "refunds": [],
@@ -406,6 +416,7 @@ Status 201: `data` is [BookingDetailsResponse](#bookingdetailsresponse).
 | 409 | `BOOKING_TIME_TAKEN` | a slot is not free any more, or the two are at the same time | This time is no longer free, please choose another |
 | 409 | `BOOKING_EXISTS` | the student has an open booking with this teacher in this season | This student already has a booking or a request with this teacher |
 | 400 | `PLACE_NOT_TAUGHT` | the teacher does not teach there | Add this place to your places and prices before creating a group there |
+| 409 | `PAYMENT_WAY_OFF` | `payWith` is not one of those in the options | This teacher cannot be paid in this way now. Please choose another |
 | 409 | `BOOKING_NO_PRICE` | no price for this grade and place | The teacher has not set a price for this grade at this place |
 | 409 | `BOOKING_TOO_LONG` | not enough lessons left in the season | There are not enough lessons left in the season for this booking |
 
@@ -432,6 +443,7 @@ For example, status 404:
 | `groups` | list of [BookableGroup](#bookablegroup) | no | Those for the grade of the student, also full ones, in seasons that have not ended |
 | `freeSlots` | list of [BookableSlot](#bookableslot) | no | Times without a group |
 | `prices` | list of [PriceResponse](#priceresponse) | no | EGP for one session, for the grade of the student. All grades when it is not known |
+| `payWith` | list of `CASH` \| `ONLINE` | no | How this teacher can be paid now |
 
 ### BookingQuoteResponse
 
@@ -531,6 +543,8 @@ For example, status 404:
 | `paid` | number | no |  |
 | `notPaid` | number | no | What is still to be paid, also later |
 | `late` | true or false | no | The next payment is late |
+| `payWith` | `CASH` \| `ONLINE` | no |  |
+| `payBy` | time in UTC | yes | Until when the first payment must be made, or the seat is free again. Only for `ONLINE` while it is `ACCEPTED` |
 
 ### PaymentResponse
 
@@ -552,9 +566,10 @@ For example, status 404:
 | `dueDate` | date `2028-09-16` | no |  |
 | `seatKeptUntil` | date `2028-09-16` | no | After it the teacher can free the seat |
 | `status` | `DUE` \| `LATE` \| `PAID` \| `NO_CHARGE` \| `CANCELLED` | no |  |
-| `method` | `CASH` | no |  |
+| `method` | `CASH` \| `ONLINE` | no |  |
 | `paidAt` | time in UTC | yes |  |
-| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived |
+| `markedBy` | [PersonOption](#personoption) | yes | Who said that the money arrived. Null when it was paid online |
+| `online` | [PaidOnline](#paidonline) | yes | Only when it was paid online |
 
 ### RefundResponse
 
@@ -614,3 +629,11 @@ For example, status 404:
 | `sessions` | number | no |  |
 | `price` | number | no |  |
 | `total` | number | no |  |
+
+### PaidOnline
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `way` | `CARD` \| `WALLET` \| `STORE` | no |  |
+| `cardEnding` | text | yes |  |
+| `receiptNumber` | text | yes |  |
