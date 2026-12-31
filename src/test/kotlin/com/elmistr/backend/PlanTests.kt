@@ -296,6 +296,50 @@ class PlanTests {
 	}
 
 	@Test
+	fun `an admin renews a plan that ended for cash`() {
+		val teacher = Teacher()
+		val path = "/api/users/${teacher.id}/plan"
+		fun details() = api.call("GET", path, token = root).expect(200).body!!
+		fun renew() = api.call("POST", "$path/renewal", token = root)
+		renew().expect(409, "PLAN_NOTHING_TO_RENEW")
+		teacher.given("START").expect(201)
+		renew().expect(409, "PLAN_NOT_ENDED")
+		assertTrue(details()["renewal"].isNull)
+
+		// Also after the days to renew, and for the price of now.
+		teacher.endedAgo(30)
+		val month = today.plusMonths(1).minusDays(1)
+		assertEquals(listOf("START", "MONTH", "149", "$month"), details()["renewal"].text("plan", "period", "price", "endDate"))
+		api.call("POST", "$path/renewal", token = teacher.token).expect(403)
+		// Two clicks count the money once.
+		val pool = Executors.newFixedThreadPool(2)
+		val statuses = try {
+			pool.invokeAll(List(2) { Callable { renew().status } }).map { it.get() }.sorted()
+		} finally {
+			pool.shutdown()
+		}
+		assertEquals(listOf(201, 409), statuses)
+		assertEquals("START", teacher.plan().code)
+		val (renewed, old) = details()["history"].values().toList()
+		assertEquals(listOf("$today", "$month"), renewed.text("startDate", "endDate"))
+		assertEquals(149, renewed["cash"]["amount"].asInt())
+		assertEquals(api.call("GET", "/api/me", token = root).expect(200).body!!["id"].asString(), renewed["givenBy"]["id"].asString())
+		assertTrue(old["cash"].isNull)
+		assertTrue(old["stoppedAt"].isNull)
+		val receipt = teacher.call("GET", "plan/payments").expect(200).body!!["items"].values().single()
+		assertEquals(listOf(149, true, true), listOf(receipt["amount"].asInt(), receipt["store"].isNull, receipt["orderId"].isNull))
+
+		// A season needs a season.
+		teacher.end()
+		teacher.given("PLUS", "SEASON").expect(201)
+		teacher.end()
+		assertEquals("$seasonEnd", details()["renewal"]["endDate"].asString())
+		db.update("update seasons set start_date = ?, end_date = ? where id = ?", today.minusDays(60), today.minusDays(1), "${teacher.season}")
+		assertTrue(details()["renewal"]["endDate"].isNull)
+		renew().expect(409, "PLAN_NEEDS_SEASON")
+	}
+
+	@Test
 	fun `admins change plans within the rules`() {
 		fun change(code: String, students: Int?, month: Int = 100, season: Int = 900) =
 			api.call("PUT", "/api/plans/$code", mapOf("maxStudents" to students, "monthlyPrice" to month, "seasonPrice" to season), root)

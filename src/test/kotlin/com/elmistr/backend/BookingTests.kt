@@ -425,7 +425,7 @@ class BookingTests {
 		val name = "Plan${UUID.randomUUID().toString().take(8)}"
 		db.update("update users set first_name = ? where id = ?", name, "${teacher.id}")
 		fun list(query: String = "") = api.call("GET", "/api/subscriptions?search=$name$query", token = root).expect(200).body!!.items()
-		fun states() = listOf("ACTIVE", "ENDING", "ENDED", "FREE").filter { list("&state=$it").isNotEmpty() }
+		fun states() = listOf("ACTIVE", "ENDING", "ENDED", "EXPIRED", "FREE").filter { list("&state=$it").isNotEmpty() }
 		assertEquals(listOf("FREE"), states())
 		assertEquals(1, list("&plan=FREE").size)
 		api.call("POST", "/api/users/${teacher.id}/plan", mapOf("plan" to "START", "period" to "MONTH"), root).expect(201)
@@ -439,7 +439,14 @@ class BookingTests {
 		assertEquals(listOf("ENDED"), states())
 		assertEquals("START", list().single()["ended"]["plan"].asString())
 		db.update("update teacher_plans set stopped_at = null, start_date = ?, end_date = ? where teacher_id = ?", today.minusDays(40), today.minusDays(8), "${teacher.id}")
-		assertEquals(listOf("FREE"), states())
+		assertEquals(listOf("EXPIRED"), states())
+		assertEquals(listOf("START", "MONTH", "${today.minusDays(8)}"), list("&plan=START").single()["expired"].let { row -> listOf("plan", "period", "endDate").map { row[it].asString() } })
+		assertTrue(list("&plan=FREE").isEmpty())
+		// Another plan came after it.
+		api.call("POST", "/api/users/${teacher.id}/plan", mapOf("plan" to "PRO", "period" to "MONTH"), root).expect(201)
+		assertEquals(listOf(0, 1), listOf("START", "PRO").map { list("&plan=$it").size })
+		api.call("DELETE", "/api/users/${teacher.id}/plan", token = root).expect(200)
+		assertEquals(listOf(0, 1), listOf("START", "PRO").map { list("&plan=$it").size })
 		assertNull(list().single()["endDate"].takeUnless { it.isNull })
 	}
 }

@@ -1,6 +1,7 @@
 package com.elmistr.backend.services
 
 import com.elmistr.backend.entities.Plan
+import com.elmistr.backend.entities.PlanPayment
 import com.elmistr.backend.entities.Season
 import com.elmistr.backend.entities.TeacherPlan
 import com.elmistr.backend.entities.TeachingGroup
@@ -13,29 +14,34 @@ import com.elmistr.backend.exceptions.ConflictException
 import com.elmistr.backend.exceptions.ErrorCode
 import com.elmistr.backend.exceptions.InvalidFieldsException
 import com.elmistr.backend.exceptions.NotFoundException
+import com.elmistr.backend.repositories.PlanPaymentRepository
 import com.elmistr.backend.repositories.PlanRepository
 import com.elmistr.backend.repositories.PlanSettingsRepository
 import com.elmistr.backend.repositories.SeasonRepository
+import com.elmistr.backend.repositories.StorePurchaseRepository
 import com.elmistr.backend.repositories.TeacherPlanRepository
 import com.elmistr.backend.repositories.TeachingGroupRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.GivePlanRequest
 import com.elmistr.backend.requests.UpdatePlanRequest
 import com.elmistr.backend.responses.AuditPerson
+import com.elmistr.backend.responses.CashPaymentResponse
 import com.elmistr.backend.responses.EndedPlanResponse
 import com.elmistr.backend.responses.PlanChoiceResponse
 import com.elmistr.backend.responses.PlanGroupResponse
 import com.elmistr.backend.responses.PlanHistoryResponse
+import com.elmistr.backend.responses.PlanRenewalResponse
 import com.elmistr.backend.responses.PlanSettingsResponse
 import com.elmistr.backend.responses.TeacherPlanDetailsResponse
 import com.elmistr.backend.responses.TeacherPlanResponse
 import com.elmistr.backend.responses.toResponse
-import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
+import com.elmistr.backend.services.stores.StoreProduct
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 /**
  * How many students a teacher can have, and what happens when there are more. Only a teacher's own groups count: those of
@@ -50,6 +56,8 @@ class PlanService(
 	private val groups: TeachingGroupRepository,
 	private val seasons: SeasonRepository,
 	private val users: UserRepository,
+	private val purchases: StorePurchaseRepository,
+	private val payments: PlanPaymentRepository,
 ) : BaseService() {
 
 	@Transactional(readOnly = true)
@@ -80,11 +88,12 @@ class PlanService(
 		val current = current(teacherId)
 		val plan = planOf(current)
 		val own = groups.findOwnOpen(teacherId, Season.today())
+		val purchase = current?.let { purchases.findByTeacherPlanIdIn(listOf(it.requireId())).firstOrNull() }
 		val usage = Usage(plan.maxStudents, own, renewUntil(teacherId))
 		// While the limits are off nothing is locked, so all students count.
 		val used = if (on) usage.used else usage.total
 		return TeacherPlanResponse(
-			on, plan.toResponse(), current?.period, current?.startDate, current?.endDate, current?.price, used,
+			on, plan.toResponse(), current?.period, current?.startDate, current?.endDate, current?.price, purchase?.store, purchase?.renews == true, used,
 			plan.maxStudents?.let { maxOf(0, it - used) }, canOpenOldSeasons(teacherId), on && usage.mustChoose, on && usage.canChoose,
 			usage.renewUntil?.let { until -> teacherPlans.findFirstByTeacherIdOrderByIdDesc(teacherId)?.let { EndedPlanResponse(it.plan, it.period, it.lastDay, until) } },
 			own.map { PlanGroupResponse(it.requireId(), it.name, it.students.size, if (on) usage.statusOf(it) else GroupPlanStatus.OPEN, it.kept, it.paidUntil) },
@@ -96,10 +105,13 @@ class PlanService(
 	fun choices(teacherId: UUID): List<PlanChoiceResponse> {
 		val current = current(teacherId)
 		val months = seasonFor(teacherId, null)?.let { ChronoUnit.MONTHS.between(it.startDate, it.endDate.plusDays(1)) }
+		val renewing = purchases.hasRenewing(teacherId)
 		return all().filter { it.code != PlanCode.FREE }.map { plan ->
 			PlanChoiceResponse(
 				plan.code, plan.maxStudents, plan.monthlyPrice, plan.seasonPrice, months?.let { maxOf(0, (it * plan.monthlyPrice).toInt() - plan.seasonPrice) },
 				due(plan, PlanPeriod.MONTH, current), due(plan, PlanPeriod.SEASON, current), plan.code > (current?.plan ?: PlanCode.FREE),
+				StoreProduct(plan.code, PlanPeriod.MONTH).takeIf { current == null || (current.period == PlanPeriod.MONTH && plan.code > current.plan) }?.id,
+				seasonProduct(teacherId, plan.code, current).takeUnless { renewing }?.id,
 			)
 		}
 	}
@@ -123,11 +135,16 @@ class PlanService(
 	fun details(teacherId: UUID): TeacherPlanDetailsResponse {
 		val history = teacherPlans.findByTeacherIdOrderByIdDesc(teacherId)
 		val names = users.findAllById(history.mapNotNull { it.createdBy }.toSet()).associate { it.id to it.fullName }
+		val stores = purchases.findByTeacherPlanIdIn(history.map { it.requireId() }).associate { it.teacherPlanId to it.store }
+		val cash = payments.findByTeacherPlanIdIn(history.map { it.requireId() }).associate { it.teacherPlanId to CashPaymentResponse(checkNotNull(it.amount), it.paidAt) }
 		return TeacherPlanDetailsResponse(
 			of(teacherId),
 			history.map {
-				val by = it.createdBy?.let { id -> AuditPerson(id, names[id].orEmpty()) }
-				PlanHistoryResponse(it.requireId(), it.plan, it.period, it.price, it.startDate, it.endDate, it.stoppedAt, by)
+				val by = it.createdBy?.takeIf { id -> id != teacherId }?.let { id -> AuditPerson(id, names[id].orEmpty()) }
+				PlanHistoryResponse(it.requireId(), it.plan, it.period, it.price, it.startDate, it.endDate, it.stoppedAt, by, stores[it.id], cash[it.id])
+			},
+			history.firstOrNull()?.takeIf { current(teacherId) == null }?.let {
+				PlanRenewalResponse(it.plan, it.period, it.lastDay, plan(it.plan).price(it.period), endOf(teacherId, it.plan, it.period, null))
 			},
 		)
 	}
@@ -140,6 +157,64 @@ class PlanService(
 		val end = endOf(teacherId, request.plan, request.period, current) ?: throw ConflictException(ErrorCode.PLAN_NEEDS_SEASON)
 		begin(teacherId, request.plan, request.period, current, end)
 		return details(teacherId)
+	}
+
+	/** The last plan again, after it ended. The admin who asks for it has received the whole price in cash. */
+	fun renew(teacherId: UUID): TeacherPlanDetailsResponse {
+		// So that two clicks do not count the money twice.
+		lock(teacherId)
+		if (current(teacherId) != null) throw ConflictException(ErrorCode.PLAN_NOT_ENDED)
+		val last = teacherPlans.findFirstByTeacherIdOrderByIdDesc(teacherId) ?: throw ConflictException(ErrorCode.PLAN_NOTHING_TO_RENEW)
+		val end = endOf(teacherId, last.plan, last.period, null) ?: throw ConflictException(ErrorCode.PLAN_NEEDS_SEASON)
+		val renewed = begin(teacherId, last.plan, last.period, null, end)
+		payments.saveAndFlush(PlanPayment(null, teacherId, null, null, renewed.plan, renewed.period, renewed.price.toBigDecimal().setScale(2), "EGP", now(), renewed.requireId()))
+		return details(teacherId)
+	}
+
+	/** The one of now, or that ended last. Null when the teacher was always on the free plan. */
+	fun latest(teacherId: UUID): TeacherPlan? = teacherPlans.findFirstByTeacherIdOrderByIdDesc(teacherId)
+
+	/** Whether no other plan came after it. */
+	fun isLatest(plan: TeacherPlan): Boolean = latest(plan.teacherId)?.id == plan.id
+
+	/** What the teacher can buy now to have this plan for a season. */
+	private fun seasonProduct(teacherId: UUID, code: PlanCode, current: TeacherPlan?): StoreProduct? {
+		if (current != null && code < current.plan) return null
+		if (current?.period == PlanPeriod.SEASON && code > current.plan) return StoreProduct(code, PlanPeriod.SEASON, current.plan)
+		return StoreProduct(code, PlanPeriod.SEASON).takeIf { endOf(teacherId, code, PlanPeriod.SEASON, current) != null }
+	}
+
+	/**
+	 * Starts what was paid in a store. Null when it does not fit the plan that the teacher has now, or without a season for it.
+	 * It can always replace one of [replaceable], which are from the same subscription. The teacher must be locked.
+	 */
+	fun startPaid(teacherId: UUID, product: StoreProduct, lastDay: LocalDate?, replaceable: Set<UUID>): TeacherPlan? {
+		val current = current(teacherId)
+		val fits = when {
+			product.from != null -> current?.period == PlanPeriod.SEASON && current.plan == product.from
+			current == null || current.id in replaceable -> true
+			// A store took a month that the teacher has already paid in cash.
+			product.period == PlanPeriod.MONTH && product.plan == current.plan && payments.findByTeacherPlanIdIn(listOf(current.requireId())).isNotEmpty() -> false
+			product.period == PlanPeriod.MONTH -> current.period == PlanPeriod.MONTH && product.plan >= current.plan
+			else -> product.plan >= current.plan
+		}
+		val end = if (product.period == PlanPeriod.MONTH) lastDay else endOf(teacherId, product.plan, PlanPeriod.SEASON, current)
+		if (!fits || end == null || end < Season.today()) return null
+		return begin(teacherId, product.plan, product.period, current, end)
+	}
+
+	/** A month was renewed, or ended. The teacher must be locked. */
+	fun movePaid(paid: TeacherPlan, lastDay: LocalDate) {
+		// So the teacher is asked again when it ends another time.
+		if (paid.endDate < Season.today() && lastDay >= Season.today()) groups.findOwnOpen(paid.teacherId, Season.today()).forEach { it.kept = true }
+		paid.endDate = maxOf(lastDay, paid.startDate)
+		teacherPlans.flush()
+	}
+
+	/** The store gave the money back. */
+	fun stopPaid(paid: TeacherPlan) {
+		paid.stoppedAt = paid.stoppedAt ?: now()
+		teacherPlans.flush()
 	}
 
 	/** Only the difference when moving to a bigger plan for the same period. */
@@ -157,12 +232,13 @@ class PlanService(
 		}
 	}
 
-	private fun begin(teacherId: UUID, code: PlanCode, period: PlanPeriod, current: TeacherPlan?, end: LocalDate) {
+	private fun begin(teacherId: UUID, code: PlanCode, period: PlanPeriod, current: TeacherPlan?, end: LocalDate): TeacherPlan {
 		current?.stoppedAt = now()
-		teacherPlans.saveAndFlush(TeacherPlan(teacherId, code, period, plan(code).price(period), Season.today(), end))
+		val started = teacherPlans.saveAndFlush(TeacherPlan(teacherId, code, period, plan(code).price(period), Season.today(), end))
 		// So the teacher is asked again when this one ends.
 		groups.findOwnOpen(teacherId, Season.today()).forEach { it.kept = true }
 		groups.flush()
+		return started
 	}
 
 	/** The teacher is on the free plan from now on, and has some days to renew. */

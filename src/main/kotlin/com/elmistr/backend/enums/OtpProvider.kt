@@ -1,7 +1,14 @@
 package com.elmistr.backend.enums
 
 /** One setting of a provider. A [secret] is stored encrypted and never sent back. */
-class ProviderField(val name: String, val secret: Boolean = false, val required: Boolean = true, val format: Regex? = null)
+class ProviderField(
+	val name: String,
+	val secret: Boolean = false,
+	val required: Boolean = true,
+	val format: Regex? = null,
+	/** The content of a file, with more than one line. */
+	val isFile: Boolean = false,
+)
 
 private val TEMPLATE = Regex("[a-z0-9_]{1,512}")
 /** From 1 to 65535. */

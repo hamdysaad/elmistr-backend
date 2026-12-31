@@ -32,8 +32,8 @@ class TeacherPlan(
 	var price: Int,
 	@Column(nullable = false, updatable = false)
 	var startDate: LocalDate,
-	/** The last day. */
-	@Column(nullable = false, updatable = false)
+	/** The last day. It moves when a month from a store renews. */
+	@Column(nullable = false)
 	var endDate: LocalDate,
 ) : AuditedEntity() {
 	/** When it was ended early, or replaced by another. */

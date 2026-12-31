@@ -38,6 +38,8 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/subjects/options").permitAll()
 				// Signed by the gateway instead.
 				.requestMatchers(HttpMethod.POST, "/api/payments/callbacks/*").permitAll()
+				// Has a key in its address instead.
+				.requestMatchers(HttpMethod.POST, "/api/store-notifications/*/*").permitAll()
 				.requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
 				.requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 				.requestMatchers("/error").permitAll()

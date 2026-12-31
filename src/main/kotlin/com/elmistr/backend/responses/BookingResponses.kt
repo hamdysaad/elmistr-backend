@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import com.elmistr.backend.enums.StoreType
 
 data class PersonOption(val id: UUID, val fullName: String)
 
@@ -166,21 +167,30 @@ data class MoneyResponse(
 	val refunded: Long,
 )
 
-enum class SubscriptionState { ACTIVE, ENDING, ENDED, FREE }
+enum class SubscriptionState { ACTIVE, ENDING, ENDED, EXPIRED, FREE }
+
+/** A plan that ended more than 7 days ago. */
+data class ExpiredPlanResponse(val plan: PlanCode, val period: PlanPeriod, val endDate: LocalDate)
 
 /** The plan of one teacher, for admins. */
 data class SubscriptionResponse(
 	val teacher: PersonOption,
 	val plan: PlanCode,
-	@field:Schema(description = "`ENDING` in the last 7 days of a plan, and `ENDED` in the 7 days to renew. `FREE` when there is no plan")
+	@field:Schema(description = "`ENDING` in the last 7 days of a plan, `ENDED` in the 7 days to renew, and `EXPIRED` after them. `FREE` when there never was another plan")
 	val state: SubscriptionState,
 	@field:Schema(description = "This and the three below are null on the free plan")
 	val period: PlanPeriod?,
 	val startDate: LocalDate?,
 	val endDate: LocalDate?,
 	val price: Int?,
+	@field:Schema(description = "Where it was bought. Null when an admin gave it")
+	val store: StoreType?,
+	@field:Schema(description = "Whether the store takes the next month by itself. It is then not `ENDING`")
+	val renews: Boolean,
 	@field:Schema(description = "Only while it is `ENDED`: which plan it was, and the last day to renew")
 	val ended: EndedPlanResponse?,
+	@field:Schema(description = "Only while it is `EXPIRED`: which plan it was. An admin can still renew it")
+	val expired: ExpiredPlanResponse?,
 	val studentCount: Int,
 	@field:Schema(description = "Null when there is no limit")
 	val maxStudents: Int?,

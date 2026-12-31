@@ -59,7 +59,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [Logged-in devices](teacher/41-logged-in-devices.md) | 11.4 | `GET /api/me/devices`<br>`DELETE /api/me/devices/{id}` |
 | [Language](teacher/42-language.md) | 11.5 | `GET /api/grades/options`<br>`GET /api/subjects/options` |
 | [Help](teacher/43-help.md) | 11.6 | None |
-| [My plan](teacher/44-my-plan.md) | 15.1, 15.9, 15.14, 15.15, 15.18 to 15.20 | `GET /api/me/teacher/plan` |
+| [My plan](teacher/44-my-plan.md) | 15.1, 15.9, 15.14, 15.15, 15.18 to 15.20 | `GET /api/me/teacher/plan`<br>`GET /api/me/teacher/plan/payments` |
 | [Choose a plan](teacher/45-choose-a-plan.md) | 3.11, 15.2 to 15.4, 15.11, 15.12 | `GET /api/me/teacher/plan`<br>`GET /api/me/teacher/plans` |
 | [Choose the groups to keep](teacher/46-choose-the-groups-to-keep.md) | 15.16, 15.17 | `GET /api/me/teacher/plan`<br>`PUT /api/me/teacher/plan/groups` |
 | [Answer a request](teacher/47-answer-a-request.md) | 3.3, 3.4, 3.6 to 3.12 | `GET /api/me/teacher/bookings/{id}`<br>`POST /api/me/teacher/bookings/{id}/accept`<br>`POST /api/me/teacher/seasons/{id}/groups`<br>`POST /api/me/teacher/bookings/{id}/offer`<br>`POST /api/me/teacher/bookings/{id}/decline` |
@@ -67,6 +67,7 @@ The fields come from the OpenAPI document of the backend, and the requests and r
 | [Payments of a student](teacher/49-payments-of-a-student.md) | 7.8, 7.9, 8.6, 10.4 to 10.6 | `GET /api/me/teacher/bookings/{id}`<br>`POST /api/me/teacher/payments/{id}/paid`<br>`DELETE /api/me/teacher/payments/{id}/paid`<br>`POST /api/me/teacher/payments/{id}/more-time`<br>`POST /api/me/teacher/payments/{id}/free-seat`<br>`POST /api/me/teacher/bookings/{id}/end` |
 | [How parents pay me](teacher/50-how-parents-pay-me.md) | 16.1 to 16.3 | `GET /api/me/teacher/ways-to-pay`<br>`PUT /api/me/teacher/ways-to-pay`<br>`PUT /api/me/teacher/payout-account` |
 | [Online money](teacher/51-online-money.md) | 16.4 | `GET /api/me/teacher/ways-to-pay`<br>`GET /api/me/teacher/online-payments` |
+| [Pay for a plan](teacher/52-pay-for-a-plan.md) | 15.5 to 15.8, 15.10, 15.12, 15.13 | `GET /api/me/teacher/plan/stores`<br>`POST /api/me/teacher/plan/purchases`<br>`GET /api/me/teacher/plan/payments` |
 
 ## Parent app
 
@@ -118,6 +119,8 @@ Steps 6 to 8 can be in any order. Ending needs the attendance of every student. 
 > **Added on 31 December 2026.** [My plan](teacher/44-my-plan.md): how many students a teacher can have in their own groups, and what happens after a plan has ended. Groups of centers are never counted. The limits are switched off until an admin turns them on, and the new `PLAN_...` errors do not come before that.
 >
 > **Also added on 31 December 2026.** [Requests](teacher/14-requests.md) of parents, with [answers](teacher/47-answer-a-request.md), [payments](teacher/49-payments-of-a-student.md) and [refunds](teacher/48-earnings.md).
+>
+> **Also added on 31 December 2026.** [Buying a plan](teacher/52-pay-for-a-plan.md#plan-buy) in Google Play or the App Store, with [receipts](teacher/52-pay-for-a-plan.md#plan-payments).
 >
 > **Also added on 31 December 2026.** [How parents pay](teacher/50-how-parents-pay-me.md): in cash, online or both. Bookings have `payWith` and `payBy`, and payments have `online`. A student whose parent chose online is in the group after accepting, but leaves it by itself (`NOT_PAID`) when nothing is paid by `payBy`: 48 hours, and never after the first lesson starts.
 
@@ -314,7 +317,7 @@ Screens of the design that this backend cannot serve yet. No paths are proposed 
 | 9.3 to 9.6 | Move or cancel a session | A change to one planned session of a weekly slot |
 | 10.4, 10.5 | Reminders | Reminding parents to pay |
 | 16.1, 16.4 | Online money | The fee of the payment company, and which money is on the way. The rest works |
-| 15.5 to 15.10, 15.12 to 15.14, 15.20 | Paying for a plan | Payments in Google Play and the App Store, with renewing and receipts, and a message 7 days before the end. An admin gives plans until then |
+| 15.14 | Plan ends soon | A message 7 days before the end |
 | 11.1 | Delete my account | Deleting one's own account. The app stores require it |
 | 11.7 | Report a problem | Sending a problem to support. The app opens phone and WhatsApp instead |
 | 13.6 | Copy more students than the plan holds | Leaving out a group. Adding too many is refused with `PLAN_FULL` |

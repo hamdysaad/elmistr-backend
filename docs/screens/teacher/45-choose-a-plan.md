@@ -2,7 +2,7 @@
 
 Teacher app, design screen 3.11, 15.2 to 15.4, 15.11, 15.12. [All screens](../README.md) · [Rules for every call](../README.md#rules)
 
-Also shown after `PLAN_FULL`. `monthlyDue` and `seasonDue` are what is left to pay: only the difference to a `bigger` plan for the same period. Offer the current plan for renewing, and no smaller one. The next step, paying in Google Play or the App Store (15.5 to 15.8), has no endpoint yet. Until then an admin gives the plan.
+Also shown after `PLAN_FULL`. `monthlyDue` and `seasonDue` are what is left to pay: only the difference to a `bigger` plan for the same period. Offer the current plan for renewing, and no smaller one. `monthProduct` and `seasonProduct` are what to buy in the store. Null means that it cannot be bought now: for a season, the teacher has no season to pay for, or a month still renews and has to be cancelled in the store first. Show the price that the store gives for the product.
 
 ## Calls
 
@@ -38,43 +38,40 @@ Status 200: `data` is [TeacherPlanResponse](#teacherplanresponse).
   "code": null,
   "message": null,
   "data": {
-    "limitsOn": true,
+    "limitsOn": false,
     "plan": {
-      "code": "FREE",
-      "maxStudents": 3,
-      "monthlyPrice": 0,
-      "seasonPrice": 0
+      "code": "START",
+      "maxStudents": 60,
+      "monthlyPrice": 149,
+      "seasonPrice": 1190
     },
-    "period": null,
-    "startDate": null,
-    "endDate": null,
-    "price": null,
-    "studentCount": 6,
-    "studentsLeft": 0,
+    "period": "MONTH",
+    "startDate": "2026-12-31",
+    "endDate": "2027-01-30",
+    "price": 149,
+    "store": "GOOGLE_PLAY",
+    "renews": true,
+    "studentCount": 2,
+    "studentsLeft": 58,
     "canOpenOldSeasons": true,
     "mustChooseGroups": false,
-    "canChooseGroups": true,
-    "ended": {
-      "plan": "START",
-      "period": "SEASON",
-      "endDate": "2026-12-28",
-      "renewUntil": "2027-01-04"
-    },
+    "canChooseGroups": false,
+    "ended": null,
     "groups": [
       {
-        "id": "01a2c96a-f587-7024-8e9a-45ed3edcf193",
-        "name": "Prep 1 A",
+        "id": "01a2cb1b-b616-70fd-a680-4b4fc3d77059",
+        "name": "Secondary 1 English",
         "studentCount": 0,
         "status": "OPEN",
-        "kept": false,
+        "kept": true,
         "paidUntil": null
       },
       {
-        "id": "01a2c96a-f47e-7f26-884b-d9702247e765",
-        "name": "Prep 2 B",
-        "studentCount": 1,
+        "id": "01a2cb1b-b61d-7f70-a4a0-8ced12e0773f",
+        "name": "Secondary 2 French",
+        "studentCount": 0,
         "status": "OPEN",
-        "kept": false,
+        "kept": true,
         "paidUntil": null
       }
     ]
@@ -93,7 +90,7 @@ Only the [errors any call can give](../README.md#any-error).
 
 `GET /api/me/teacher/plans`
 
-Needs `MY_SEASONS_READ`. From the smallest to the biggest, with what is left to pay for each. Never the free plan.
+Needs `MY_SEASONS_READ`. From the smallest to the biggest, with what is left to pay for each, and which product to buy in the store. Show the price of the store itself: for a bigger plan in the middle of a month, only the store knows it. Never the free plan.
 
 #### Request
 
@@ -121,7 +118,9 @@ Status 200: `data` is a list of [PlanChoiceResponse](#planchoiceresponse).
       "seasonSaving": 2,
       "monthlyDue": 149,
       "seasonDue": 1190,
-      "bigger": false
+      "bigger": true,
+      "monthProduct": "start_month",
+      "seasonProduct": "start_season"
     },
     {
       "code": "PLUS",
@@ -130,8 +129,10 @@ Status 200: `data` is a list of [PlanChoiceResponse](#planchoiceresponse).
       "seasonPrice": 1990,
       "seasonSaving": 2,
       "monthlyDue": 249,
-      "seasonDue": 800,
-      "bigger": true
+      "seasonDue": 1990,
+      "bigger": true,
+      "monthProduct": "plus_month",
+      "seasonProduct": "plus_season"
     }
   ],
   "errors": {}
@@ -154,6 +155,8 @@ Only the [errors any call can give](../README.md#any-error).
 | `startDate` | date `2028-09-16` | yes |  |
 | `endDate` | date `2028-09-16` | yes |  |
 | `price` | number | yes |  |
+| `store` | `GOOGLE_PLAY` \| `APP_STORE` | yes |  |
+| `renews` | true or false | no |  |
 | `studentCount` | number | no |  |
 | `studentsLeft` | number | yes |  |
 | `canOpenOldSeasons` | true or false | no |  |
@@ -174,6 +177,8 @@ Only the [errors any call can give](../README.md#any-error).
 | `monthlyDue` | number | no |  |
 | `seasonDue` | number | no |  |
 | `bigger` | true or false | no |  |
+| `monthProduct` | text | yes |  |
+| `seasonProduct` | text | yes |  |
 
 ### PlanResponse
 

@@ -40,7 +40,7 @@ class AuthorizationTests {
 			info.methodsCondition.methods.flatMap { method -> info.patternValues.map { Endpoint(method.name, it, handler) } }
 		}.also { assertTrue(it.size > 60, "found only ${it.size}") }
 	}
-	private fun isPublic(endpoint: Endpoint) = endpoint.path.startsWith("/api/auth/") || endpoint.name in setOf("GET /api/subjects/options", "POST /api/payments/callbacks/{gateway}")
+	private fun isPublic(endpoint: Endpoint) = endpoint.path.startsWith("/api/auth/") || endpoint.name in setOf("GET /api/subjects/options", "POST /api/payments/callbacks/{gateway}", "POST /api/store-notifications/{type}/{key}")
 
 	@Test
 	fun `every endpoint says who may use it`() {

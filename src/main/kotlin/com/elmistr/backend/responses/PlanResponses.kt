@@ -4,8 +4,10 @@ import com.elmistr.backend.entities.Plan
 import com.elmistr.backend.enums.GroupPlanStatus
 import com.elmistr.backend.enums.PlanCode
 import com.elmistr.backend.enums.PlanPeriod
-import java.time.LocalDate
+import com.elmistr.backend.enums.StoreType
+import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /** Prices are in EGP. */
@@ -35,6 +37,10 @@ data class TeacherPlanResponse(
 	val endDate: LocalDate?,
 	/** What it cost on the day it was given. */
 	val price: Int?,
+	/** Where it was bought. Null when an admin gave it. */
+	val store: StoreType?,
+	/** Whether the store takes the next month by itself, around `endDate`. It can only be cancelled in the store. */
+	val renews: Boolean,
 	/** In the teacher's own seasons that have not ended, each once. After choosing groups to keep, only those in them. */
 	val studentCount: Int,
 	/** How many can still be added. Null when there is no limit. */
@@ -85,6 +91,10 @@ data class PlanChoiceResponse(
 	val seasonDue: Int,
 	/** Whether it is bigger than the current one. A smaller one can be chosen when that ends. */
 	val bigger: Boolean,
+	/** What to buy in the store for a month. Null when that is not possible now. */
+	val monthProduct: String?,
+	/** The same for the season. While a month renews it has to be cancelled first. */
+	val seasonProduct: String?,
 )
 
 /** For admins. */
@@ -92,7 +102,23 @@ data class TeacherPlanDetailsResponse(
 	val current: TeacherPlanResponse,
 	/** The latest first, also the current one. */
 	val history: List<PlanHistoryResponse>,
+	/** What renewing gives. Null while there is a plan, or when there never was one. */
+	val renewal: PlanRenewalResponse?,
 )
+
+/** The last plan again, from today. */
+data class PlanRenewalResponse(
+	val plan: PlanCode,
+	val period: PlanPeriod,
+	/** The last day of the plan that ended. */
+	val endedOn: LocalDate,
+	/** What the teacher pays in cash, in EGP. It is the price of now. */
+	val price: Int,
+	/** Null when it was for a season and the teacher has no season now. It cannot be renewed then. */
+	val endDate: LocalDate?,
+)
+
+data class CashPaymentResponse(val amount: BigDecimal, val receivedAt: Instant)
 
 data class PlanHistoryResponse(
 	val id: UUID,
@@ -103,7 +129,11 @@ data class PlanHistoryResponse(
 	val endDate: LocalDate,
 	/** When it was ended early, or replaced by another. */
 	val stoppedAt: Instant?,
+	/** Null when it was bought in a store. */
 	val givenBy: AuditPerson?,
+	val store: StoreType?,
+	/** Only when it was renewed for cash. `givenBy` is the admin who received it. */
+	val cash: CashPaymentResponse?,
 )
 
 fun Plan.toResponse() = PlanResponse(code, maxStudents, monthlyPrice, seasonPrice)

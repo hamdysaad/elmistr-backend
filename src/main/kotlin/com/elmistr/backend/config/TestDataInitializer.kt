@@ -4,7 +4,10 @@ import com.elmistr.backend.entities.Center
 import com.elmistr.backend.entities.GroupSession
 import com.elmistr.backend.entities.GroupSlot
 import com.elmistr.backend.entities.GroupStudent
+import com.elmistr.backend.entities.PlanPayment
 import com.elmistr.backend.entities.Season
+import com.elmistr.backend.entities.StorePurchase
+import com.elmistr.backend.entities.TeacherPlan
 import com.elmistr.backend.entities.Student
 import com.elmistr.backend.entities.TeachingGroup
 import com.elmistr.backend.entities.User
@@ -19,6 +22,8 @@ import com.elmistr.backend.enums.PlanPeriod
 import com.elmistr.backend.enums.Relation
 import com.elmistr.backend.enums.RoleName
 import com.elmistr.backend.enums.SchoolType
+import com.elmistr.backend.enums.StorePurchaseStatus
+import com.elmistr.backend.enums.StoreType
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.enums.TeacherFileKind
 import com.elmistr.backend.enums.TeachingPlace
@@ -31,7 +36,10 @@ import com.elmistr.backend.repositories.ChildRepository
 import com.elmistr.backend.repositories.GroupSessionRepository
 import com.elmistr.backend.repositories.PaymentRepository
 import com.elmistr.backend.repositories.PayoutAccountRepository
+import com.elmistr.backend.repositories.PlanPaymentRepository
 import com.elmistr.backend.repositories.SeasonRepository
+import com.elmistr.backend.repositories.StorePurchaseRepository
+import com.elmistr.backend.repositories.TeacherPlanRepository
 import com.elmistr.backend.repositories.TeachingGroupRepository
 import com.elmistr.backend.repositories.UserRepository
 import com.elmistr.backend.requests.AssignBookingRequest
@@ -73,16 +81,19 @@ import com.elmistr.backend.services.TeacherProfileService
 import com.elmistr.backend.services.TeacherReviewService
 import com.elmistr.backend.services.TeachingGroupService
 import com.elmistr.backend.services.UserService
+import com.elmistr.backend.services.stores.StoreProduct
 import java.awt.Color
 import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.UUID
 import javax.imageio.ImageIO
@@ -133,6 +144,9 @@ class TestDataInitializer(
 	private val paymentRepository: PaymentRepository,
 	private val plans: PlanService,
 	private val payouts: PayoutService,
+	private val teacherPlans: TeacherPlanRepository,
+	private val storePurchases: StorePurchaseRepository,
+	private val planPayments: PlanPaymentRepository,
 	private val payoutAccounts: PayoutAccountRepository,
 	private val transaction: TransactionTemplate,
 ) : ApplicationRunner {
@@ -169,6 +183,11 @@ class TestDataInitializer(
 			payoutAccounts()
 			log.info("Created the test payout accounts")
 		}
+		if (storePurchases.count() == 0L) {
+			storePurchases()
+			log.info("Created the test store purchases")
+		}
+		expiredPlans()
 	}
 
 	private fun people() {
@@ -432,6 +451,80 @@ class TestDataInitializer(
 			val id = teacherId(teacher) ?: continue
 			if (plans.details(id).history.isEmpty()) attempt("the plan of teacher $teacher") { plans.give(id, plan) }
 		}
+	}
+
+	/** Made up, as if they were bought in the stores: a month that renews, and a season that could not be started. */
+	private fun storePurchases() {
+		fun buy(teacher: Int, store: StoreType, product: StoreProduct, amount: Int, order: String) = attempt("the store purchase of teacher $teacher") {
+			transaction.executeWithoutResult {
+				val id = activeTeacher(teacher) ?: return@executeWithoutResult
+				users.findLockedById(id)
+				val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+				val expires = if (product.period == PlanPeriod.MONTH) now.plus(30, ChronoUnit.DAYS) else null
+				val purchase = storePurchases.save(StorePurchase(id, store, "test-$order", product.id, product.plan, product.period, StorePurchaseStatus.PAID, now))
+				purchase.isTest = true
+				purchase.expiresAt = expires
+				if (expires != null) purchase.teacherPlanId = plans.startPaid(id, product, Season.dayOf(expires), emptySet())?.id
+				purchase.renews = purchase.teacherPlanId != null
+				purchase.needsReview = purchase.teacherPlanId == null
+				// So that no store is asked about them.
+				purchase.finished = true
+				storePurchases.flush()
+				planPayments.save(PlanPayment(purchase.requireId(), id, store, order, product.plan, product.period, BigDecimal(amount), "EGP", now))
+			}
+		}
+		buy(3, StoreType.GOOGLE_PLAY, StoreProduct(PlanCode.START, PlanPeriod.MONTH), 149, "TEST-0001")
+		buy(9, StoreType.APP_STORE, StoreProduct(PlanCode.PLUS, PlanPeriod.SEASON, PlanCode.START), 800, "TEST-0002")
+	}
+
+	/**
+	 * Teachers whose plans have ended: each plan, for a month and for a season, in the days to renew and after them. Those without
+	 * a season cannot renew a plan for a season. Each is made when missing, so that more can be added here later.
+	 */
+	private fun expiredPlans() {
+		val today = Season.today()
+		fun month(plan: PlanCode, price: Int, daysAgo: Long): (UUID) -> TeacherPlan = { id ->
+			val end = today.minusDays(daysAgo)
+			TeacherPlan(id, plan, PlanPeriod.MONTH, price, end.plusDays(1).minusMonths(1), end)
+		}
+		fun season(plan: PlanCode, price: Int, daysAgo: Long): (UUID) -> TeacherPlan = { id ->
+			val end = today.minusDays(daysAgo)
+			TeacherPlan(id, plan, PlanPeriod.SEASON, price, end.minusMonths(4), end)
+		}
+		fun expired(number: Int, first: String, last: String, subject: String, about: String, vararg had: (UUID) -> TeacherPlan, hasSeason: Boolean = false) {
+			val mailbox = "teacher$number"
+			if (users.findByEmail("$mailbox@example.com") != null) return
+			transaction.executeWithoutResult {
+				lastPhone = 140 + number
+				teacher(first, last, mailbox, setOf(subject), listOf("PREP_1", "PREP_2"), 5, about, listOf(PlaceRequest(TeachingPlace.STUDENT_HOME, null, null, 10)), 150, Stage.APPROVED)
+				val id = checkNotNull(users.findByEmail("$mailbox@example.com")).requireId()
+				had.forEach { teacherPlans.saveAndFlush(it(id)) }
+				if (hasSeason) seasons.create(id, CreateSeasonRequest(today.minusDays(1), today.plusMonths(5)))
+			}
+			log.info("Created the test teacher {} with an expired plan", number)
+		}
+		expired(10, "Mona", "Adel", "SCIENCE", "Science with pictures and short videos.", month(PlanCode.START, 149, 3))
+		expired(11, "Hany", "Ramzy", "MATH", "Maths for the first years of prep school.", month(PlanCode.PLUS, 249, 20))
+		expired(12, "سامح", "عادل", "ARABIC", "نحو وقراءة للمرحلة الإعدادية.", season(PlanCode.START, 1190, 40))
+		expired(13, "Laila", "Hamed", "ENGLISH", "English with stories and games.", season(PlanCode.PLUS, 1990, 2), hasSeason = true)
+		expired(14, "Omar", "Fahmy", "PHYSICS", "Physics from everyday life.", month(PlanCode.PRO, 449, 1))
+		expired(15, "نهى", "سليم", "SOCIAL_STUDIES", "تاريخ وجغرافيا بالخرائط.", season(PlanCode.PRO, 3590, 30), hasSeason = true)
+		expired(16, "Ramy", "Shaker", "CHEMISTRY", "Chemistry made simple.", month(PlanCode.MAX, 799, 6))
+		expired(17, "Farida", "Nagy", "FRENCH", "French for beginners.", season(PlanCode.MAX, 6390, 60))
+		// Moved to a bigger plan each month.
+		expired(18, "Youssef", "Amin", "MATH", "Extra maths practice every week.", month(PlanCode.START, 149, 66), month(PlanCode.PLUS, 249, 35), month(PlanCode.PRO, 449, 4))
+		expired(20, "Salma", "Refaat", "MATH", "Short lessons and many exercises.", month(PlanCode.START, 149, 5))
+		expired(21, "Tamer", "Hosny", "ENGLISH", "Grammar and conversation.", month(PlanCode.PLUS, 249, 2))
+		expired(22, "منى", "زكي", "SCIENCE", "علوم للصفين الأول والثاني الإعدادي.", season(PlanCode.PLUS, 1990, 45), hasSeason = true)
+		expired(23, "Bassem", "Louis", "PHYSICS", "Physics problems, from easy to hard.", month(PlanCode.PRO, 449, 25))
+		expired(24, "Dalia", "Mounir", "FRENCH", "French songs, reading and writing.", season(PlanCode.PRO, 3590, 3), hasSeason = true)
+		expired(25, "Sameh", "Naguib", "CHEMISTRY", "Clear notes for each lesson.", month(PlanCode.MAX, 799, 15))
+		expired(26, "رانيا", "فريد", "ARABIC", "لغة عربية بطريقة سهلة.", season(PlanCode.MAX, 6390, 5), hasSeason = true)
+		expired(27, "Karim", "Sobhy", "SOCIAL_STUDIES", "History as a story.", season(PlanCode.START, 1190, 10), hasSeason = true)
+		// Ended before its last day.
+		expired(19, "هبة", "كمال", "SCIENCE", "علوم بتجارب بسيطة.", { id ->
+			TeacherPlan(id, PlanCode.START, PlanPeriod.MONTH, 149, today.minusDays(10), today.minusDays(10).plusMonths(1).minusDays(1)).apply { stoppedAt = Season.startOf(today.minusDays(2)) }
+		})
 	}
 
 	/** Made up. None is approved, because the payment company does not know them. */

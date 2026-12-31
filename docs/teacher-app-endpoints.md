@@ -41,6 +41,8 @@ Steps 6 to 8 can be in any order. Ending needs the attendance of every student. 
 >
 > **Also added on 31 December 2026.** [Requests](#t-bookings) of parents, with [answers](#t-accept), [payments](#t-payments) and [refunds](#t-refunds).
 >
+> **Also added on 31 December 2026.** [Buying a plan](#plan-buy) in Google Play or the App Store, with [receipts](#plan-payments).
+>
 > **Also added on 31 December 2026.** [How parents pay](#t-ways): in cash, online or both. Bookings have `payWith` and `payBy`, and payments have `online`. A student whose parent chose online is in the group after accepting, but leaves it by itself (`NOT_PAID`) when nothing is paid by `payBy`: 48 hours, and never after the first lesson starts.
 
 > **Changed on 30 December 2026.** What was called a session is now a season: `/api/me/teacher/sessions` became `/api/me/teacher/seasons`, `session` and `sessionId` in answers became `season` and `seasonId`, and the error codes changed the same way. The old paths now mean lessons. A group is now created with `slotIds` instead of `slots`. The teacher app as built still uses the old names and does not work with this version until it is changed.
@@ -474,8 +476,9 @@ No calls.
 | When | Calls |
 |---|---|
 | Opens | [`GET /api/me/teacher/plan`](#plan) |
+| The payments under it | [`GET /api/me/teacher/plan/payments`](#plan-payments) |
 
-Hide everything about plans while `limitsOn` is false: nothing is refused then. `ended` is only there during the 7 days to renew (15.15). After them a group is `OPEN`, `FINISHING` until its `paidUntil` (15.18) or `READ_ONLY` (15.19). Nobody gets a message 7 days before the end (15.14): work that out from `endDate`. The payments and receipts, and renewing every month, need the app stores.
+Hide everything about plans while `limitsOn` is false: nothing is refused then. `ended` is only there during the 7 days to renew (15.15). After them a group is `OPEN`, `FINISHING` until its `paidUntil` (15.18) or `READ_ONLY` (15.19). Nobody gets a message 7 days before the end (15.14): work that out from `endDate`. When `renews` is true, `endDate` is the day that it renews (15.20). "Cancel or change the card" opens the subscriptions in the store of `store`: the backend cannot cancel it. After a plan ended, an admin can also renew it for cash. Among the payments, `store` and `orderId` are null for cash.
 
 #### Choose a plan (3.11, 15.2 to 15.4, 15.11, 15.12)
 
@@ -483,7 +486,7 @@ Hide everything about plans while `limitsOn` is false: nothing is refused then. 
 |---|---|
 | Opens | [`GET /api/me/teacher/plan`](#plan)<br>[`GET /api/me/teacher/plans`](#plans) |
 
-Also shown after `PLAN_FULL`. `monthlyDue` and `seasonDue` are what is left to pay: only the difference to a `bigger` plan for the same period. Offer the current plan for renewing, and no smaller one. The next step, paying in Google Play or the App Store (15.5 to 15.8), has no endpoint yet. Until then an admin gives the plan.
+Also shown after `PLAN_FULL`. `monthlyDue` and `seasonDue` are what is left to pay: only the difference to a `bigger` plan for the same period. Offer the current plan for renewing, and no smaller one. `monthProduct` and `seasonProduct` are what to buy in the store. Null means that it cannot be bought now: for a season, the teacher has no season to pay for, or a month still renews and has to be cancelled in the store first. Show the price that the store gives for the product.
 
 #### Choose the groups to keep (15.16, 15.17)
 
@@ -550,6 +553,17 @@ Not built in the app yet. `account` is null until one was sent. `CHECKING` is 16
 | Opens, or scrolls | [`GET /api/me/teacher/ways-to-pay`](#t-ways)<br>[`GET /api/me/teacher/online-payments`](#t-online) |
 
 Not built in the app yet. It shows what parents paid. The payment company does not tell this backend its fee, or when it sends the money, so "on the way" and "received" cannot be shown yet.
+
+#### Pay for a plan (15.5 to 15.8, 15.10, 15.12, 15.13)
+
+| When | Calls |
+|---|---|
+| Opens | [`GET /api/me/teacher/plan/stores`](#plan-stores) |
+| The store says that it is bought or waiting | [`POST /api/me/teacher/plan/purchases`](#plan-buy) |
+| Check again (15.6), or restore purchases | [`POST /api/me/teacher/plan/purchases`](#plan-buy) |
+| Receipt (15.10) | [`GET /api/me/teacher/plan/payments`](#plan-payments) |
+
+Not built in the app yet. When `stores` does not have the store of the phone, only an admin can give a plan. Give `accountToken` to the store when buying. After buying, send its `token` with the `productId`. `started` is 15.8 or 15.13. `WAITING` is 15.6: the plan starts by itself when the money comes. When the store itself says that it failed, show 15.7 and send nothing. With `needsReview`, it was paid but the plan could not start, and an admin looks at it. For a bigger month on Google Play, start the purchase as a replacement of the old one, and charge the difference at once.
 
 ## Endpoints
 
@@ -5786,43 +5800,40 @@ Status 200: `data` is [TeacherPlanResponse](#teacherplanresponse).
   "code": null,
   "message": null,
   "data": {
-    "limitsOn": true,
+    "limitsOn": false,
     "plan": {
-      "code": "FREE",
-      "maxStudents": 3,
-      "monthlyPrice": 0,
-      "seasonPrice": 0
+      "code": "START",
+      "maxStudents": 60,
+      "monthlyPrice": 149,
+      "seasonPrice": 1190
     },
-    "period": null,
-    "startDate": null,
-    "endDate": null,
-    "price": null,
-    "studentCount": 6,
-    "studentsLeft": 0,
+    "period": "MONTH",
+    "startDate": "2026-12-31",
+    "endDate": "2027-01-30",
+    "price": 149,
+    "store": "GOOGLE_PLAY",
+    "renews": true,
+    "studentCount": 2,
+    "studentsLeft": 58,
     "canOpenOldSeasons": true,
     "mustChooseGroups": false,
-    "canChooseGroups": true,
-    "ended": {
-      "plan": "START",
-      "period": "SEASON",
-      "endDate": "2026-12-28",
-      "renewUntil": "2027-01-04"
-    },
+    "canChooseGroups": false,
+    "ended": null,
     "groups": [
       {
-        "id": "01a2c96a-f587-7024-8e9a-45ed3edcf193",
-        "name": "Prep 1 A",
+        "id": "01a2cb1b-b616-70fd-a680-4b4fc3d77059",
+        "name": "Secondary 1 English",
         "studentCount": 0,
         "status": "OPEN",
-        "kept": false,
+        "kept": true,
         "paidUntil": null
       },
       {
-        "id": "01a2c96a-f47e-7f26-884b-d9702247e765",
-        "name": "Prep 2 B",
-        "studentCount": 1,
+        "id": "01a2cb1b-b61d-7f70-a4a0-8ced12e0773f",
+        "name": "Secondary 2 French",
+        "studentCount": 0,
         "status": "OPEN",
-        "kept": false,
+        "kept": true,
         "paidUntil": null
       }
     ]
@@ -5841,7 +5852,7 @@ Only the [errors any call can give](#any-error).
 
 `GET /api/me/teacher/plans`
 
-Needs `MY_SEASONS_READ`. From the smallest to the biggest, with what is left to pay for each. Never the free plan.
+Needs `MY_SEASONS_READ`. From the smallest to the biggest, with what is left to pay for each, and which product to buy in the store. Show the price of the store itself: for a bigger plan in the middle of a month, only the store knows it. Never the free plan.
 
 #### Request
 
@@ -5869,7 +5880,9 @@ Status 200: `data` is a list of [PlanChoiceResponse](#planchoiceresponse).
       "seasonSaving": 2,
       "monthlyDue": 149,
       "seasonDue": 1190,
-      "bigger": false
+      "bigger": true,
+      "monthProduct": "start_month",
+      "seasonProduct": "start_season"
     },
     {
       "code": "PLUS",
@@ -5878,8 +5891,10 @@ Status 200: `data` is a list of [PlanChoiceResponse](#planchoiceresponse).
       "seasonPrice": 1990,
       "seasonSaving": 2,
       "monthlyDue": 249,
-      "seasonDue": 800,
-      "bigger": true
+      "seasonDue": 1990,
+      "bigger": true,
+      "monthProduct": "plus_month",
+      "seasonProduct": "plus_season"
     }
   ],
   "errors": {}
@@ -5889,6 +5904,238 @@ Status 200: `data` is a list of [PlanChoiceResponse](#planchoiceresponse).
 #### Errors
 
 Only the [errors any call can give](#any-error).
+
+<a id="plan-stores"></a>
+
+### See where I can buy a plan
+
+`GET /api/me/teacher/plan/stores`
+
+Needs `MY_SEASONS_READ`.
+
+#### Request
+
+```http
+GET /api/me/teacher/plan/stores
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is [BuyingResponse](#buyingresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "stores": [
+      "GOOGLE_PLAY",
+      "APP_STORE"
+    ],
+    "accountToken": "01a2cb1b-af20-7c66-9929-4ae93dd575db"
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+Only the [errors any call can give](#any-error).
+
+<a id="plan-buy"></a>
+
+### Say that I bought a plan in a store
+
+`POST /api/me/teacher/plan/purchases`
+
+Needs `MY_SEASONS_UPDATE`. The backend asks the store, and only then starts the plan. It can be sent again at any time, to look again or to restore a purchase. On Google Play the backend also acknowledges or consumes the purchase, so the app must not do that. In the App Store the app finishes the transaction after this answer. This example is put together, because it needs a real purchase.
+
+#### Request
+
+Body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `store` | `GOOGLE_PLAY` \| `APP_STORE` | yes |  |
+| `productId` | text | yes | up to 100 characters |
+| `token` | text | yes | up to 500 characters; From the store: the `purchaseToken` of Google Play, or the transaction ID of the App Store |
+
+```http
+POST /api/me/teacher/plan/purchases
+Authorization: Bearer <accessToken>
+Accept-Language: en
+Content-Type: application/json
+
+{
+  "store": "GOOGLE_PLAY",
+  "productId": "start_month",
+  "token": "kdjcpfmgflmhoaajbfhhhhfn.AO-J1Oy..."
+}
+```
+
+#### Response
+
+Status 200: `data` is [ConfirmedPurchaseResponse](#confirmedpurchaseresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "status": "PAID",
+    "started": true,
+    "needsReview": false,
+    "plan": {
+      "limitsOn": false,
+      "plan": {
+        "code": "START",
+        "maxStudents": 60,
+        "monthlyPrice": 149,
+        "seasonPrice": 1190
+      },
+      "period": "MONTH",
+      "startDate": "2026-12-31",
+      "endDate": "2027-01-30",
+      "price": 149,
+      "store": "GOOGLE_PLAY",
+      "renews": true,
+      "studentCount": 2,
+      "studentsLeft": 58,
+      "canOpenOldSeasons": true,
+      "mustChooseGroups": false,
+      "canChooseGroups": false,
+      "ended": null,
+      "groups": [
+        {
+          "id": "01a2cb1b-b616-70fd-a680-4b4fc3d77059",
+          "name": "Secondary 1 English",
+          "studentCount": 0,
+          "status": "OPEN",
+          "kept": true,
+          "paidUntil": null
+        },
+        {
+          "id": "01a2cb1b-b61d-7f70-a4a0-8ced12e0773f",
+          "name": "Secondary 2 French",
+          "studentCount": 0,
+          "status": "OPEN",
+          "kept": true,
+          "paidUntil": null
+        }
+      ]
+    }
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | `productId` is not one of ours | Some fields are not valid |
+| 404 | `STORE_PURCHASE_NOT_FOUND` | the store does not know the `token` | The store does not know this purchase |
+| 409 | `STORE_PURCHASE_TAKEN` | it belongs to another account | This purchase belongs to another account |
+| 409 | `STORE_TEST_PURCHASE` | test purchases are switched off in the dashboard | This is a test purchase, which does not count here |
+| 503 | `STORE_UNAVAILABLE` | the store is off, or does not answer: send it again later | The store cannot be reached right now. If you have paid, your plan starts by itself later |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "VALIDATION_FAILED",
+  "message": "Some fields are not valid",
+  "data": null,
+  "errors": {}
+}
+```
+
+<a id="plan-payments"></a>
+
+### List what I paid for my plans
+
+`GET /api/me/teacher/plan/payments`
+
+Needs `MY_SEASONS_READ`. The latest first. `page` starts at 0 and `size` is at most 100.
+
+#### Request
+
+| Parameter | In | Type | Required | Default |
+|---|---|---|---|---|
+| `page` | query | number | no | 0 |
+| `size` | query | number | no | 20 |
+
+```http
+GET /api/me/teacher/plan/payments
+Authorization: Bearer <accessToken>
+Accept-Language: en
+```
+
+#### Response
+
+Status 200: `data` is a [page](#page) of [PlanPaymentResponse](#planpaymentresponse).
+
+```json
+{
+  "success": true,
+  "code": null,
+  "message": null,
+  "data": {
+    "items": [
+      {
+        "id": "01a2cb1b-ee89-70e5-9a67-2bc8ad9f5b42",
+        "store": "GOOGLE_PLAY",
+        "plan": "START",
+        "period": "MONTH",
+        "amount": 149.0,
+        "currency": "EGP",
+        "paidAt": "2026-12-31T07:58:55Z",
+        "orderId": "TEST-0001",
+        "refundedAt": null
+      },
+      {
+        "id": "01a2cb35-9937-70f1-9a30-09c23649b750",
+        "store": null,
+        "plan": "START",
+        "period": "MONTH",
+        "amount": 149.0,
+        "currency": "EGP",
+        "paidAt": "2026-12-31T08:26:57.206903Z",
+        "orderId": null,
+        "refundedAt": null
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 2,
+    "totalPages": 1
+  },
+  "errors": {}
+}
+```
+
+#### Errors
+
+| Status | Code | When | Text in English |
+|---|---|---|---|
+| 400 | `INVALID_PAGE` | `size` is over 100 | The page must be 0 or more, and the page size between 1 and 100 |
+
+For example, status 400:
+
+```json
+{
+  "success": false,
+  "code": "INVALID_PAGE",
+  "message": "The page must be 0 or more, and the page size between 1 and 100",
+  "data": null,
+  "errors": {}
+}
+```
 
 <a id="plan-keep"></a>
 
@@ -5963,7 +6210,9 @@ Status 200: `data` is [TeacherPlanResponse](#teacherplanresponse).
         "kept": false,
         "paidUntil": null
       }
-    ]
+    ],
+    "store": null,
+    "renews": false
   },
   "errors": {}
 }
@@ -8800,6 +9049,8 @@ For example, status 404:
 | `startDate` | date `2028-09-16` | yes |  |
 | `endDate` | date `2028-09-16` | yes |  |
 | `price` | number | yes |  |
+| `store` | `GOOGLE_PLAY` \| `APP_STORE` | yes |  |
+| `renews` | true or false | no |  |
 | `studentCount` | number | no |  |
 | `studentsLeft` | number | yes |  |
 | `canOpenOldSeasons` | true or false | no |  |
@@ -8820,6 +9071,38 @@ For example, status 404:
 | `monthlyDue` | number | no |  |
 | `seasonDue` | number | no |  |
 | `bigger` | true or false | no |  |
+| `monthProduct` | text | yes |  |
+| `seasonProduct` | text | yes |  |
+
+### BuyingResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `stores` | list of `GOOGLE_PLAY` \| `APP_STORE` | no | Where plans can be bought now. Empty means that only an admin can give one |
+| `accountToken` | UUID | no | Give this to the store when buying: as `obfuscatedAccountId` to Google Play, and as `appAccountToken` to the App Store. The purchase is then known as this teacher's, also when the app closes too early |
+
+### ConfirmedPurchaseResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `status` | `WAITING` \| `PAID` \| `ENDED` \| `REFUNDED` \| `FAILED` | no | `WAITING`: the store has no money yet, and the plan starts by itself when it comes. `FAILED`: it never came |
+| `started` | true or false | no | Whether it gave the teacher a plan |
+| `needsReview` | true or false | no | It was paid, but the plan could not be started, for example without a season. An admin looks at it |
+| `plan` | [TeacherPlanResponse](#teacherplanresponse) | no |  |
+
+### PlanPaymentResponse
+
+| Field | Type | Can be null | Notes |
+|---|---|---|---|
+| `id` | UUID | no |  |
+| `store` | `GOOGLE_PLAY` \| `APP_STORE` | yes | Null when it was paid to an admin in cash |
+| `plan` | `FREE` \| `START` \| `PLUS` \| `PRO` \| `MAX` | no |  |
+| `period` | `MONTH` \| `SEASON` | no |  |
+| `amount` | number | yes | What the store took. Null when it does not tell |
+| `currency` | text | yes | Such as `EGP` |
+| `paidAt` | time in UTC | no |  |
+| `orderId` | text | yes | The number of the order at the store. Null for cash |
+| `refundedAt` | time in UTC | yes |  |
 
 ### BookingResponse
 
@@ -9230,7 +9513,7 @@ Screens of the design that this backend cannot serve yet. No paths are proposed 
 | 9.3 to 9.6 | Move or cancel a session | A change to one planned session of a weekly slot |
 | 10.4, 10.5 | Reminders | Reminding parents to pay |
 | 16.1, 16.4 | Online money | The fee of the payment company, and which money is on the way. The rest works |
-| 15.5 to 15.10, 15.12 to 15.14, 15.20 | Paying for a plan | Payments in Google Play and the App Store, with renewing and receipts, and a message 7 days before the end. An admin gives plans until then |
+| 15.14 | Plan ends soon | A message 7 days before the end |
 | 11.1 | Delete my account | Deleting one's own account. The app stores require it |
 | 11.7 | Report a problem | Sending a problem to support. The app opens phone and WhatsApp instead |
 | 13.6 | Copy more students than the plan holds | Leaving out a group. Adding too many is refused with `PLAN_FULL` |

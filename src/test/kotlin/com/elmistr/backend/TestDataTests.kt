@@ -27,7 +27,7 @@ class TestDataTests {
 		val root = api.root()
 		fun get(path: String, token: String = root) = api.call("GET", path, token = token)
 		fun total(path: String) = get(path).expect(200).body!!["totalItems"].asInt()
-		assertEquals(9, total("/api/users?role=TEACHER"))
+		assertEquals(27, total("/api/users?role=TEACHER"))
 		assertEquals(2, total("/api/users?awaitingReview=true"))
 		assertEquals(12, total("/api/users?role=USER"))
 
@@ -74,7 +74,13 @@ class TestDataTests {
 		assertEquals(listOf(8, 2, 1), listOf("", "?status=WAITING", "?status=DECLINED").map { total("/api/bookings$it") })
 		assertEquals(listOf(3, 1), listOf("PAID", "LATE").map { total("/api/payments?status=$it") })
 		assertEquals(1, total("/api/refunds?status=TO_REFUND"))
-		assertEquals(2, total("/api/subscriptions?state=ACTIVE"))
+		assertEquals(listOf(3, 10, 8, 6), listOf("ACTIVE", "ENDED", "EXPIRED", "FREE").map { total("/api/subscriptions?state=$it") })
+		val renewals = (10..19).map { get("/api/users/${teacher(it)}/plan").expect(200).body!!["renewal"] }
+		assertEquals(listOf("START MONTH", "PLUS MONTH", "START SEASON", "PLUS SEASON", "PRO MONTH", "PRO SEASON", "MAX MONTH", "MAX SEASON", "PRO MONTH", "START MONTH"), renewals.map { "${it["plan"].asString()} ${it["period"].asString()}" })
+		// Those have no season to renew for.
+		assertEquals(listOf(12, 17), (10..19).filter { renewals[it - 10]["endDate"].isNull })
+		assertEquals(3, get("/api/users/${teacher(18)}/plan").expect(200).body!!["history"].size())
+		assertEquals(listOf(2, 1), listOf("", "?needsReview=true").map { total("/api/store-purchases$it") })
 		assertEquals(listOf(2, 1), listOf("CHECKING", "REJECTED").map { total("/api/payout-accounts?status=$it") })
 		get("/api/children/$UNKNOWN").expect(404, "CHILD_NOT_FOUND")
 		get("/api/children?sort=userId").expect(400, "INVALID_SORT")

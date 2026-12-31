@@ -55,7 +55,7 @@ class ProviderSettings(jwt: JwtProperties, private val json: JsonMapper) {
 			val value = given[field.name]
 			if (value == null) {
 				if (field.required) errors["settings.${field.name}"] = "validation.required"
-			} else if (value.length > MAX_LENGTH || value.any { it.isISOControl() } || field.format?.matches(value) == false) {
+			} else if (value.length > (if (field.isFile) MAX_FILE_LENGTH else MAX_LENGTH) || value.any { it.isISOControl() && !(field.isFile && it.isWhitespace()) } || field.format?.matches(value) == false) {
 				errors["settings.${field.name}"] = "validation.invalid"
 			}
 		}
@@ -84,5 +84,6 @@ class ProviderSettings(jwt: JwtProperties, private val json: JsonMapper) {
 	private companion object {
 		const val NONCE_BYTES = 12
 		const val MAX_LENGTH = 1000
+		const val MAX_FILE_LENGTH = 4000
 	}
 }

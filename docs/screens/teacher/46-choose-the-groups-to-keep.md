@@ -39,43 +39,40 @@ Status 200: `data` is [TeacherPlanResponse](#teacherplanresponse).
   "code": null,
   "message": null,
   "data": {
-    "limitsOn": true,
+    "limitsOn": false,
     "plan": {
-      "code": "FREE",
-      "maxStudents": 3,
-      "monthlyPrice": 0,
-      "seasonPrice": 0
+      "code": "START",
+      "maxStudents": 60,
+      "monthlyPrice": 149,
+      "seasonPrice": 1190
     },
-    "period": null,
-    "startDate": null,
-    "endDate": null,
-    "price": null,
-    "studentCount": 6,
-    "studentsLeft": 0,
+    "period": "MONTH",
+    "startDate": "2026-12-31",
+    "endDate": "2027-01-30",
+    "price": 149,
+    "store": "GOOGLE_PLAY",
+    "renews": true,
+    "studentCount": 2,
+    "studentsLeft": 58,
     "canOpenOldSeasons": true,
     "mustChooseGroups": false,
-    "canChooseGroups": true,
-    "ended": {
-      "plan": "START",
-      "period": "SEASON",
-      "endDate": "2026-12-28",
-      "renewUntil": "2027-01-04"
-    },
+    "canChooseGroups": false,
+    "ended": null,
     "groups": [
       {
-        "id": "01a2c96a-f587-7024-8e9a-45ed3edcf193",
-        "name": "Prep 1 A",
+        "id": "01a2cb1b-b616-70fd-a680-4b4fc3d77059",
+        "name": "Secondary 1 English",
         "studentCount": 0,
         "status": "OPEN",
-        "kept": false,
+        "kept": true,
         "paidUntil": null
       },
       {
-        "id": "01a2c96a-f47e-7f26-884b-d9702247e765",
-        "name": "Prep 2 B",
-        "studentCount": 1,
+        "id": "01a2cb1b-b61d-7f70-a4a0-8ced12e0773f",
+        "name": "Secondary 2 French",
+        "studentCount": 0,
         "status": "OPEN",
-        "kept": false,
+        "kept": true,
         "paidUntil": null
       }
     ]
@@ -161,7 +158,9 @@ Status 200: `data` is [TeacherPlanResponse](#teacherplanresponse).
         "kept": false,
         "paidUntil": null
       }
-    ]
+    ],
+    "store": null,
+    "renews": false
   },
   "errors": {}
 }
@@ -199,6 +198,8 @@ For example, status 409:
 | `startDate` | date `2028-09-16` | yes |  |
 | `endDate` | date `2028-09-16` | yes |  |
 | `price` | number | yes |  |
+| `store` | `GOOGLE_PLAY` \| `APP_STORE` | yes |  |
+| `renews` | true or false | no |  |
 | `studentCount` | number | no |  |
 | `studentsLeft` | number | yes |  |
 | `canOpenOldSeasons` | true or false | no |  |

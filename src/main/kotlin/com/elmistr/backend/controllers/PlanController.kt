@@ -58,7 +58,7 @@ class PlanController(private val plans: PlanService, private val subscriptions: 
 
 	@Operation(
 		summary = "List the plans of all teachers",
-		description = "`search` matches part of the name of the teacher. `ENDING` are plans in their last 7 days, and `ENDED` those in the 7 days to renew. `page` starts at 0 and `size` is at most 100. Sort by `name`.",
+		description = "`search` matches part of the name of the teacher. `ENDING` are plans in their last 7 days, `ENDED` those in the 7 days to renew, and `EXPIRED` those that ended earlier. `FREE` are teachers who never had another plan. `plan` also finds plans that ended. `page` starts at 0 and `size` is at most 100. Sort by `name`.",
 	)
 	@GetMapping("/subscriptions")
 	@PreAuthorize("hasAuthority('PLAN_READ')")
@@ -87,6 +87,17 @@ class PlanController(private val plans: PlanService, private val subscriptions: 
 	@PreAuthorize("hasAuthority('PLAN_UPDATE')")
 	fun give(@AuthenticationPrincipal jwt: Jwt, @PathVariable userId: UUID, @Valid @RequestBody request: GivePlanRequest): BaseResponse<TeacherPlanDetailsResponse> =
 		ok(plans.give(users.requireTeacher(jwt.userId, userId), request))
+
+	@Operation(
+		summary = "Renew the plan of a teacher that has ended, for cash",
+		description = "Send it only after you received the money. It gives `renewal` of `GET /api/users/{userId}/plan`: the last plan again from today, for the price of now. " +
+			"The payment is saved with who received it, and the teacher sees it among their receipts. It is refused while there is a plan.",
+	)
+	@PostMapping("/users/{userId}/plan/renewal")
+	@ResponseStatus(HttpStatus.CREATED)
+	@PreAuthorize("hasAuthority('PLAN_UPDATE')")
+	fun renew(@AuthenticationPrincipal jwt: Jwt, @PathVariable userId: UUID): BaseResponse<TeacherPlanDetailsResponse> =
+		ok(plans.renew(users.requireTeacher(jwt.userId, userId)))
 
 	@Operation(summary = "End the plan of a teacher now", description = "They are then on the free plan, and have 7 days in which everything but adding students still works.")
 	@DeleteMapping("/users/{userId}/plan")
