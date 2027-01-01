@@ -87,6 +87,36 @@ class GroupSessionTests {
 	private fun counts(session: JsonNode) = session.text("studentCount", "presentCount", "lateCount", "absentCount")
 
 	@Test
+	fun `a teacher lists and filters their own groups and sessions`() {
+		val teacher = Teacher()
+		val other = Teacher()
+		val first = teacher.group("Prep 3 A", teacher.weekly("10:00"))
+		val second = teacher.group("Private", teacher.weekly("12:00"), place = "STUDENT_HOME")
+		other.group("Prep 3 other", other.weekly("10:00"))
+		val omar = teacher.child("Omar")
+		teacher.assign(first, omar)
+		val session = teacher.started(first, "10:00")
+		teacher.mark(session, omar to "PRESENT").expect(200)
+		teacher.end(session).expect(200)
+		fun groups(query: String = "") = teacher.call("GET", "groups$query").expect(200).body!!["items"].values().toList()
+		fun ids(query: String) = groups(query).map { it["group"]["id"].uuid() }
+
+		assertEquals(listOf(first, second), groups().map { it["group"]["id"].uuid() })
+		val shown = groups("?search=prep").single()
+		assertEquals(listOf("Prep 3 A", "1"), shown["group"].text("name", "studentCount"))
+		assertEquals(listOf("1", "100"), shown["progress"].text("sessionCount", "attendancePercent"))
+		assertEquals(listOf(listOf(second, first), listOf(first, second), emptyList(), emptyList()), listOf("?sort=name,desc", "?seasonId=${teacher.season}&grade=PREP_3&status=OPEN", "?status=SAVED", "?seasonId=${other.season}").map(::ids))
+
+		val seasons = teacher.call("GET", "groups/seasons").expect(200).body!!["items"].values()
+		assertEquals(listOf(teacher.season), seasons.map { it["season"]["id"].uuid() })
+		assertEquals(0, teacher.call("GET", "groups/seasons?id=${other.season}").expect(200).body!!["totalItems"].asInt())
+
+		assertEquals(listOf(1, 0, 1, 0, 1, 0), listOf("search=prep", "search=private", "grade=PREP_3", "grade=PREP_2", "from=$today&to=$today", "from=${today.plusDays(1)}").map { teacher.list("?$it").size })
+		val parent = person("USER")
+		for (path in listOf("groups", "groups/seasons", "sessions")) api.call("GET", "/api/me/teacher/$path", token = parent.token).expect(403)
+	}
+
+	@Test
 	fun `a teacher starts a session, takes attendance and ends it`() {
 		val teacher = Teacher()
 		val (omar, nour) = listOf("Omar", "Nour").map(teacher::child)

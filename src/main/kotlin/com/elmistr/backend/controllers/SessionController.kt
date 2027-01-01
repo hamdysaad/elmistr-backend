@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
 import java.util.UUID
 
 @Tag(
@@ -51,7 +52,7 @@ class SessionController(private val sessions: GroupSessionService) : BaseControl
 	@PreAuthorize("hasAuthority('MY_SESSIONS_READ')")
 	fun today(@AuthenticationPrincipal jwt: Jwt): BaseResponse<List<TodaySessionResponse>> = ok(sessions.today(jwt.userId))
 
-	@Operation(summary = "List my sessions", description = "Those that were started, the latest first, also of seasons that have ended.")
+	@Operation(summary = "List my sessions", description = "Those that were started, the latest first, also of seasons that have ended. `search` matches part of the name of the group. `from` and `to` are the first and last day.")
 	@GetMapping("/sessions")
 	@PreAuthorize("hasAuthority('MY_SESSIONS_READ')")
 	fun list(
@@ -59,9 +60,13 @@ class SessionController(private val sessions: GroupSessionService) : BaseControl
 		@RequestParam(required = false) seasonId: UUID?,
 		@RequestParam(required = false) groupId: UUID?,
 		@RequestParam(required = false) status: SessionStatus?,
+		@RequestParam(required = false) search: String?,
+		@RequestParam(required = false) grade: String?,
+		@RequestParam(required = false) from: LocalDate?,
+		@RequestParam(required = false) to: LocalDate?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<SessionResponse>> = ok(sessions.list(jwt.userId, SessionFilter(seasonId, groupId, status), page, size, byTeacher = true))
+	): BaseResponse<PageResponse<SessionResponse>> = ok(sessions.list(jwt.userId, SessionFilter(seasonId, groupId, status, search, grade, from, to), page, size, byTeacher = true))
 
 	@Operation(summary = "Get a session with its students", description = "Their names and prices are those of the day of the session.")
 	@GetMapping("/sessions/{id}")

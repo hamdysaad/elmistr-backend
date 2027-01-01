@@ -1,5 +1,6 @@
 package com.elmistr.backend.controllers
 
+import com.elmistr.backend.enums.SeasonStatus
 import com.elmistr.backend.enums.StudentKind
 import com.elmistr.backend.requests.GroupStudentsRequest
 import com.elmistr.backend.requests.NewStudentRequest
@@ -7,11 +8,16 @@ import com.elmistr.backend.requests.UpdateGroupRequest
 import com.elmistr.backend.requests.UpdateGroupStudentRequest
 import com.elmistr.backend.responses.BaseResponse
 import com.elmistr.backend.responses.GroupDetailsResponse
+import com.elmistr.backend.responses.GroupOverviewResponse
 import com.elmistr.backend.responses.GroupResponse
 import com.elmistr.backend.responses.GroupStudentResponse
 import com.elmistr.backend.responses.NewStudentResponse
+import com.elmistr.backend.responses.PageResponse
+import com.elmistr.backend.responses.SeasonOverviewResponse
 import com.elmistr.backend.security.userId
+import com.elmistr.backend.services.GroupListFilter
 import com.elmistr.backend.services.GroupStudentService
+import com.elmistr.backend.services.OverviewService
 import com.elmistr.backend.services.TeachingGroupService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -29,6 +35,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.Locale
@@ -37,7 +44,38 @@ import java.util.UUID
 @Tag(name = "Teaching groups", description = "The groups of a teacher. Those in the season of a center can only be read. Add one with `POST /api/me/teacher/seasons/{id}/groups`.")
 @RestController
 @RequestMapping("/api/me/teacher/groups")
-class TeachingGroupController(private val groups: TeachingGroupService, private val students: GroupStudentService) : BaseController() {
+class TeachingGroupController(private val groups: TeachingGroupService, private val students: GroupStudentService, private val overview: OverviewService) : BaseController() {
+
+	@Operation(
+		summary = "List my groups",
+		description = "Of all seasons, also those where a center gave me the group. `search` matches part of the name, and `status` is that of the season. " + PAGING + " Sort by `name`. Those of the latest season first by default.",
+	)
+	@GetMapping
+	@PreAuthorize("hasAuthority('MY_SEASONS_READ')")
+	fun list(
+		@AuthenticationPrincipal jwt: Jwt,
+		@RequestParam(required = false) search: String?,
+		@RequestParam(required = false) seasonId: UUID?,
+		@RequestParam(required = false) grade: String?,
+		@RequestParam(required = false) status: SeasonStatus?,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+		@RequestParam(required = false) sort: String?,
+	): BaseResponse<PageResponse<GroupOverviewResponse>> = ok(overview.groups(GroupListFilter(search, seasonId, grade, status), page, size, sort, teacherId = jwt.userId))
+
+	@Operation(
+		summary = "List the seasons of my groups",
+		description = "To filter the groups and sessions by `seasonId`. The latest first. `search` matches part of the name of the center that owns the season, and `id` finds one. `page` starts at 0 and `size` is at most 100.",
+	)
+	@GetMapping("/seasons")
+	@PreAuthorize("hasAuthority('MY_SEASONS_READ')")
+	fun seasons(
+		@AuthenticationPrincipal jwt: Jwt,
+		@RequestParam(required = false) id: UUID?,
+		@RequestParam(required = false) search: String?,
+		@RequestParam(defaultValue = "0") page: Int,
+		@RequestParam(defaultValue = "20") size: Int,
+	): BaseResponse<PageResponse<SeasonOverviewResponse>> = ok(overview.seasons(id, search, page, size, teacherId = jwt.userId))
 
 	@Operation(summary = "Get a group with its students")
 	@GetMapping("/{id}")

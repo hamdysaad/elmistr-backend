@@ -41,7 +41,8 @@ data class GroupListFilter(val search: String?, val seasonId: UUID?, val grade: 
 /** The same for sessions. [from] and [to] are the first and last day. */
 data class SessionListFilter(val search: String?, val seasonId: UUID?, val grade: String?, val status: SessionStatus?, val from: LocalDate?, val to: LocalDate?)
 
-/** The groups and sessions of all teachers together. With a `centerId`, only those that meet at that center. */
+/** The groups and sessions of all teachers together. With a `centerId`, only those that meet at that center, and with a
+ * `teacherId` only those of that teacher, who needs a plan to see those of an old season. */
 @Service
 @Transactional(readOnly = true)
 class OverviewService(
@@ -51,12 +52,13 @@ class OverviewService(
 	private val users: UserRepository,
 	private val groupService: TeachingGroupService,
 	private val progress: ProgressService,
+	private val plans: PlanService,
 ) : BaseService() {
 
 	/** Those that have such groups, to filter by. The latest first. With an [id], only that one. */
-	fun seasons(id: UUID?, search: String?, page: Int, size: Int, centerId: UUID? = null): PageResponse<SeasonOverviewResponse> {
+	fun seasons(id: UUID?, search: String?, page: Int, size: Int, centerId: UUID? = null, teacherId: UUID? = null): PageResponse<SeasonOverviewResponse> {
 		if (page < 0 || size !in 1..100) throw BadRequestException(ErrorCode.INVALID_PAGE)
-		val found = seasons.findWithGroups(id, search.orEmpty().trim().lowercase(), centerId, PageRequest.of(page, size))
+		val found = seasons.findWithGroups(id, search.orEmpty().trim().lowercase(), centerId, teacherId, Season.today().takeUnless { mayOpenOld(teacherId) }, PageRequest.of(page, size))
 		val owners = users.findAllById(found.content.mapNotNull { it.teacherId }.distinct()).associateBy { it.id }
 		return found.map { season ->
 			SeasonOverviewResponse(season.toOption(), season.center?.toGroupCenter(), owners[season.teacherId]?.let { GroupTeacher(it.requireId(), it.fullName) })
@@ -64,11 +66,14 @@ class OverviewService(
 	}
 
 	/** Those of the latest season first. */
-	fun groups(filter: GroupListFilter, page: Int, size: Int, sort: String?, centerId: UUID? = null): PageResponse<GroupOverviewResponse> {
+	fun groups(filter: GroupListFilter, page: Int, size: Int, sort: String?, centerId: UUID? = null, teacherId: UUID? = null): PageResponse<GroupOverviewResponse> {
+		val withOld = mayOpenOld(teacherId)
 		val wanted = Specification<TeachingGroup> { group, _, sql ->
 			val end = group.get<Season>("season").get<LocalDate>("endDate")
 			sql.allOf(
 				sql.matches(group, filter.search),
+				teacherId?.let { sql.equal(group.get<User>("teacher").get<UUID>("id"), it) },
+				if (withOld) null else sql.or(sql.isNull(group.get<Season>("season").get<UUID>("teacherId")), sql.greaterThanOrEqualTo(end, Season.today())),
 				centerId?.let { sql.meetsAt(group, it) },
 				filter.seasonId?.let { sql.isIn(group, it) },
 				filter.grade?.let { sql.equal(group.get<String>("grade"), it) },
@@ -109,6 +114,8 @@ class OverviewService(
 	}
 
 	fun sessionAt(centerId: UUID, id: UUID): SessionDetailsResponse = sessions.findAt(id, centerId).orNotFound(ErrorCode.SESSION_NOT_FOUND).toDetails()
+
+	private fun mayOpenOld(teacherId: UUID?) = teacherId == null || plans.canOpenOldSeasons(teacherId)
 
 	private fun CriteriaBuilder.allOf(vararg conditions: Predicate?): Predicate = and(*listOfNotNull(*conditions).toTypedArray())
 

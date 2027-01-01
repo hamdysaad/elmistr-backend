@@ -262,7 +262,10 @@ class PlanTests {
 		assertEquals(1, teacher.call("GET", "seasons").expect(200).body!!.let { it["items"] ?: it }.size())
 		for (path in listOf("seasons/${teacher.season}", "seasons/${teacher.season}/slots", "groups/$group")) teacher.call("GET", path).expect(409, "PLAN_NEEDED")
 		api.call("GET", "/api/users/${teacher.id}/seasons/${teacher.season}", token = root).expect(200)
+		fun listed() = listOf("groups", "groups/seasons").map { teacher.call("GET", it).expect(200).body!!["totalItems"].asInt() }
+		assertEquals(listOf(0, 0), listed())
 		teacher.given("START").expect(201)
+		assertEquals(listOf(1, 1), listed())
 		for (path in listOf("seasons/${teacher.season}", "groups/$group")) teacher.call("GET", path).expect(200)
 		teacher.endedAgo(7)
 		teacher.call("GET", "groups/$group").expect(200)

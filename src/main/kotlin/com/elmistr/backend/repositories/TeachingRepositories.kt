@@ -22,19 +22,22 @@ interface SeasonRepository : JpaRepository<Season, UUID> {
 	fun findOfTeacher(teacherId: UUID): List<Season>
 
 	/**
-	 * Those with a group, the latest first. With a [centerId], only with one that meets there. [search] is in lower case,
+	 * Those with a group, the latest first. With a [centerId], only with one that meets there, and
+	 * with a [teacherId] only with one of that teacher. With [openOn], a teacher's own season must not have ended before it. [search] is in lower case,
 	 * and part of the name of the center that owns the season or of a teacher in it. When empty it matches all.
 	 */
 	@Query(
 		"""
 		select s from Season s left join s.center owner where (:id is null or s.id = :id) and exists (
 		select 1 from TeachingGroup g join g.teacher teacher where g.season = s
+		and (:teacherId is null or teacher.id = :teacherId)
+		and (:openOn is null or s.teacherId is null or s.endDate >= :openOn)
 		and (:centerId is null or g.id in (select there.id from TeachingGroup there where there.center.id = :centerId))
 		and (:search = '' or locate(:search, lower(concat(teacher.firstName, ' ', teacher.lastName))) > 0 or locate(:search, lower(owner.name)) > 0))
 		order by s.startDate desc, s.id desc
 		""",
 	)
-	fun findWithGroups(id: UUID?, search: String, centerId: UUID?, page: Pageable): Page<Season>
+	fun findWithGroups(id: UUID?, search: String, centerId: UUID?, teacherId: UUID?, openOn: LocalDate?, page: Pageable): Page<Season>
 }
 
 interface TeachingGroupRepository : JpaRepository<TeachingGroup, UUID>, JpaSpecificationExecutor<TeachingGroup> {
