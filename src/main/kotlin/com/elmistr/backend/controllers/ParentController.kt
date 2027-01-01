@@ -49,8 +49,8 @@ class ParentController(private val parents: ParentService) : BaseController() {
 
 	@Operation(
 		summary = "List the parents of my students",
-		description = "For teachers and center accounts, without phone numbers or emails, and with only the children who learn there. The newest first. " +
-			"A teacher who added a child with a phone number sees the name of the parent once the parent has filled in the child. `search` matches part of the names shown.",
+		description = "For teachers and center accounts, with only the children who learn there. The newest first. Teachers also get the phone number of the parent, and nobody gets the email. " +
+			"A teacher who added a child with a phone number sees the parent once the parent has filled in the child. `search` matches part of what is shown.",
 	)
 	@GetMapping("/me/parents")
 	@PreAuthorize("hasAuthority('MY_STUDENTS_READ')")

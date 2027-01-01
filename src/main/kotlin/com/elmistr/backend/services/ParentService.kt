@@ -24,7 +24,7 @@ class ParentService(private val parents: ParentRepository, private val users: Us
 	/** For admins. With [teacherId], only the parents of children who learn with that teacher, and only those children. */
 	fun search(teacherId: UUID?, search: String?, page: Int, size: Int, sort: String?): PageResponse<ParentResponse> {
 		if (teacherId != null && !users.existsById(teacherId)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
-		val found = parents.search(teacherId, null, textOf(search), own = false, pageOf(page, size, sort, SORTABLE, NEWEST_FIRST))
+		val found = parents.search(teacherId, null, textOf(search), own = false, byEmail = true, byPhone = true, pageOf(page, size, sort, SORTABLE, NEWEST_FIRST))
 		val children = parents.childrenOf(found.map { it.requireId() }.toList(), teacherId, null).groupBy { it.userId }
 		return found.map { it.toParent(children.getValue(it.requireId())) }.toResponse()
 	}
@@ -35,11 +35,11 @@ class ParentService(private val parents: ParentRepository, private val users: Us
 		val isCenter = RoleName.CENTER in user.roleNames()
 		val teacherId = userId.takeUnless { isCenter }
 		val centerId = if (isCenter) user.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND) else null
-		val found = parents.search(teacherId, centerId, textOf(search), own = !isCenter, pageOf(page, size, null, SORTABLE, NEWEST_FIRST))
+		val found = parents.search(teacherId, centerId, textOf(search), own = !isCenter, byEmail = false, byPhone = !isCenter, pageOf(page, size, null, SORTABLE, NEWEST_FIRST))
 		val children = parents.childrenOf(found.map { it.requireId() }.toList(), teacherId, centerId).groupBy { it.userId }
 		return found.map { parent ->
 			val own = children.getValue(parent.requireId())
-			parent.toOwnParent(own, known = own.any { !it.hidesParentFrom(teacherId) })
+			parent.toOwnParent(own, known = own.any { !it.hidesParentFrom(teacherId) }, withPhone = !isCenter)
 		}.toResponse()
 	}
 

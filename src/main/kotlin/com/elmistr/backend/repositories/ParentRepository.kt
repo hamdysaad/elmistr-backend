@@ -19,15 +19,16 @@ private const val KNOWN = "(:own = false or c.createdBy is null or c.createdBy <
 interface ParentRepository : Repository<User, UUID> {
 	/**
 	 * With a [teacherId] or [centerId], only parents of children who learn there. An empty [search] matches everyone.
-	 * With [own], for the teacher or center itself: it does not search what they cannot see.
+	 * With [own], for the teacher: it does not search the parents whom they cannot see.
 	 */
 	@Query(
 		"select u from User u where exists (select 1 from Child c where c.userId = u.id and $IN_SCOPE) and (:search = '' " +
 			"or (locate(:search, lower(concat(u.firstName, ' ', u.lastName))) > 0 and exists (select 1 from Child c where c.userId = u.id and $IN_SCOPE and $KNOWN)) " +
-			"or (:own = false and (locate(:search, u.email) > 0 or locate(:search, u.phone) > 0)) " +
+			"or (:byEmail = true and locate(:search, u.email) > 0) " +
+			"or (:byPhone = true and locate(:search, u.phone) > 0 and exists (select 1 from Child c where c.userId = u.id and $IN_SCOPE and $KNOWN)) " +
 			"or exists (select 1 from Child c where c.userId = u.id and $IN_SCOPE and locate(:search, lower(concat(c.firstName, ' ', c.lastName))) > 0))",
 	)
-	fun search(teacherId: UUID?, centerId: UUID?, search: String, own: Boolean, pageable: Pageable): Page<User>
+	fun search(teacherId: UUID?, centerId: UUID?, search: String, own: Boolean, byEmail: Boolean, byPhone: Boolean, pageable: Pageable): Page<User>
 
 	@Query("select c from Child c where c.userId in :userIds and $IN_SCOPE order by c.firstName, c.lastName, c.id")
 	fun childrenOf(userIds: Collection<UUID>, teacherId: UUID?, centerId: UUID?): List<Child>

@@ -13,7 +13,7 @@ data class ParentResponse(
 	@field:Schema(description = "Null until the parent signs up. For a teacher who added the child with the phone number of the parent, null until the parent has filled in the child")
 	val fullName: String?,
 	val relation: Relation?,
-	@field:Schema(description = "Only for admins")
+	@field:Schema(description = "For admins, and for a teacher who can see the parent")
 	val phone: String?,
 	@field:Schema(description = "Only for admins")
 	val email: String?,
@@ -32,8 +32,8 @@ fun Child.toParentChild() = ParentChildResponse(requireId(), fullName, grade)
 fun User.toParent(children: List<Child>) =
 	ParentResponse(requireId(), fullName.ifEmpty { null }, relation, phone, email, status, invitedAt != null, children.map { it.toParentChild() })
 
-/** As a teacher or center sees them, so without how to reach them. */
-fun User.toOwnParent(children: List<Child>, known: Boolean) = ParentResponse(
+/** As a teacher or center sees them. A teacher can call the parents of their students. */
+fun User.toOwnParent(children: List<Child>, known: Boolean, withPhone: Boolean) = ParentResponse(
 	requireId(), if (known) fullName.ifEmpty { null } else null, if (known) relation else null,
-	phone = null, email = null, status = null, invited = null, children.map { it.toParentChild() },
+	phone = if (known && withPhone) phone else null, email = null, status = null, invited = null, children.map { it.toParentChild() },
 )

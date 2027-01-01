@@ -28,7 +28,7 @@ class ParentTests {
 
 	private fun account(role: String): Account {
 		val email = Unique.email()
-		val id = api.createUser(role, email).expect(201).userId
+		val id = api.createUser(role, email, phone = Unique.phone()).expect(201).userId
 		return Account(id, api.call("POST", "/api/auth/login", mapOf("identifier" to email, "password" to ApiClient.PASSWORD)).expect(200).access, email)
 	}
 
@@ -64,7 +64,7 @@ class ParentTests {
 	}
 
 	@Test
-	fun `a teacher has the parents of their own students, without how to reach them`() {
+	fun `a teacher has the parents of their own students, with their phone number but no email`() {
 		val teacher = account("TEACHER")
 		val parent = account("USER")
 		join(parent.child("Omar"), teacher)
@@ -79,11 +79,13 @@ class ParentTests {
 		val own = list("me/parents", teacher.token).single()
 		assertEquals(listOf("${parent.id}", "Test User"), listOf("id", "fullName").map { own[it].asString() })
 		assertEquals(listOf("Omar Hassan"), names(own))
-		assertTrue(listOf("phone", "email", "status", "invited").all { own[it].isNull })
+		val phone = db.queryForObject("select phone from users where id = ?", String::class.java, "${parent.id}")!!
+		assertEquals(phone, own["phone"].asString())
+		assertTrue(listOf("email", "status", "invited").all { own[it].isNull })
 		assertEquals("Test User", list("me/students", teacher.token).single()["managedBy"].asString())
 		fun found(search: String) = list("me/parents?search=$search", teacher.token).size
 		// What they cannot see or do not teach is not found either.
-		assertEquals(listOf(1, 1, 0, 0, 0), listOf("omar", "test", "aya", "farida", parent.email).map(::found))
+		assertEquals(listOf(1, 1, 1, 0, 0, 0), listOf("omar", "test", phone.drop(2), "aya", "farida", parent.email).map(::found))
 
 		api.call("GET", "/api/parents", token = teacher.token).expect(403)
 		api.call("GET", "/api/users/${teacher.id}/parents", token = teacher.token).expect(403)
@@ -103,7 +105,9 @@ class ParentTests {
 		fun managedBy() = list("me/students", teacher.token).single()["managedBy"].let { if (it.isNull) null else it.asString() }
 
 		assertEquals(listOf(null, null), listOf(parentName(), managedBy()))
-		assertEquals(0, list("me/parents?search=test", teacher.token).size)
+		val phone = db.queryForObject("select phone from users where id = ?", String::class.java, "${parent.id}")!!
+		assertTrue(list("me/parents", teacher.token).single()["phone"].isNull)
+		assertEquals(listOf(0, 0), listOf("test", phone.drop(2)).map { list("me/parents?search=$it", teacher.token).size })
 		assertEquals(1, list("me/parents?search=omar", teacher.token).size)
 		assertEquals("Test User", list("users/${teacher.id}/parents").single()["fullName"].asString(), "an admin sees it")
 		// Another teacher of the child did not enter the number.
@@ -126,6 +130,8 @@ class ParentTests {
 		api.call("PUT", "/api/children/${parent.child("Omar")}/centers/$center", token = admin).expect(200)
 		val shown = list("me/parents?search=test", desk).single()
 		assertEquals(parent.id, shown["id"].uuid())
-		assertTrue(shown["email"].isNull)
+		assertTrue(shown["email"].isNull && shown["phone"].isNull)
+		val phone = db.queryForObject("select phone from users where id = ?", String::class.java, "${parent.id}")!!
+		assertEquals(listOf(0, 0), listOf(parent.email, phone.drop(2)).map { list("me/parents?search=$it", desk).size }, "what they cannot see is not found")
 	}
 }
