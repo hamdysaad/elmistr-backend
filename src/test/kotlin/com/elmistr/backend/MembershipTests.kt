@@ -58,6 +58,12 @@ class MembershipTests {
 			val second = api.call("GET", "/api/$path/students?page=1&size=1", token = admin).expect(200).body!!
 			assertEquals(listOf(1, 2, 2), listOf(second["items"].size(), second["totalItems"].asInt(), second["totalPages"].asInt()))
 			api.call("GET", "/api/$path/students?size=0", token = admin).expect(400, "INVALID_PAGE")
+			fun found(filter: String) = api.call("GET", "/api/$path/students?$filter", token = admin).expect(200).body!!["items"].values().map { it["id"].uuid() }
+			assertEquals(listOf(childId), found("grade=PREP_3"))
+			assertEquals(listOf(childId), found("grade=PREP_3&search=omar"))
+			assertEquals(emptyList(), found("grade=PREP_3&search=nobody"))
+			assertEquals(emptyList(), found("grade=PREP_2"))
+			assertEquals(2, found("grade=").size)
 		}
 		assertEquals(2, api.call("GET", "/api/centers/${centers[0]}", token = admin).body!!["studentCount"].asInt())
 		api.call("DELETE", "/api/centers/${centers[0]}", token = admin).expect(409, "CENTER_IN_USE")

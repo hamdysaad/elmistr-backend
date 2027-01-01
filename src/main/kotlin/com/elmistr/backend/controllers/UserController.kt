@@ -260,13 +260,14 @@ class UserController(
 	fun removeCenter(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable centerId: UUID): BaseResponse<Void> =
 		done { memberships.removeCenter(jwt.userId, StudentKind.USER, id, centerId) }
 
-	@Operation(summary = "List a teacher's students", description = "`search` matches part of the name. Users and children, in order of name.")
+	@Operation(summary = "List a teacher's students", description = "`search` matches part of the name, and `grade` is a code. Users and children, in order of name.")
 	@GetMapping("/{id}/students")
 	@PreAuthorize("hasAuthority('MEMBERSHIP_READ')")
 	fun students(
 		@PathVariable id: UUID,
 		@RequestParam(required = false) search: String?,
+		@RequestParam(required = false) grade: String?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<StudentResponse>> = ok(memberships.studentsOfTeacher(id, search, page, size))
+	): BaseResponse<PageResponse<StudentResponse>> = ok(memberships.studentsOfTeacher(id, search, grade, page, size))
 }

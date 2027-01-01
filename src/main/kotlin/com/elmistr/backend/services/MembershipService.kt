@@ -99,15 +99,15 @@ class MembershipService(
 	}
 
 	@Transactional(readOnly = true)
-	fun studentsOfTeacher(id: UUID, search: String?, page: Int, size: Int): PageResponse<StudentResponse> {
+	fun studentsOfTeacher(id: UUID, search: String?, grade: String?, page: Int, size: Int): PageResponse<StudentResponse> {
 		if (!users.existsById(id)) throw NotFoundException(ErrorCode.USER_NOT_FOUND)
-		return students("teachers", "teacher_id", id, page, size, search)
+		return students("teachers", "teacher_id", id, page, size, search, grade = grade)
 	}
 
 	@Transactional(readOnly = true)
-	fun studentsOfCenter(id: UUID, search: String?, page: Int, size: Int): PageResponse<StudentResponse> {
+	fun studentsOfCenter(id: UUID, search: String?, grade: String?, page: Int, size: Int): PageResponse<StudentResponse> {
 		if (!centers.existsById(id)) throw NotFoundException(ErrorCode.CENTER_NOT_FOUND)
-		return students("centers", "center_id", id, page, size, search)
+		return students("centers", "center_id", id, page, size, search, grade = grade)
 	}
 
 	/** Its own, and those in groups that meet there until their season ends. With [teacherId], only the ones of that teacher. */
@@ -143,7 +143,7 @@ class MembershipService(
 	 */
 	private fun students(
 		target: String, column: String, id: UUID, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: UUID? = null,
-		withGroups: Boolean = false, showManager: Boolean = true,
+		withGroups: Boolean = false, showManager: Boolean = true, grade: String? = null,
 	): PageResponse<StudentResponse> {
 		val pageable = pageOf(page, size, sort, listOf("name", "grade").associateWith { listOf(it) }, Sort.by("name", "kind"))
 		// Safe inside the query, because only the names above get this far.
@@ -169,10 +169,10 @@ class MembershipService(
 				union all
 				select 'CHILD', c.id, trim(concat(c.first_name, ' ', c.last_name)), c.grade, trim(concat(u.first_name, ' ', u.last_name)), m.is_own
 				from ${members("child")} join children c on c.id = m.student_id and c.deleted_at is null join users u on u.id = c.user_id
-			) s where locate(:search, lower(name)) > 0
+			) s where locate(:search, lower(name)) > 0 ${if (grade.isNullOrBlank()) "" else "and grade = :grade"}
 		"""
 		val text = search.orEmpty().trim().lowercase()
-		val params = mapOf("id" to id.toString(), "search" to text, "today" to Season.today()) + (teacherId?.let { mapOf("teacher" to it.toString()) } ?: emptyMap())
+		val params = mapOf("id" to id.toString(), "search" to text, "today" to Season.today()) + (teacherId?.let { mapOf("teacher" to it.toString()) } ?: emptyMap()) + ("grade" to grade)
 		val total = jdbc.sql("select count(*) $matching").params(params).query(Long::class.java).single()
 		val found = jdbc.sql("select * $matching order by $order limit :size offset :offset")
 			.params(params).param("size", size).param("offset", pageable.offset).query { row, _ ->
