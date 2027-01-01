@@ -30,9 +30,9 @@ class AuditController(private val audit: AuditService) : BaseController() {
 	fun get(@PathVariable kind: AuditedKind, @PathVariable id: UUID): BaseResponse<AuditResponse> = ok(audit.of(kind, id))
 
 	@Operation(
-		summary = "Get the log of a user, child or center",
+		summary = "Get the log of a user, child, center, app version or app setting",
 		description = "Every change, newest first: who made it and what it was before and after. " +
-			"Works for deleted children and centers too. Always empty for grades, subjects and roles.",
+			"Works for what was deleted too. Always empty for grades, subjects and roles.",
 	)
 	@GetMapping("/{kind}/{id}/log")
 	@PreAuthorize("hasAuthority('AUDIT_READ')")

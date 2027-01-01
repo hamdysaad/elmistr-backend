@@ -40,7 +40,7 @@ class AuthorizationTests {
 			info.methodsCondition.methods.flatMap { method -> info.patternValues.map { Endpoint(method.name, it, handler) } }
 		}.also { assertTrue(it.size > 60, "found only ${it.size}") }
 	}
-	private fun isPublic(endpoint: Endpoint) = endpoint.path.startsWith("/api/auth/") || endpoint.name in setOf("GET /api/subjects/options", "POST /api/payments/callbacks/{gateway}", "POST /api/store-notifications/{type}/{key}")
+	private fun isPublic(endpoint: Endpoint) = endpoint.path.startsWith("/api/auth/") || endpoint.name in setOf("GET /api/subjects/options", "GET /api/app-config", "POST /api/payments/callbacks/{gateway}", "POST /api/store-notifications/{type}/{key}")
 
 	@Test
 	fun `every endpoint says who may use it`() {
@@ -53,7 +53,7 @@ class AuthorizationTests {
 	}
 
 	@Test
-	fun `only signing in and choosing subjects work without a token`() {
+	fun `only signing in, choosing subjects and starting an app work without a token`() {
 		val open = endpoints.filter { api.call(it.method, it.url, emptyMap<String, Any>().takeIf { _ -> it.method != "GET" }).status != 401 }
 		assertEquals(endpoints.filter(::isPublic).map { it.name }.toSet() - open.map { it.name }.toSet(), emptySet())
 		assertEquals(emptySet(), open.filterNot(::isPublic).map { it.name }.toSet())

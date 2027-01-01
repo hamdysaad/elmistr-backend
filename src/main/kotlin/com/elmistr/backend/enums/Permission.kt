@@ -64,6 +64,9 @@ enum class Permission {
 	/** Where teachers get their online money. Whoever has the second decides where it goes. Only a super admin has it at first. */
 	PAYOUT_ACCOUNT_READ,
 	PAYOUT_ACCOUNT_UPDATE,
+	/** The versions of the apps that still work, and the settings that they get. */
+	APP_CONFIG_READ,
+	APP_CONFIG_UPDATE,
 
 	// For a person's own data. Teachers and centers share MY_STUDENTS_READ.
 	MY_CHILDREN_READ,

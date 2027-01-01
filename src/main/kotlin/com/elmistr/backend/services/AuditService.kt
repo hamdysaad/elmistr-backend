@@ -1,5 +1,7 @@
 package com.elmistr.backend.services
 
+import com.elmistr.backend.entities.AppSetting
+import com.elmistr.backend.entities.AppVersion
 import com.elmistr.backend.entities.AuditedEntity
 import com.elmistr.backend.entities.Center
 import com.elmistr.backend.entities.Child
@@ -74,6 +76,8 @@ class AuditService(
 			AuditedKind.GRADE -> Grade::class to ErrorCode.GRADE_NOT_FOUND
 			AuditedKind.SUBJECT -> Subject::class to ErrorCode.SUBJECT_NOT_FOUND
 			AuditedKind.ROLE -> Role::class to ErrorCode.ROLE_NOT_FOUND
+			AuditedKind.APP_VERSION -> AppVersion::class to ErrorCode.APP_VERSION_NOT_FOUND
+			AuditedKind.APP_SETTING -> AppSetting::class to ErrorCode.APP_SETTING_NOT_FOUND
 		}
 		return entities.find(type.java, id).orNotFound(notFound)
 	}

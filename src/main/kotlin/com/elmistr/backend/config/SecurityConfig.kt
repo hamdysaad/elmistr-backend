@@ -35,7 +35,7 @@ class SecurityConfig {
 		.authorizeHttpRequests {
 			it.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
 			it.requestMatchers(HttpMethod.GET, "/api/auth/codes/channels").permitAll()
-				.requestMatchers(HttpMethod.GET, "/api/subjects/options").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/subjects/options", "/api/app-config").permitAll()
 				// Signed by the gateway instead.
 				.requestMatchers(HttpMethod.POST, "/api/payments/callbacks/*").permitAll()
 				// Has a key in its address instead.

@@ -1,5 +1,7 @@
 package com.elmistr.backend.services
 
+import com.elmistr.backend.entities.AppSetting
+import com.elmistr.backend.entities.AppVersion
 import com.elmistr.backend.entities.BaseEntity
 import com.elmistr.backend.entities.Center
 import com.elmistr.backend.entities.CenterMedia
@@ -47,7 +49,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 
 /**
- * Writes the audit log of users, children and centers. It listens to the database layer, so services do not have to
+ * Writes the audit log of users, children, centers, and the versions and settings of the apps. It listens to the database layer, so services do not have to
  * remember it. SQL and `@Modifying` queries that change these tables would go unnoticed.
  *
  * Everything one transaction changes in a record becomes one entry, saved in that same transaction.
@@ -82,6 +84,8 @@ class AuditRecorder(
 		when (entity) {
 			is User -> changes.of(AuditedKind.USER, entity.requireId()).action = AuditAction.CREATED
 			is Center -> changes.of(AuditedKind.CENTER, entity.requireId()).action = AuditAction.CREATED
+			is AppVersion -> changes.of(AuditedKind.APP_VERSION, entity.requireId()).action = AuditAction.CREATED
+			is AppSetting -> changes.of(AuditedKind.APP_SETTING, entity.requireId()).action = AuditAction.CREATED
 			is Child -> {
 				changes.of(AuditedKind.CHILD, entity.requireId()).action = AuditAction.CREATED
 				changes.of(AuditedKind.USER, entity.userId).add("children", entity.name())
@@ -122,6 +126,8 @@ class AuditRecorder(
 				}
 			}
 			is Center -> fields(AuditedKind.CENTER, CENTER_FIELDS)
+			is AppVersion -> fields(AuditedKind.APP_VERSION, APP_VERSION_FIELDS)
+			is AppSetting -> fields(AuditedKind.APP_SETTING, APP_SETTING_FIELDS)
 			is TeacherFile -> if (changed("checkedAt")) changes.of(AuditedKind.USER, entity.userId).add("checkedDocuments", entity.kind.name)
 			is TeacherPrice -> changes.of(AuditedKind.USER, entity.userId).replace("prices", priceText(before), priceText(after))
 			is TeacherPlace -> changes.place(entity.requireId(), placeText(before), placeText(after))
@@ -134,6 +140,8 @@ class AuditRecorder(
 		val changes = changesOf(event.session)
 		when (entity) {
 			is User -> changes.of(AuditedKind.USER, entity.requireId()).action = AuditAction.DELETED
+			is AppVersion -> changes.of(AuditedKind.APP_VERSION, entity.requireId()).action = AuditAction.DELETED
+			is AppSetting -> changes.of(AuditedKind.APP_SETTING, entity.requireId()).action = AuditAction.DELETED
 			is CenterMedia -> changes.of(AuditedKind.CENTER, entity.center.requireId()).remove("media", entity.kind.name)
 			is TeacherFile -> changes.of(AuditedKind.USER, entity.userId).remove("documents", entity.kind.name)
 			is TeacherPrice -> changes.of(AuditedKind.USER, entity.userId).remove("prices", priceText(event.values(event.deletedState)))
@@ -219,7 +227,8 @@ class AuditRecorder(
 	}
 
 	private fun isAudited(entity: Any) =
-		entity is User || entity is Child || entity is Center || entity is CenterMedia || entity is TeacherFile || entity is TeacherPrice || entity is TeacherPlace
+		entity is User || entity is Child || entity is Center || entity is CenterMedia || entity is TeacherFile || entity is TeacherPrice || entity is TeacherPlace ||
+			entity is AppVersion || entity is AppSetting
 
 	private fun org.hibernate.event.spi.AbstractPostDatabaseOperationEvent.values(state: Array<Any?>): Map<String, Any?> =
 		persister.propertyNames.withIndex().associate { (index, name) -> name to state[index] }
@@ -303,5 +312,7 @@ class AuditRecorder(
 		)
 		val CHILD_FIELDS = listOf("firstName", "lastName", "grade", "schoolType", "school")
 		val CENTER_FIELDS = listOf("name", "address", "lat", "lng", "active")
+		val APP_VERSION_FIELDS = listOf("minimumVersion", "latestVersion", "storeUrl")
+		val APP_SETTING_FIELDS = listOf("enabled", "value", "description", "forApps")
 	}
 }
