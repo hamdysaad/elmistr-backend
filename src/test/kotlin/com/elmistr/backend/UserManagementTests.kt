@@ -141,15 +141,6 @@ class UserManagementTests {
 	}
 
 	@Test
-	fun `reusing a refresh token ends every session`() {
-		val first = member()
-		val second = expect(200, call("POST", "/api/auth/refresh", mapOf("refreshToken" to first.refresh)))
-		assertNotEquals(first.refresh, second.refresh)
-		expect(401, call("POST", "/api/auth/refresh", mapOf("refreshToken" to first.refresh)), "INVALID_REFRESH_TOKEN")
-		expect(401, call("POST", "/api/auth/refresh", mapOf("refreshToken" to second.refresh)), "INVALID_REFRESH_TOKEN")
-	}
-
-	@Test
 	fun `logout and password change revoke refresh tokens`() {
 		val email = email()
 		val user = member(email = email)

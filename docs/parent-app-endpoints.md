@@ -940,7 +940,7 @@ Only the [errors any call can give](#any-error).
 
 `POST /api/auth/refresh`
 
-Public, no token. Each refresh token works once. Using one again ends all of the user's sessions. Save both new tokens. Send one refresh at a time: using a token twice ends every sign-in of the user.
+Public, no token. Each refresh token works once. When the answer got lost, the same one can be sent again within 30 seconds. Using it later ends all of the user's sessions. Save both new tokens. Send one refresh at a time: using a token twice ends every sign-in of the user.
 
 #### Request
 

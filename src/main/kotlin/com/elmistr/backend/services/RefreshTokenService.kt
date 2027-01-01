@@ -11,6 +11,7 @@ import com.elmistr.backend.repositories.RefreshTokenRepository
 import com.elmistr.backend.responses.DeviceResponse
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 import java.util.HexFormat
@@ -42,21 +43,25 @@ class RefreshTokenService(private val tokens: RefreshTokenRepository, private va
 	/**
 	 * Uses up a refresh token and returns it. A token that comes back after being used may have
 	 * been stolen, so all of that user's sessions end. That must be saved even though the request fails.
+	 *
+	 * For a few seconds it works again, because the answer can get lost: when a page is reloaded before it arrives, or the
+	 * network drops. Nobody else has the token that was lost, so nothing has to be done about it.
 	 */
 	@Transactional(noRollbackFor = [ApiException::class])
 	fun consume(value: String): RefreshToken {
 		val token = tokens.findByTokenHash(hash(value)) ?: throw invalid()
 		val now = Instant.now()
 		if (token.expiresAt <= now) throw invalid()
-		if (tokens.revoke(token.requireId(), now) == 0) {
+		if (tokens.use(token.requireId(), now) == 0 && !tokens.wasJustUsed(token.requireId(), now - TIME_TO_SEND_AGAIN)) {
 			tokens.revokeAll(token.userId, now)
 			throw invalid()
 		}
 		return token
 	}
 
+	/** Ends the sign-in that the token belongs to. */
 	fun revoke(value: String) {
-		tokens.findByTokenHash(hash(value))?.let { tokens.revoke(it.requireId(), Instant.now()) }
+		tokens.findByTokenHash(hash(value))?.let { tokens.revokeSession(it.userId, it.sessionId, Instant.now()) }
 	}
 
 	fun revokeAll(userId: UUID) {
@@ -68,7 +73,7 @@ class RefreshTokenService(private val tokens: RefreshTokenRepository, private va
 	}
 
 	fun devices(userId: UUID, currentSessionId: String): List<DeviceResponse> =
-		tokens.findByUserIdAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(userId, Instant.now()).map {
+		tokens.findByUserIdAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(userId, Instant.now()).distinctBy { it.sessionId }.map {
 			val device = it.device
 			DeviceResponse(
 				it.sessionId, device?.name, device?.platform, device?.osVersion, device?.appVersion,
@@ -86,4 +91,8 @@ class RefreshTokenService(private val tokens: RefreshTokenRepository, private va
 		HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))
 
 	private fun invalid() = UnauthorizedException(ErrorCode.INVALID_REFRESH_TOKEN)
+
+	private companion object {
+		val TIME_TO_SEND_AGAIN: Duration = Duration.ofSeconds(30)
+	}
 }

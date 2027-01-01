@@ -21,5 +21,8 @@ class RefreshToken(
 	@Embedded
 	var device: Device?,
 	var signedInAt: Instant?,
+	/** When it stopped working: because it was used, or because the sign-in ended. */
 	var revokedAt: Instant? = null,
+	/** When it was exchanged for a new one. */
+	var usedAt: Instant? = null,
 ) : BaseEntity()
