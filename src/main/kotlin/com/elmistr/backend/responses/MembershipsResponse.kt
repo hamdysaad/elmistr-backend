@@ -20,8 +20,9 @@ data class StudentResponse(
 	/** Null for a user who has not said what they study. */
 	val grade: String?,
 	/**
-	 * The user who manages this child. Null for a user, and until an invited parent signs up. Teachers never see it, and
-	 * centers only for their own students: anyone can add a child to a phone number, and must not learn whose it is.
+	 * The user who manages this child. Null for a user, and until an invited parent signs up. Centers see it only for
+	 * their own students, and a teacher who added the child only once the parent has filled it in: anyone can add a child
+	 * to a phone number, and must not learn whose it is.
 	 */
 	val managedBy: String?,
 )

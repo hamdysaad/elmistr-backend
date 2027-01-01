@@ -96,7 +96,7 @@ class MeController(
 	@Operation(
 		summary = "List my students",
 		description = "For teachers and center accounts: the users and children who learn with them, without phone numbers or emails. " +
-			"A center also gets everyone in the groups that meet there. `managedBy` is only for a center's own students. " +
+			"A center also gets everyone in the groups that meet there. `managedBy` is the parent: for a center only of its own students, and for a teacher who added the child only once the parent has filled it in. " +
 			"`search` matches part of the name. Sort by `name` (the default) or `grade`.",
 	)
 	@GetMapping("/students")

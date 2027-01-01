@@ -29,6 +29,12 @@ class Child(
 ) : KeptEntity(), Student {
 	val fullName: String get() = "$firstName $lastName".trim()
 
+	/**
+	 * Anyone can add a child to a phone number, and must not learn whose it is. So a teacher who did that sees the parent only
+	 * once the parent has filled in the child, which a teacher leaves without a [schoolType].
+	 */
+	fun hidesParentFrom(teacherId: UUID?) = teacherId != null && createdBy == teacherId && schoolType == null
+
 	@ManyToMany
 	@JoinTable(
 		name = "child_teachers",

@@ -133,17 +133,18 @@ class MembershipService(
 	@Transactional(readOnly = true)
 	fun ownStudents(userId: UUID, search: String?, page: Int, size: Int, sort: String?): PageResponse<StudentResponse> {
 		val user = users.findByIdOrNull(userId).orNotFound(ErrorCode.USER_NOT_FOUND)
-		if (RoleName.CENTER !in user.roleNames()) return students("teachers", "teacher_id", userId, page, size, search, sort, showManager = false)
+		if (RoleName.CENTER !in user.roleNames()) return students("teachers", "teacher_id", userId, page, size, search, sort, isOwn = true)
 		return studentsAtCenter(user.managedCenterId.orNotFound(ErrorCode.CENTER_NOT_FOUND), page, size, search, sort)
 	}
 
 	/**
 	 * Users and children in one list, in order of name. [target] and [column] are never sent by a caller.
-	 * [withGroups] is only for a center, and those it adds come without the name of who manages them.
+	 * [withGroups] is only for a center, and those it adds come without the name of who manages them. With [isOwn] it is for
+	 * the teacher, who does not see every parent: see [com.elmistr.backend.entities.Child.hidesParentFrom].
 	 */
 	private fun students(
 		target: String, column: String, id: UUID, page: Int, size: Int, search: String? = null, sort: String? = null, teacherId: UUID? = null,
-		withGroups: Boolean = false, showManager: Boolean = true, grade: String? = null,
+		withGroups: Boolean = false, isOwn: Boolean = false, grade: String? = null,
 	): PageResponse<StudentResponse> {
 		val pageable = pageOf(page, size, sort, listOf("name", "grade").associateWith { listOf(it) }, Sort.by("name", "kind"))
 		// Safe inside the query, because only the names above get this far.
@@ -162,12 +163,14 @@ class MembershipService(
 				select m.${kind}_id as student_id, 1 as is_own from ${kind}_$target m where m.$column = :id ${alsoWith(kind)} ${inGroups(kind)}
 			) a group by student_id) m
 		"""
+		val name = "trim(concat(u.first_name, ' ', u.last_name))"
+		val manager = if (isOwn) "case when c.created_by = :id and c.school_type is null then null else $name end" else name
 		val matching = """
 			from (
 				select 'USER' as kind, u.id as id, trim(concat(u.first_name, ' ', u.last_name)) as name, u.grade as grade, null as managed_by, m.is_own as is_own
 				from ${members("user")} join users u on u.id = m.student_id
 				union all
-				select 'CHILD', c.id, trim(concat(c.first_name, ' ', c.last_name)), c.grade, trim(concat(u.first_name, ' ', u.last_name)), m.is_own
+				select 'CHILD', c.id, trim(concat(c.first_name, ' ', c.last_name)), c.grade, $manager, m.is_own
 				from ${members("child")} join children c on c.id = m.student_id and c.deleted_at is null join users u on u.id = c.user_id
 			) s where locate(:search, lower(name)) > 0 ${if (grade.isNullOrBlank()) "" else "and grade = :grade"}
 		"""
@@ -176,7 +179,7 @@ class MembershipService(
 		val total = jdbc.sql("select count(*) $matching").params(params).query(Long::class.java).single()
 		val found = jdbc.sql("select * $matching order by $order limit :size offset :offset")
 			.params(params).param("size", size).param("offset", pageable.offset).query { row, _ ->
-				val managedBy = row.getString("managed_by")?.takeIf { it.isNotEmpty() && showManager && row.getInt("is_own") == 1 }
+				val managedBy = row.getString("managed_by")?.takeIf { it.isNotEmpty() && row.getInt("is_own") == 1 }
 				StudentResponse(StudentKind.valueOf(row.getString("kind")), row.getId("id"), row.getString("name"), row.getString("grade"), managedBy)
 			}.list()
 		return PageImpl(found, pageable, total).toResponse()
