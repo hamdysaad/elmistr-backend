@@ -39,7 +39,7 @@ import java.util.UUID
 data class GroupListFilter(val search: String?, val seasonId: UUID?, val grade: String?, val status: SeasonStatus?)
 
 /** The same for sessions. [from] and [to] are the first and last day. */
-data class SessionListFilter(val search: String?, val seasonId: UUID?, val status: SessionStatus?, val from: LocalDate?, val to: LocalDate?)
+data class SessionListFilter(val search: String?, val seasonId: UUID?, val grade: String?, val status: SessionStatus?, val from: LocalDate?, val to: LocalDate?)
 
 /** The groups and sessions of all teachers together. With a `centerId`, only those that meet at that center. */
 @Service
@@ -96,6 +96,7 @@ class OverviewService(
 				sql.matches(group, filter.search),
 				centerId?.let { sql.meetsAt(group, it) },
 				filter.seasonId?.let { sql.isIn(group, it) },
+				filter.grade?.ifBlank { null }?.let { sql.equal(group.get<String>("grade"), it) },
 				filter.status?.let { if (it == SessionStatus.RUNNING) sql.isNull(ended) else sql.isNotNull(ended) },
 				filter.from?.let { sql.greaterThanOrEqualTo(date, it) },
 				filter.to?.let { sql.lessThanOrEqualTo(date, it) },

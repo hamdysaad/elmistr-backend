@@ -1,6 +1,7 @@
 package com.elmistr.backend
 
 import com.elmistr.backend.entities.Season
+import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -349,6 +350,18 @@ class GroupSessionTests {
 		val desk = signIn(email)
 		val center = "me/center/teachers/${teacher.me.id}/sessions"
 		assertEquals(listOf(id), ids(get(center, desk)))
+
+		val all = "users/${teacher.me.id}/sessions"
+		val day = api.call("GET", "/api/$all/$id", token = admin).expect(200).body!!["session"]["date"].asString().let(LocalDate::parse)
+		assertEquals(listOf(id), ids(get("$all?search=HER", admin)))
+		assertEquals(listOf(elsewhere), ids(get("$all?search=home&status=RUNNING", admin)))
+		assertEquals(listOf(elsewhere, id), ids(get("$all?grade=PREP_3&from=$day&to=$day", admin)))
+		for (none in listOf("search=%25", "grade=SEC_1", "from=${day.plusDays(1)}", "to=${day.minusDays(1)}")) {
+			assertEquals(emptyList(), ids(get("$all?$none", admin)))
+			assertEquals(emptyList(), ids(get("$center?$none", desk)))
+		}
+		// The center cannot find what meets elsewhere.
+		assertEquals(emptyList(), ids(get("$center?search=home", desk)))
 		assertEquals(listOf("1", "0", "1", "0"), counts(get("$center/$id", desk).expect(200).body!!["session"]))
 		get("$center/$elsewhere", desk).expect(404, "SESSION_NOT_FOUND")
 		assertEquals("1", get("me/center/students/CHILD/${omar.id}/attendance", desk).expect(200).body!!["lateCount"].asString())

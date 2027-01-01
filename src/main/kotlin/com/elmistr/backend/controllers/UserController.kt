@@ -56,6 +56,7 @@ import com.elmistr.backend.services.TeachingGroupService
 import com.elmistr.backend.services.SeasonService
 import com.elmistr.backend.services.SessionFilter
 import org.springframework.web.bind.annotation.DeleteMapping
+import java.time.LocalDate
 import java.util.UUID
 
 @Tag(name = "Users")
@@ -135,7 +136,7 @@ class UserController(
 	@PreAuthorize("hasAuthority('USER_READ') and hasAuthority('MEMBERSHIP_READ')")
 	fun group(@PathVariable id: UUID, @PathVariable groupId: UUID): BaseResponse<GroupDetailsResponse> = ok(groups.get(id, groupId))
 
-	@Operation(summary = "List a teacher's sessions", description = "The lessons that were started, the latest first.")
+	@Operation(summary = "List a teacher's sessions", description = "The lessons that were started, the latest first. `search` matches part of the name of the group. `from` and `to` are the first and last day.")
 	@GetMapping("/{id}/sessions")
 	@PreAuthorize("hasAuthority('USER_READ')")
 	fun sessions(
@@ -143,9 +144,13 @@ class UserController(
 		@RequestParam(required = false) seasonId: UUID?,
 		@RequestParam(required = false) groupId: UUID?,
 		@RequestParam(required = false) status: SessionStatus?,
+		@RequestParam(required = false) search: String?,
+		@RequestParam(required = false) grade: String?,
+		@RequestParam(required = false) from: LocalDate?,
+		@RequestParam(required = false) to: LocalDate?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<SessionResponse>> = ok(sessions.listForAdmin(id, SessionFilter(seasonId, groupId, status), page, size))
+	): BaseResponse<PageResponse<SessionResponse>> = ok(sessions.listForAdmin(id, SessionFilter(seasonId, groupId, status, search, grade, from, to), page, size))
 
 	@Operation(summary = "Get a teacher's session with the attendance of its students")
 	@GetMapping("/{id}/sessions/{sessionId}")

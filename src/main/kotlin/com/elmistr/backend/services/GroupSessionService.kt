@@ -44,11 +44,15 @@ import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
+import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
-/** Which sessions to list. What is null is not looked at. */
-data class SessionFilter(val seasonId: UUID? = null, val groupId: UUID? = null, val status: SessionStatus? = null)
+/** Which sessions to list. What is null is not looked at. [search] is part of the name of the group. [from] and [to] are the first and last day. */
+data class SessionFilter(
+	val seasonId: UUID? = null, val groupId: UUID? = null, val status: SessionStatus? = null,
+	val search: String? = null, val grade: String? = null, val from: LocalDate? = null, val to: LocalDate? = null,
+)
 
 /** The lessons of a teacher's groups, with attendance. Another teacher's are "not found". */
 @Service
@@ -93,6 +97,10 @@ class GroupSessionService(
 				filter.seasonId?.let { sql.equal(season.get<UUID>("id"), it) },
 				filter.groupId?.let { sql.equal(group.get<UUID>("id"), it) },
 				filter.status?.let { val ended = session.get<Instant>("endedAt"); if (it == SessionStatus.RUNNING) sql.isNull(ended) else sql.isNotNull(ended) },
+				filter.search?.trim()?.lowercase()?.ifEmpty { null }?.let { sql.greaterThan(sql.locate(sql.lower(group.get("name")), it), 0) },
+				filter.grade?.ifBlank { null }?.let { sql.equal(group.get<String>("grade"), it) },
+				filter.from?.let { sql.greaterThanOrEqualTo(session.get("sessionDate"), it) },
+				filter.to?.let { sql.lessThanOrEqualTo(session.get("sessionDate"), it) },
 				centerId?.let { sql.equal(group.get<Any>("center").get<UUID>("id"), it) },
 				if (withOld) null else sql.or(sql.isNull(season.get<UUID>("teacherId")), sql.greaterThanOrEqualTo(season.get("endDate"), Season.today())),
 			)

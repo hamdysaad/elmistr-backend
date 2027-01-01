@@ -63,10 +63,11 @@ class OverviewController(private val overview: OverviewService) : BaseController
 	fun sessions(
 		@RequestParam(required = false) search: String?,
 		@RequestParam(required = false) seasonId: UUID?,
+		@RequestParam(required = false) grade: String?,
 		@RequestParam(required = false) status: SessionStatus?,
 		@RequestParam(required = false) from: LocalDate?,
 		@RequestParam(required = false) to: LocalDate?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<SessionOverviewResponse>> = ok(overview.sessions(SessionListFilter(search, seasonId, status, from, to), page, size))
+	): BaseResponse<PageResponse<SessionOverviewResponse>> = ok(overview.sessions(SessionListFilter(search, seasonId, grade, status, from, to), page, size))
 }

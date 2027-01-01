@@ -337,7 +337,8 @@ class CenterSeasonTests {
 
 		val session = teacher.call("POST", "teacher/groups/$maths/sessions", mapOf("startTime" to "10:00")).expect(201).body!!["session"]["id"].uuid()
 		assertEquals(listOf(session), ids(admin("sessions?search=$word&status=RUNNING&from=$today&to=$today"), "session"))
-		for (none in listOf("status=ENDED", "from=${today.plusDays(1)}", "to=${today.minusDays(1)}")) assertEquals(emptyList(), ids(admin("sessions?search=$word&$none"), "session"))
+		for (none in listOf("status=ENDED", "from=${today.plusDays(1)}", "to=${today.minusDays(1)}", "grade=SEC_1")) assertEquals(emptyList(), ids(admin("sessions?search=$word&$none"), "session"))
+		assertEquals(listOf(session), ids(admin("sessions?search=$word&grade=PREP_3"), "session"))
 		val held = desk.call("GET", "sessions").expect(200).body!!["items"].values().single()
 		assertEquals(listOf(session, teacher.id), listOf(held["session"]["id"].uuid(), held["teacher"]["id"].uuid()))
 		assertEquals(emptyList(), ids(other.call("GET", "sessions"), "session"))

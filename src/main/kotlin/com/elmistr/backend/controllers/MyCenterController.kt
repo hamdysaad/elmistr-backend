@@ -44,6 +44,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
 import java.util.UUID
 
 @Tag(name = "My center", description = "For center accounts. Its students are at `GET /api/me/students`.")
@@ -101,7 +102,7 @@ class MyCenterController(private val centers: CenterService, private val people:
 	fun teacherGroup(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable groupId: UUID): BaseResponse<GroupDetailsResponse> =
 		ok(people.groupOfTeacher(jwt.userId, id, groupId))
 
-	@Operation(summary = "List a teacher's sessions at my center", description = "The lessons that were started, the latest first.")
+	@Operation(summary = "List a teacher's sessions at my center", description = "The lessons that were started, the latest first. `search` matches part of the name of the group. `from` and `to` are the first and last day.")
 	@GetMapping("/teachers/{id}/sessions")
 	@PreAuthorize("hasAuthority('MY_CENTER_READ')")
 	fun teacherSessions(
@@ -110,9 +111,13 @@ class MyCenterController(private val centers: CenterService, private val people:
 		@RequestParam(required = false) seasonId: UUID?,
 		@RequestParam(required = false) groupId: UUID?,
 		@RequestParam(required = false) status: SessionStatus?,
+		@RequestParam(required = false) search: String?,
+		@RequestParam(required = false) grade: String?,
+		@RequestParam(required = false) from: LocalDate?,
+		@RequestParam(required = false) to: LocalDate?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<SessionResponse>> = ok(people.sessionsOfTeacher(jwt.userId, id, SessionFilter(seasonId, groupId, status), page, size))
+	): BaseResponse<PageResponse<SessionResponse>> = ok(people.sessionsOfTeacher(jwt.userId, id, SessionFilter(seasonId, groupId, status, search, grade, from, to), page, size))
 
 	@Operation(summary = "Get a teacher's session at my center with the attendance of its students")
 	@GetMapping("/teachers/{id}/sessions/{sessionId}")

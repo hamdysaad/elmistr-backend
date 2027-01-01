@@ -72,12 +72,13 @@ class CenterOverviewController(private val overview: OverviewService, private va
 		@AuthenticationPrincipal jwt: Jwt,
 		@RequestParam(required = false) search: String?,
 		@RequestParam(required = false) seasonId: UUID?,
+		@RequestParam(required = false) grade: String?,
 		@RequestParam(required = false) status: SessionStatus?,
 		@RequestParam(required = false) from: LocalDate?,
 		@RequestParam(required = false) to: LocalDate?,
 		@RequestParam(defaultValue = "0") page: Int,
 		@RequestParam(defaultValue = "20") size: Int,
-	): BaseResponse<PageResponse<SessionOverviewResponse>> = ok(overview.sessions(SessionListFilter(search, seasonId, status, from, to), page, size, centers.centerOf(jwt.userId)))
+	): BaseResponse<PageResponse<SessionOverviewResponse>> = ok(overview.sessions(SessionListFilter(search, seasonId, grade, status, from, to), page, size, centers.centerOf(jwt.userId)))
 
 	@Operation(summary = "Get a session at my center with the attendance of its students")
 	@GetMapping("/sessions/{id}")
