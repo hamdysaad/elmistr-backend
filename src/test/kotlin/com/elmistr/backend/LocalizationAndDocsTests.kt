@@ -119,6 +119,13 @@ class LocalizationAndDocsTests {
 	}
 
 	@Test
+	fun `the docs page has a box to search for endpoints`() {
+		val page = send("GET", "/swagger-ui/swagger-initializer.js", null)
+		assertEquals(200, page.status)
+		assertTrue(Regex(""""filter"\s*:\s*"?true""").containsMatchIn(page.contentAsString), page.contentAsString)
+	}
+
+	@Test
 	fun `documents every endpoint without signing in`() {
 		assertEquals(200, send("GET", "/swagger-ui/index.html", null).status)
 		val api = send("GET", "/v3/api-docs", null).json()
