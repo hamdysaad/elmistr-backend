@@ -124,6 +124,7 @@ class BookingTests {
 		val asked = parent.book(teacher, group, more = arrayOf("note" to " Weak in algebra ")).expect(201)
 		assertEquals("WAITING", asked.body!!.status())
 		assertEquals("Weak in algebra", asked.booking["note"].asString())
+		assertEquals(teacher.season, asked.booking["seasonId"].uuid())
 		assertTrue(asked.body.payments().isEmpty())
 		assertTrue(teacher.students(group).isEmpty())
 		parent.book(teacher, group).expect(409, "BOOKING_EXISTS")

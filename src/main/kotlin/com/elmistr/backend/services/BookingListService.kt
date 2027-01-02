@@ -162,7 +162,7 @@ class BookingListService(
 			booking.note, checkNotNull(booking.createdAt), booking.answerBy, if (status == BookingStatus.NOT_ANSWERED) booking.answerBy else booking.closedAt,
 			booking.declineReason, booking.message, booking.suggestedGroupId?.let { groups.findByIdOrNull(it) }?.let(::bookable), booking.firstDate, booking.lastDate,
 			all.filter { it.status == PaymentStatus.PAID }.sumOf { it.amount }, open.sumOf { it.amount }, open.any { it.dueDate < today },
-			booking.payWith, booking.payBy.takeIf { status == BookingStatus.ACCEPTED },
+			booking.payWith, booking.payBy.takeIf { status == BookingStatus.ACCEPTED }, booking.season.requireId(),
 		)
 	}
 

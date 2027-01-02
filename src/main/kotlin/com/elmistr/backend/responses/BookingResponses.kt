@@ -97,6 +97,8 @@ data class BookingResponse(
 	val payWith: PaidWith,
 	@field:Schema(description = "Until when the first payment must be made, or the seat is free again. Only for `ONLINE` while it is `ACCEPTED`")
 	val payBy: Instant?,
+	@field:Schema(description = "Its season. The teacher can only offer another group of the same one")
+	val seasonId: UUID,
 )
 
 data class AskedFor(val place: TeachingPlace, val slots: List<SlotResponse>, val sessions: Int, val price: Int, val total: Int)
